@@ -1,0 +1,265 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AdminOrderDetailContent } from "./admin-order-detail-content";
+import type { OrderListItem } from "./admin-order-display";
+import type { OrderAction } from "@/src/lib/utils/admin-ux";
+
+const baseOrder: OrderListItem = {
+  code: "ITY-0248",
+  full_name: "Nguyễn Minh Anh",
+  phone: "0901234567",
+  email: "anh@example.com",
+  address: "54 Nguyễn Lương Bằng, Đà Nẵng",
+  fulfillment_type: "DELIVERY",
+  payment_method: "CASH",
+  payment_status: "PENDING",
+  order_status: "CREATED",
+  grand_total_vnd: 85000,
+  delivery_attempts: 0,
+  created_at: "2026-12-03T09:00:00+07:00",
+  items: [
+    {
+      title: "Bánh tráng gây quỹ",
+      quantity: 2,
+      unit_price_vnd: 25000,
+      line_total_vnd: 50000,
+    },
+    {
+      title: "Trà đào cam sả",
+      quantity: 1,
+      unit_price_vnd: 35000,
+      line_total_vnd: 35000,
+    },
+  ],
+};
+const onAction = vi.fn();
+const onRetry = vi.fn();
+const props = { loading: false, error: false, busy: false, onAction, onRetry };
+
+beforeEach(() => {
+  onAction.mockClear();
+  onRetry.mockClear();
+});
+
+describe("shared order detail content", () => {
+  it("asks for an order selection without showing fake information", () => {
+    render(<AdminOrderDetailContent {...props} order={null} />);
+    expect(screen.getByText("Chọn một đơn hàng để xem chi tiết.")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText(/ITY-/)).not.toBeInTheDocument();
+  });
+
+  it("announces initial loading and provides a retryable initial failure", () => {
+    const { rerender } = render(<AdminOrderDetailContent {...props} order={null} loading />);
+    expect(screen.getByRole("status")).toHaveTextContent("Đang tải chi tiết đơn hàng");
+    rerender(<AdminOrderDetailContent {...props} order={null} error errorMessage="Mất kết nối" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Mất kết nối");
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("renders actual customer details and usable call, email and maps links", () => {
+    render(<AdminOrderDetailContent {...props} order={baseOrder} />);
+    expect(screen.getByText("ITY-0248")).toBeInTheDocument();
+    expect(screen.getByText("Nguyễn Minh Anh")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gọi khách hàng" })).toHaveAttribute(
+      "href",
+      "tel:0901234567",
+    );
+    expect(screen.getByRole("link", { name: "Chỉ đường đến địa chỉ khách hàng" })).toHaveAttribute(
+      "href",
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(baseOrder.address!)}`,
+    );
+    expect(screen.getByText("anh@example.com")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Thông tin bán hàng"));
+    expect(screen.getByRole("link", { name: "anh@example.com" })).toHaveAttribute(
+      "href",
+      "mailto:anh@example.com",
+    );
+    expect(screen.getByText(baseOrder.address!)).toBeInTheDocument();
+    expect(screen.getByText("Giao tận nơi")).toBeInTheDocument();
+  });
+
+  it("shows purchased items, quantity, unit prices, payment method and actual total", () => {
+    render(<AdminOrderDetailContent {...props} order={baseOrder} />);
+    const items = within(screen.getByRole("list", { name: "Sản phẩm trong đơn" }));
+    expect(items.getByText("Bánh tráng gây quỹ")).toBeInTheDocument();
+    expect(items.getByText("2 × 25.000đ")).toBeInTheDocument();
+    expect(items.getByText("50.000đ")).toBeInTheDocument();
+    expect(items.getByText("Trà đào cam sả")).toBeInTheDocument();
+    expect(screen.getByText("85.000đ")).toBeInTheDocument();
+    expect(screen.getByText("Tiền mặt")).toBeInTheDocument();
+    expect(screen.getByText("Chờ thanh toán")).toBeInTheDocument();
+  });
+
+  it("reveals secondary sales information on demand while items, total and progress stay visible", () => {
+    render(
+      <AdminOrderDetailContent
+        {...props}
+        order={{
+          ...baseOrder,
+          seller_name_snapshot: "Bạn Lan",
+          seller_team_name_snapshot: "Đội lúc bán",
+          team_name: "Đội giao hiện tại",
+          referral_code: "TEAM-12",
+          note: "Giao sau 16 giờ",
+        }}
+      />,
+    );
+    const values = ["Bạn Lan", "Đội lúc bán", "Đội giao hiện tại", "TEAM-12", "Giao sau 16 giờ"];
+    for (const value of values) expect(screen.getByText(value)).not.toBeVisible();
+    expect(screen.getByText("Bánh tráng gây quỹ")).toBeVisible();
+    expect(screen.getByText("85.000đ")).toBeVisible();
+    expect(screen.getByRole("list", { name: "Tiến trình đơn hàng" })).toBeVisible();
+    fireEvent.click(screen.getByText("Thông tin bán hàng"));
+    for (const value of values) expect(screen.getByText(value)).toBeVisible();
+    expect(screen.getByRole("link", { name: "anh@example.com" })).toBeVisible();
+  });
+
+  it.each([
+    ["CREATED", "PENDING", undefined, ["payment", "delete"]],
+    ["CREATED", "PENDING", "Bạn Lan", ["payment", "cancel"]],
+    ["PAID", "SUCCESS", undefined, ["start", "delete"]],
+    ["FULFILLING", "SUCCESS", undefined, ["fail", "complete", "delete"]],
+    ["DELIVERY_FAILED", "SUCCESS", undefined, ["retry", "delete"]],
+    ["FULFILLED", "SUCCESS", undefined, []],
+    ["CANCELLED", "PENDING", undefined, []],
+  ] as const)(
+    "offers only valid actions for %s/%s (seller snapshot %s)",
+    (status, paymentStatus, seller, actions) => {
+      render(
+        <AdminOrderDetailContent
+          {...props}
+          order={{
+            ...baseOrder,
+            order_status: status,
+            payment_status: paymentStatus,
+            seller_name_snapshot: seller,
+          }}
+        />,
+      );
+      const labels: Record<OrderAction, string> = {
+        payment: "Xác nhận thanh toán",
+        start: "Bắt đầu giao",
+        fail: "Giao thất bại",
+        retry: "Giao lại",
+        complete: "Hoàn tất giao",
+        cancel: "Hủy đơn",
+        delete: "Xoá đơn",
+      };
+      for (const action of Object.keys(labels) as OrderAction[]) {
+        if ((actions as readonly string[]).includes(action)) {
+          fireEvent.click(screen.getByRole("button", { name: labels[action] }));
+          expect(onAction).toHaveBeenLastCalledWith(action);
+        } else
+          expect(screen.queryByRole("button", { name: labels[action] })).not.toBeInTheDocument();
+      }
+    },
+  );
+
+  it.each(["busy", "loading", "error"] as const)("disables lifecycle actions while %s", (state) => {
+    render(
+      <AdminOrderDetailContent
+        {...props}
+        {...{ [state]: true }}
+        pendingAction="start"
+        order={{
+          ...baseOrder,
+          order_status: "PAID",
+          payment_status: "SUCCESS",
+        }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Bắt đầu giao" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xoá đơn" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Bắt đầu giao" }));
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("shows only recorded progress dates and the current state without inventing history", () => {
+    render(
+      <AdminOrderDetailContent
+        {...props}
+        order={{
+          ...baseOrder,
+          order_status: "FULFILLING",
+          delivery_attempts: 1,
+          delivery_failed_at: "2026-12-03T10:00:00+07:00",
+          delivery_failed_reason: "UNREACHABLE",
+        }}
+      />,
+    );
+    const progress = screen.getByRole("list", { name: "Tiến trình đơn hàng" });
+    expect(progress.querySelectorAll("time")).toHaveLength(2);
+    expect(
+      progress.querySelector('time[datetime="2026-12-03T09:00:00+07:00"]'),
+    ).toBeInTheDocument();
+    expect(
+      progress.querySelector('time[datetime="2026-12-03T10:00:00+07:00"]'),
+    ).toBeInTheDocument();
+    expect(within(progress).getByText("Đang xử lý").closest("li")).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
+    expect(screen.getByText("Không liên hệ được khách")).toBeInTheDocument();
+    expect(screen.queryByText("Đang chuẩn bị hàng")).not.toBeInTheDocument();
+    expect(screen.queryByText("Đã giao thành công")).not.toBeInTheDocument();
+  });
+
+  it("does not turn missing or invalid timestamps into dated events", () => {
+    render(
+      <AdminOrderDetailContent
+        {...props}
+        order={{
+          ...baseOrder,
+          created_at: undefined,
+          order_status: "FULFILLING",
+          delivery_failed_at: "invalid",
+        }}
+      />,
+    );
+    const progress = screen.getByRole("list", { name: "Tiến trình đơn hàng" });
+    expect(progress.querySelector("time")).not.toBeInTheDocument();
+    expect(within(progress).getByText("Chưa có thời gian ghi nhận.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["FULFILLED", "fulfilled_at", "2026-12-03T12:00:00+07:00"],
+    ["CANCELLED", "cancelled_at", "2026-12-03T11:00:00+07:00"],
+  ] as const)("shows the provided %s timestamp", (status, field, timestamp) => {
+    render(
+      <AdminOrderDetailContent
+        {...props}
+        order={{ ...baseOrder, order_status: status, [field]: timestamp }}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("list", { name: "Tiến trình đơn hàng" })
+        .querySelector(`time[datetime="${timestamp}"]`),
+    ).toBeInTheDocument();
+  });
+
+  it("omits unavailable contact shortcuts and handles an empty item list", () => {
+    render(
+      <AdminOrderDetailContent
+        {...props}
+        order={{
+          ...baseOrder,
+          full_name: "",
+          phone: "",
+          email: undefined,
+          address: undefined,
+          fulfillment_type: "PICKUP_SCHOOL",
+          items: [],
+        }}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Gọi khách hàng" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Chỉ đường đến địa chỉ khách hàng" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Nhận tại trường")).toBeInTheDocument();
+    expect(screen.getByText("Chưa có thông tin sản phẩm.")).toBeInTheDocument();
+  });
+});

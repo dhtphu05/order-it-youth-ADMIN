@@ -1,0 +1,441 @@
+"use client";
+
+import {
+  CheckCircle2,
+  ChevronDown,
+  CircleDot,
+  CircleX,
+  CreditCard,
+  Loader2,
+  Mail,
+  MapPin,
+  Package,
+  Phone,
+  RefreshCw,
+  ShoppingBag,
+  Truck,
+  UserRound,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  canRunOrderAction,
+  getOrderCreatedAt,
+  ORDER_STATUS_LABELS,
+  type OrderAction,
+} from "@/src/lib/utils/admin-ux";
+import {
+  FULFILLMENT_LABELS,
+  PAYMENT_METHOD_LABELS,
+  formatCurrency,
+  formatDateTime,
+  getItemTitle,
+  getReferralCode,
+  getTeamName,
+  getTeamNote,
+  type OrderListItem,
+} from "./admin-order-display";
+
+type Props = {
+  order: OrderListItem | null;
+  loading: boolean;
+  error: boolean;
+  errorMessage?: string;
+  onRetry: () => void;
+  onAction: (action: OrderAction) => void;
+  busy: boolean;
+  retryDisabled?: boolean;
+  pendingAction?: OrderAction;
+};
+type OrderStatus = OrderListItem["order_status"];
+type ProgressEvent = {
+  status: OrderStatus;
+  timestamp?: string;
+  current: boolean;
+};
+
+const FAILURE_REASONS: Record<string, string> = {
+  UNREACHABLE: "Không liên hệ được khách",
+  CUSTOMER_NO_SHOW: "Khách không có mặt",
+  WRONG_LOCATION: "Sai địa chỉ giao hàng",
+  OTHER: "Lý do khác",
+};
+const ACTIONS: { type: OrderAction; label: string }[] = [
+  { type: "payment", label: "Xác nhận thanh toán" },
+  { type: "start", label: "Bắt đầu giao" },
+  { type: "complete", label: "Hoàn tất giao" },
+  { type: "retry", label: "Giao lại" },
+  { type: "fail", label: "Giao thất bại" },
+  { type: "cancel", label: "Hủy đơn" },
+  { type: "delete", label: "Xoá đơn" },
+];
+
+function recordedProgress(order: OrderListItem): ProgressEvent[] {
+  const candidates: { status: OrderStatus; timestamp?: string }[] = [
+    { status: "CREATED", timestamp: getOrderCreatedAt(order) },
+    { status: "DELIVERY_FAILED", timestamp: order.delivery_failed_at },
+    { status: "FULFILLED", timestamp: order.fulfilled_at },
+    { status: "CANCELLED", timestamp: order.cancelled_at },
+  ];
+  const recorded = candidates
+    .filter(
+      (event): event is { status: OrderStatus; timestamp: string } =>
+        typeof event.timestamp === "string" && !Number.isNaN(Date.parse(event.timestamp)),
+    )
+    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+  const currentIndex = recorded.findIndex((event) => event.status === order.order_status);
+  const events: ProgressEvent[] = recorded.map((event, index) => ({
+    ...event,
+    current: index === currentIndex,
+  }));
+  if (currentIndex === -1) events.push({ status: order.order_status, current: true });
+  return events;
+}
+
+function Progress({ order }: { order: OrderListItem }) {
+  return (
+    <section className="space-y-4 border-t border-border/70 pt-4">
+      <h3 className="text-base font-semibold">Tiến trình đơn hàng</h3>
+      <ol aria-label="Tiến trình đơn hàng" className="space-y-4">
+        {recordedProgress(order).map((event, index, events) => {
+          const failed = event.status === "DELIVERY_FAILED";
+          const cancelled = event.status === "CANCELLED";
+          const Icon = failed || cancelled ? CircleX : event.current ? CircleDot : CheckCircle2;
+          const tone = failed
+            ? "text-rose-600"
+            : cancelled
+              ? "text-muted-foreground"
+              : event.current && event.status !== "FULFILLED"
+                ? "text-primary"
+                : "text-emerald-600";
+          return (
+            <li
+              key={event.status}
+              aria-current={event.current ? "step" : undefined}
+              className="relative flex gap-3"
+            >
+              {index < events.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-2.5 top-6 h-[calc(100%-0.25rem)] w-px bg-border"
+                />
+              )}
+              <Icon
+                aria-hidden="true"
+                className={`relative mt-0.5 size-5 shrink-0 bg-card ${tone}`}
+              />
+              <div className="min-w-0 pb-1">
+                <p
+                  className={`text-sm ${event.current ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}
+                >
+                  {ORDER_STATUS_LABELS[event.status]}
+                </p>
+                {event.timestamp ? (
+                  <time
+                    dateTime={event.timestamp}
+                    className="mt-1 block text-xs text-muted-foreground"
+                  >
+                    {formatDateTime(event.timestamp)}
+                  </time>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">Chưa có thời gian ghi nhận.</p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <dl className="surface-inset grid grid-cols-2 gap-3 p-3 text-sm">
+        <div>
+          <dt className="text-xs text-muted-foreground">Hình thức nhận hàng</dt>
+          <dd className="mt-1 font-medium">{FULFILLMENT_LABELS[order.fulfillment_type]}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Số lần giao</dt>
+          <dd className="mt-1 font-medium tabular-nums">{order.delivery_attempts}</dd>
+        </div>
+        {order.delivery_failed_reason && (
+          <div className="col-span-2">
+            <dt className="text-xs text-muted-foreground">Lý do giao thất bại gần nhất</dt>
+            <dd className="mt-1 break-words font-medium text-rose-700">
+              {FAILURE_REASONS[order.delivery_failed_reason] ?? order.delivery_failed_reason}
+            </dd>
+          </div>
+        )}
+        {order.cancelled_reason && (
+          <div className="col-span-2">
+            <dt className="text-xs text-muted-foreground">Lý do hủy</dt>
+            <dd className="mt-1 whitespace-pre-wrap break-words font-medium">
+              {order.cancelled_reason}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+function Failure({
+  message,
+  onRetry,
+  disabled,
+}: {
+  message?: string;
+  onRetry: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <div role="alert" className="space-y-3 rounded-2xl bg-red-50 p-4 text-sm text-red-800">
+      <p className="font-semibold">Không thể tải chi tiết đơn hàng.</p>
+      <p className="break-words">{message || "Vui lòng kiểm tra kết nối và thử lại."}</p>
+      <Button variant="outline" disabled={disabled} onClick={onRetry}>
+        <RefreshCw aria-hidden="true" />
+        Thử lại
+      </Button>
+    </div>
+  );
+}
+
+export function AdminOrderDetailContent({
+  order,
+  loading,
+  error,
+  errorMessage,
+  onRetry,
+  onAction,
+  busy,
+  retryDisabled = busy || loading,
+  pendingAction,
+}: Props) {
+  if (!order) {
+    if (loading)
+      return (
+        <p
+          role="status"
+          className="flex items-center justify-center gap-2 py-14 text-sm text-muted-foreground"
+        >
+          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          Đang tải chi tiết đơn hàng...
+        </p>
+      );
+    if (error) return <Failure message={errorMessage} onRetry={onRetry} disabled={retryDisabled} />;
+    return (
+      <div className="space-y-3 py-16 text-center text-muted-foreground">
+        <ShoppingBag aria-hidden="true" className="mx-auto size-10 text-primary/70" />
+        <p className="text-sm">Chọn một đơn hàng để xem chi tiết.</p>
+      </div>
+    );
+  }
+  const address = order.address?.trim();
+  const teamName = getTeamName(order);
+  const referral = getReferralCode(order);
+  const note = getTeamNote(order);
+  const seller = order.seller_name_snapshot;
+  const sellerTeam = order.seller_team_name_snapshot;
+  const actions = ACTIONS.filter((action) => canRunOrderAction(action.type, order));
+  const actionsDisabled = busy || loading || error;
+
+  return (
+    <div className="min-w-0 space-y-4" aria-busy={busy || loading}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="break-all text-2xl font-bold tracking-tight text-primary">{order.code}</p>
+        <StatusBadge
+          status={order.order_status}
+          kind="order"
+          label={ORDER_STATUS_LABELS[order.order_status]}
+        />
+      </div>
+      {loading && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          Đang tải chi tiết đơn hàng...
+        </p>
+      )}
+      {error && <Failure message={errorMessage} onRetry={onRetry} disabled={retryDisabled} />}
+
+      <section
+        aria-label="Thông tin khách hàng"
+        className="space-y-3 border-t border-border/70 pt-4"
+      >
+        <div className="flex items-start gap-3">
+          <UserRound aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <p className="min-w-0 break-words font-semibold">
+            {order.full_name || "Chưa có tên khách hàng"}
+          </p>
+        </div>
+        {order.phone && (
+          <div className="flex items-center gap-3">
+            <Phone aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 break-all text-sm text-muted-foreground">
+              {order.phone}
+            </span>
+            <Button asChild size="icon" variant="secondary">
+              <a aria-label="Gọi khách hàng" href={`tel:${order.phone}`}>
+                <Phone aria-hidden="true" />
+              </a>
+            </Button>
+          </div>
+        )}
+        {address && (
+          <div className="flex items-start gap-3">
+            <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+            <p className="min-w-0 flex-1 break-words text-sm leading-6">{address}</p>
+            <Button asChild size="icon" variant="secondary">
+              <a
+                aria-label="Chỉ đường đến địa chỉ khách hàng"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MapPin aria-hidden="true" />
+              </a>
+            </Button>
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3 border-t border-border/70 pt-4">
+        <h3 className="flex items-center gap-2 text-base font-semibold">
+          <Package aria-hidden="true" className="size-4 text-primary" />
+          Sản phẩm ({order.items.length})
+        </h3>
+        {order.items.length ? (
+          <ul aria-label="Sản phẩm trong đơn" className="divide-y divide-border/60">
+            {order.items.map((item, index) => (
+              <li
+                key={`${item.variant_id ?? item.combo_id ?? "item"}-${index}`}
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold">{getItemTitle(item)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    {item.quantity} × {formatCurrency(item.unit_price_vnd)}
+                  </p>
+                </div>
+                <p className="text-right text-sm font-semibold tabular-nums text-primary">
+                  {formatCurrency(item.line_total_vnd)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-3 text-sm text-muted-foreground">Chưa có thông tin sản phẩm.</p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-secondary/70 p-4">
+          <p className="font-semibold">Tổng thanh toán</p>
+          <p className="text-2xl font-bold tracking-tight text-secondary-foreground tabular-nums">
+            {formatCurrency(order.grand_total_vnd)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StatusBadge status={order.payment_status} kind="payment" />
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CreditCard aria-hidden="true" className="size-4" />
+            {PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method}
+          </p>
+        </div>
+        {order.payment_method === "CASH" && order.payment_status === "PENDING" && (
+          <p className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900">
+            <CreditCard aria-hidden="true" className="size-3.5" />
+            Cần thu tiền mặt
+          </p>
+        )}
+      </section>
+
+      <Progress order={order} />
+
+      {(seller || sellerTeam || teamName || referral || note || order.email) && (
+        <details className="group border-t border-border/70 pt-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl py-2 text-sm font-semibold text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+            Thông tin bán hàng
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <dl className="surface-inset mt-2 grid gap-3 p-4 text-sm">
+            {seller && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Người bán</dt>
+                <dd className="mt-1 break-words font-semibold">{seller}</dd>
+              </div>
+            )}
+            {sellerTeam && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Đội bán tại thời điểm đặt</dt>
+                <dd className="mt-1 break-words font-medium">{sellerTeam}</dd>
+              </div>
+            )}
+            {teamName && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Đội phụ trách</dt>
+                <dd className="mt-1 break-words font-medium">{teamName}</dd>
+              </div>
+            )}
+            {referral && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Mã giới thiệu</dt>
+                <dd className="mt-1 break-all font-mono">{referral}</dd>
+              </div>
+            )}
+            {note && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Ghi chú</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words leading-6">{note}</dd>
+              </div>
+            )}
+            {order.email && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Email khách hàng</dt>
+                <dd>
+                  <a
+                    href={`mailto:${order.email}`}
+                    className="inline-flex min-h-11 min-w-0 items-center gap-2 break-all text-sm text-primary hover:underline"
+                  >
+                    <Mail aria-hidden="true" className="size-4 shrink-0" />
+                    {order.email}
+                  </a>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </details>
+      )}
+
+      <div className="space-y-3 border-t border-border/70 pt-4" aria-label="Thao tác đơn hàng">
+        {actions.length ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+            {actions.map((action) => (
+              <Button
+                key={action.type}
+                type="button"
+                aria-label={action.label}
+                variant={
+                  action.type === "delete" || action.type === "cancel"
+                    ? "ghost"
+                    : action.type === "fail"
+                      ? "secondary"
+                      : "default"
+                }
+                className={`min-h-11 h-auto whitespace-normal py-3 ${action.type === "delete" || action.type === "cancel" ? "text-red-700 hover:bg-red-50 hover:text-red-800" : ""}`}
+                disabled={actionsDisabled}
+                onClick={() => onAction(action.type)}
+              >
+                {busy && pendingAction === action.type ? (
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                ) : action.type === "start" || action.type === "retry" ? (
+                  <Truck aria-hidden="true" className="size-4" />
+                ) : action.type === "complete" ? (
+                  <CheckCircle2 aria-hidden="true" className="size-4" />
+                ) : null}
+                {busy && pendingAction === action.type ? "Đang xử lý..." : action.label}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Không có thao tác cần xử lý.</p>
+        )}
+      </div>
+    </div>
+  );
+}

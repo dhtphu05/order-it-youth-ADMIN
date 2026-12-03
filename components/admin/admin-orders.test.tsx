@@ -1,0 +1,636 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OrderListItem } from "./admin-order-display";
+import { AdminOrders } from "./admin-orders";
+
+const navigation = vi.hoisted(() => ({ query: "" }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(navigation.query),
+}));
+
+const mocks = vi.hoisted(() => ({
+  payment: vi.fn(),
+  start: vi.fn(),
+  fail: vi.fn(),
+  retry: vi.fn(),
+  complete: vi.fn(),
+  remove: vi.fn(),
+  cancel: vi.fn(),
+  refetch: vi.fn(),
+  toast: vi.fn(),
+  listParams: vi.fn(),
+}));
+const state = vi.hoisted(() => ({
+  status: "PAID",
+  payment: "SUCCESS",
+  empty: false,
+  total: 30,
+  loading: false,
+  error: false,
+  fetching: false,
+  detailLoading: false,
+  detailError: false,
+  busy: false,
+  publicSale: false,
+  includeSecond: false,
+  placeholder: false,
+}));
+function makeOrder(): OrderListItem {
+  return {
+    code: "IT001",
+    full_name: "Khách A",
+    phone: "0901234567",
+    email: "khach@example.com",
+    address: "Đà Nẵng",
+    payment_method: "CASH",
+    payment_status: state.payment as OrderListItem["payment_status"],
+    fulfillment_type: "DELIVERY",
+    order_status: state.status as OrderListItem["order_status"],
+    seller_name_snapshot: state.publicSale ? "TNV A" : null,
+    seller_team_name_snapshot: state.publicSale ? "Đội A lúc bán" : null,
+    delivery_attempts: 1,
+    grand_total_vnd: 30000,
+    note: "Gọi trước khi giao",
+    created_at: "2026-12-01T08:00:00Z",
+    team: { id: "team-id", code: "A", name: "Đội A" },
+    items: [{ title: "Áo gây quỹ", quantity: 2, unit_price_vnd: 15000, line_total_vnd: 30000 }],
+  };
+}
+vi.mock("@/src/lib/hooks/useAdminOrders", () => ({
+  useAdminOrdersList: (params: { page: number }) => {
+    mocks.listParams(params);
+    return {
+      data: {
+        data: state.empty
+          ? []
+          : state.includeSecond
+            ? [makeOrder(), { ...makeOrder(), code: "IT002", full_name: "Khách B" }]
+            : [makeOrder()],
+        total: state.total,
+        page: params.page,
+        limit: 10,
+      },
+      isLoading: state.loading,
+      isError: state.error,
+      isFetching: state.fetching,
+      isPlaceholderData: state.placeholder,
+      error: { response: { data: { message: "Mất kết nối" } } },
+      refetch: mocks.refetch,
+    };
+  },
+  useAdminOrderDetail: (code: string) => ({
+    data: code
+      ? { ...makeOrder(), code, full_name: code === "IT002" ? "Khách B" : "Khách A" }
+      : undefined,
+    isLoading: state.detailLoading,
+    isError: state.detailError,
+    isFetching: state.detailLoading,
+    error: { message: "Không thể đọc đơn" },
+    refetch: mocks.refetch,
+  }),
+  useAdminConfirmPayment: () => ({ isPending: state.busy, confirmPayment: mocks.payment }),
+  useAdminDeleteOrder: () => ({ isPending: state.busy, deleteOrder: mocks.remove }),
+  useAdminCancelOrder: () => ({ isPending: state.busy, cancelOrder: mocks.cancel }),
+}));
+vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
+  useAdminOrdersControllerStartFulfilment: () => ({
+    isPending: state.busy,
+    mutateAsync: mocks.start,
+  }),
+  useAdminOrdersControllerFailFulfilment: () => ({
+    isPending: state.busy,
+    mutateAsync: mocks.fail,
+  }),
+  useAdminOrdersControllerRetryFulfilment: () => ({
+    isPending: state.busy,
+    mutateAsync: mocks.retry,
+  }),
+  useAdminOrdersControllerCompleteFulfilment: () => ({
+    isPending: state.busy,
+    mutateAsync: mocks.complete,
+  }),
+}));
+vi.mock("@/components/ui/use-toast", () => ({ toast: mocks.toast }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  navigation.query = "";
+  Object.assign(state, {
+    status: "PAID",
+    payment: "SUCCESS",
+    empty: false,
+    total: 30,
+    loading: false,
+    error: false,
+    fetching: false,
+    detailLoading: false,
+    detailError: false,
+    busy: false,
+    publicSale: false,
+    includeSecond: false,
+    placeholder: false,
+  });
+  for (const mutation of [
+    mocks.payment,
+    mocks.start,
+    mocks.fail,
+    mocks.retry,
+    mocks.complete,
+    mocks.remove,
+    mocks.cancel,
+  ])
+    mutation.mockReset().mockResolvedValue(undefined);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function openDetail() {
+  fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn hàng" }));
+  return screen.getByRole("dialog", { name: "Chi tiết đơn hàng" });
+}
+function openAction(name: string) {
+  fireEvent.click(within(openDetail()).getByRole("button", { name }));
+  return screen.getAllByRole("dialog").at(-1)!;
+}
+
+describe("admin order lifecycle", () => {
+  it("submits trimmed delivery notes for the selected order and announces success", async () => {
+    render(<AdminOrders />);
+    const dialog = openAction("Bắt đầu giao");
+    expect(screen.queryByRole("button", { name: "Hoàn tất giao" })).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Ghi chú (không bắt buộc)"), {
+      target: { value: "  Giao buổi chiều  " },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu giao" }));
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Bắt đầu giao thành công", variant: "success" }),
+      ),
+    );
+    expect(mocks.start).toHaveBeenCalledWith({ code: "IT001", data: { note: "Giao buổi chiều" } });
+    expect(mocks.refetch).toHaveBeenCalled();
+  });
+
+  it("keeps a failed action open with its note so the user can retry", async () => {
+    mocks.start.mockRejectedValueOnce({
+      response: { data: { message: "Trạng thái đã thay đổi" } },
+    });
+    render(<AdminOrders />);
+    const dialog = openAction("Bắt đầu giao");
+    fireEvent.change(within(dialog).getByLabelText("Ghi chú (không bắt buộc)"), {
+      target: { value: "Giữ ghi chú" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu giao" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Trạng thái đã thay đổi");
+    expect(within(dialog).getByLabelText("Ghi chú (không bắt buộc)")).toHaveValue("Giữ ghi chú");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu giao" }));
+    await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(2));
+  });
+
+  it("allows cancelling without changing data", () => {
+    render(<AdminOrders />);
+    const detail = openDetail();
+    const trigger = within(detail).getByRole("button", { name: "Bắt đầu giao" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getAllByRole("dialog").at(-1)!;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Chi tiết đơn hàng" })).toBeInTheDocument();
+  });
+
+  it("supports Escape and restores focus to the action that opened the dialog", async () => {
+    render(<AdminOrders />);
+    const trigger = within(openDetail()).getByRole("button", { name: "Bắt đầu giao" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getAllByRole("dialog").at(-1)!;
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
+  it("asks for explicit confirmation of payment with the expected total", async () => {
+    state.status = "CREATED";
+    state.payment = "PENDING";
+    render(<AdminOrders />);
+    const dialog = openAction("Xác nhận thanh toán");
+    expect(within(dialog).getByText("Đơn IT001 · 30.000đ")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Ghi chú (không bắt buộc)")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận thanh toán" }));
+    await waitFor(() =>
+      expect(mocks.payment).toHaveBeenCalledWith({ code: "IT001", amountVnd: 30000 }),
+    );
+  });
+
+  it("maps the Vietnamese failure choice to the API reason code", async () => {
+    state.status = "FULFILLING";
+    render(<AdminOrders />);
+    const dialog = openAction("Giao thất bại");
+    fireEvent.change(within(dialog).getByLabelText("Lý do giao thất bại"), {
+      target: { value: "WRONG_LOCATION" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ghi nhận giao thất bại" }));
+    await waitFor(() =>
+      expect(mocks.fail).toHaveBeenCalledWith({
+        code: "IT001",
+        data: { note: undefined, reason_code: "WRONG_LOCATION" },
+      }),
+    );
+  });
+
+  it("offers retry for failed deliveries", async () => {
+    state.status = "DELIVERY_FAILED";
+    render(<AdminOrders />);
+    const dialog = openAction("Giao lại");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Giao lại" }));
+    await waitFor(() =>
+      expect(mocks.retry).toHaveBeenCalledWith({ code: "IT001", data: { note: undefined } }),
+    );
+  });
+
+  it("records completion time for an active delivery", async () => {
+    state.status = "FULFILLING";
+    render(<AdminOrders />);
+    const dialog = openAction("Hoàn tất giao");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hoàn tất giao hàng" }));
+    await waitFor(() =>
+      expect(mocks.complete).toHaveBeenCalledWith({
+        code: "IT001",
+        data: { note: undefined, fulfilled_at: expect.any(String) },
+      }),
+    );
+  });
+
+  it("warns before deleting and closes detail once deletion succeeds", async () => {
+    render(<AdminOrders />);
+    const dialog = openAction("Xoá đơn");
+    expect(within(dialog).getByText(/không thể hoàn tác/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xóa đơn hàng" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mocks.remove).toHaveBeenCalledWith({ code: "IT001", id: "IT001" });
+  });
+
+  it("keeps payment and deletion actions inside the detail dialog", () => {
+    state.status = "CREATED";
+    state.payment = "PENDING";
+    render(<AdminOrders />);
+    expect(screen.queryByRole("button", { name: "Xác nhận thanh toán" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Xoá đơn" })).not.toBeInTheDocument();
+    const detail = openDetail();
+    expect(within(detail).getByRole("button", { name: "Xác nhận thanh toán" })).toBeEnabled();
+    expect(within(detail).getByRole("button", { name: "Xoá đơn" })).toBeEnabled();
+  });
+
+  it("rejects a stale action if the lifecycle changed while the dialog was open", async () => {
+    const view = render(<AdminOrders />);
+    const dialog = openAction("Bắt đầu giao");
+    state.status = "FULFILLED";
+    view.rerender(<AdminOrders />);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu giao" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Trạng thái đơn đã thay đổi");
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
+  it("keeps controls unavailable while a mutation is pending", () => {
+    const view = render(<AdminOrders />);
+    openAction("Bắt đầu giao");
+    state.busy = true;
+    view.rerender(<AdminOrders />);
+    const dialog = screen.getAllByRole("dialog").at(-1)!;
+    expect(within(dialog).getByRole("button", { name: "Đang cập nhật…" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Hủy" })).toBeDisabled();
+  });
+});
+
+describe("admin order lists", () => {
+  it("keeps total, payment, customer contact and detail access together on mobile", () => {
+    render(<AdminOrders />);
+    const list = screen.getByRole("list", { name: "Danh sách đơn hàng" });
+    expect(within(list).getByRole("heading", { name: "Khách A" })).toBeInTheDocument();
+    expect(within(list).getByRole("link", { name: "0901234567" })).toHaveAttribute(
+      "href",
+      "tel:0901234567",
+    );
+    expect(within(list).getByText("30.000đ")).toBeInTheDocument();
+    expect(within(list).getByText("Thanh toán")).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết IT001" }));
+    const detail = screen.getByRole("dialog", { name: "Chi tiết đơn hàng" });
+    expect(within(detail).getByText("Áo gây quỹ")).toBeInTheDocument();
+    expect(within(detail).getByText("Gọi trước khi giao")).toBeInTheDocument();
+  });
+
+  it("keeps full customer names and phone in the compact list, with team information in detail", () => {
+    render(<AdminOrders />);
+    const row = screen.getByRole("row", { name: /IT001 Khách A 0901234567/ });
+    expect(within(row).getByText("Khách A")).toHaveAttribute("title", "Khách A");
+    expect(within(row).getByText("0901234567")).toBeInTheDocument();
+    fireEvent.click(row);
+    const detail = screen.getByRole("dialog", { name: "Chi tiết đơn hàng" });
+    expect(within(detail).getByText("Đội A")).toBeInTheDocument();
+  });
+
+  it("resets pagination when search or payment filters change", () => {
+    render(<AdminOrders />);
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc trạng thái thanh toán" }), {
+      target: { value: "PENDING" },
+    });
+    expect(mocks.listParams).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, paymentStatus: "PENDING" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Tìm đơn theo mã, tên khách hoặc số điện thoại" }),
+      { target: { value: "090" } },
+    );
+    expect(mocks.listParams).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, q: "090" }),
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc trạng thái thanh toán" }), {
+      target: { value: "all" },
+    });
+    expect(mocks.listParams).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paymentStatus: undefined }),
+    );
+  });
+
+  it("supports previous page and clamps to the new last page after results shrink", async () => {
+    const view = render(<AdminOrders />);
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trước" }));
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    state.total = 1;
+    view.rerender(<AdminOrders />);
+    await waitFor(() =>
+      expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })),
+    );
+    expect(screen.getByRole("button", { name: "Sau" })).toBeDisabled();
+  });
+
+  it("provides loading, retryable error, and filtered empty states", () => {
+    state.loading = true;
+    const view = render(<AdminOrders />);
+    expect(screen.getByRole("status")).toHaveTextContent("Đang tải đơn hàng");
+    state.loading = false;
+    state.error = true;
+    view.rerender(<AdminOrders />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Thử lại" })[0]);
+    expect(mocks.refetch).toHaveBeenCalled();
+    state.error = false;
+    state.empty = true;
+    state.total = 0;
+    view.rerender(<AdminOrders />);
+    expect(screen.getByText("Chưa có đơn hàng phù hợp với bộ lọc.")).toBeInTheDocument();
+    expect(screen.getByText("Hiển thị 0-0 trong 0 đơn hàng")).toBeInTheDocument();
+  });
+
+  it("blocks detail actions while fresh details cannot be loaded", () => {
+    state.detailError = true;
+    render(<AdminOrders />);
+    const detail = openDetail();
+    expect(within(detail).getByText(/Không thể tải chi tiết đơn hàng/)).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "Bắt đầu giao" })).toBeDisabled();
+    const retry = within(detail).getByRole("button", { name: "Thử lại" });
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    expect(mocks.refetch).toHaveBeenCalledOnce();
+    fireEvent.click(within(detail).getByRole("button", { name: "Đóng" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("pending volunteer sale cancellation", () => {
+  beforeEach(() => {
+    state.publicSale = true;
+    state.status = "CREATED";
+    state.payment = "PENDING";
+  });
+
+  it("replaces hard deletion with a reasoned cancellation from the mobile detail", async () => {
+    render(<AdminOrders />);
+    const list = screen.getByRole("list", { name: "Danh sách đơn hàng" });
+    fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết IT001" }));
+    const detail = screen.getByRole("dialog", { name: "Chi tiết đơn hàng" });
+    expect(within(detail).queryByRole("button", { name: "Xoá đơn" })).not.toBeInTheDocument();
+    fireEvent.click(within(detail).getByRole("button", { name: "Hủy đơn" }));
+    const dialog = screen.getByRole("dialog", { name: "Hủy đơn" });
+    expect(
+      within(dialog).getByText("Hủy đơn chờ sẽ hoàn tồn kho; không hoàn tiền."),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Lý do hủy đơn"), { target: { value: "   " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hủy đơn" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Vui lòng nhập lý do hủy đơn.");
+    expect(mocks.cancel).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText("Lý do hủy đơn"), {
+      target: { value: "  Khách đổi ý  " },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hủy đơn" }));
+    await waitFor(() =>
+      expect(mocks.cancel).toHaveBeenCalledWith({ code: "IT001", reason: "Khách đổi ý" }),
+    );
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Hủy đơn thành công", variant: "success" }),
+    );
+  });
+
+  it("submits cancellation once and disables closing while cancellation is pending", async () => {
+    mocks.cancel.mockReturnValue(new Promise(() => {}));
+    render(<AdminOrders />);
+    const dialog = openAction("Hủy đơn");
+    fireEvent.change(within(dialog).getByLabelText("Lý do hủy đơn"), {
+      target: { value: "Khách đổi ý" },
+    });
+    const submit = within(dialog).getByRole("button", { name: "Hủy đơn" });
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Hủy" })).toBeDisabled();
+    fireEvent.click(submit);
+    expect(mocks.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("retains the entered reason and dialog after a rejected cancellation", async () => {
+    mocks.cancel.mockRejectedValueOnce({ response: { data: { message: "Đơn đã thay đổi" } } });
+    render(<AdminOrders />);
+    const dialog = openAction("Hủy đơn");
+    fireEvent.change(within(dialog).getByLabelText("Lý do hủy đơn"), {
+      target: { value: "Giữ lý do" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hủy đơn" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Đơn đã thay đổi");
+    expect(within(dialog).getByLabelText("Lý do hủy đơn")).toHaveValue("Giữ lý do");
+    expect(within(dialog).getByRole("button", { name: "Hủy đơn" })).toBeEnabled();
+  });
+
+  it.each([
+    ["PAID", "SUCCESS"],
+    ["CREATED", "SUCCESS"],
+    ["CANCELLED", "PENDING"],
+    ["FULFILLING", "PENDING"],
+  ])(
+    "does not offer pending cancellation or hard deletion for a sale in %s/%s",
+    (status, payment) => {
+      state.status = status;
+      state.payment = payment;
+      render(<AdminOrders />);
+      const detail = openDetail();
+      expect(within(detail).queryByRole("button", { name: "Hủy đơn" })).not.toBeInTheDocument();
+      expect(within(detail).queryByRole("button", { name: "Xoá đơn" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("rejects cancellation if fresh data changed while its dialog was open", () => {
+    const view = render(<AdminOrders />);
+    const dialog = openAction("Hủy đơn");
+    fireEvent.change(within(dialog).getByLabelText("Lý do hủy đơn"), {
+      target: { value: "Khách đổi ý" },
+    });
+    state.payment = "SUCCESS";
+    state.status = "PAID";
+    view.rerender(<AdminOrders />);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hủy đơn" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Trạng thái đơn đã thay đổi");
+    expect(mocks.cancel).not.toHaveBeenCalled();
+  });
+});
+
+describe("orders master-detail workspace", () => {
+  it("keeps the desktop inspector visible without a modal and selects rows by keyboard", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    state.includeSecond = true;
+    render(<AdminOrders />);
+    const table = screen.getByRole("table", { name: "Danh sách đơn hàng" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Mã đơn", "Khách hàng", "Thanh toán", "Trạng thái", "Tổng tiền"]);
+    const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
+    await waitFor(() => expect(within(inspector).getByText("Khách A")).toBeInTheDocument());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const secondRow = within(table).getByRole("row", { name: /IT002 Khách B/ });
+    fireEvent.keyDown(secondRow, { key: "Enter" });
+    await waitFor(() => expect(within(inspector).getByText("Khách B")).toBeInTheDocument());
+    expect(secondRow).toHaveAttribute("aria-current", "true");
+    fireEvent.click(within(table).getByRole("row", { name: /IT001 Khách A/ }));
+    expect(within(inspector).getByText("Khách A")).toBeInTheDocument();
+  });
+
+  it("synchronizes global navigation searches and only valid payment filters", async () => {
+    navigation.query = "q=093&paymentStatus=PENDING";
+    const view = render(<AdminOrders />);
+    expect(
+      screen.getByRole("searchbox", { name: "Tìm đơn theo mã, tên khách hoặc số điện thoại" }),
+    ).toHaveValue("093");
+    expect(mocks.listParams).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: "093", paymentStatus: "PENDING", page: 1 }),
+    );
+    navigation.query = "q=Thanh&paymentStatus=UNKNOWN";
+    view.rerender(<AdminOrders />);
+    await waitFor(() =>
+      expect(mocks.listParams).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: "Thanh", paymentStatus: undefined, page: 1 }),
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Chờ thanh toán" }));
+    expect(mocks.listParams).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paymentStatus: "PENDING" }),
+    );
+  });
+});
+
+it("reconciles the inspector only after new search results settle, and clears it for no results", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  );
+  state.includeSecond = true;
+  const view = render(<AdminOrders />);
+  const table = screen.getByRole("table", { name: "Danh sách đơn hàng" });
+  const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
+  fireEvent.click(within(table).getByRole("row", { name: /IT002 Khách B/ }));
+  expect(within(inspector).getByText("Khách B")).toBeInTheDocument();
+  navigation.query = "q=Khach+A";
+  state.includeSecond = false;
+  state.fetching = true;
+  view.rerender(<AdminOrders />);
+  expect(within(inspector).getByText("Khách B")).toBeInTheDocument();
+  expect(within(inspector).getByRole("button", { name: "Bắt đầu giao" })).toBeDisabled();
+  state.fetching = false;
+  state.placeholder = true;
+  view.rerender(<AdminOrders />);
+  expect(within(inspector).getByText("Khách B")).toBeInTheDocument();
+  expect(within(inspector).getByRole("button", { name: "Bắt đầu giao" })).toBeDisabled();
+  state.placeholder = false;
+  state.busy = true;
+  view.rerender(<AdminOrders />);
+  expect(within(inspector).getByText("Khách B")).toBeInTheDocument();
+  expect(within(inspector).getByRole("button", { name: "Bắt đầu giao" })).toBeDisabled();
+  state.busy = false;
+  view.rerender(<AdminOrders />);
+  await waitFor(() => expect(within(inspector).getByText("Khách A")).toBeInTheDocument());
+  expect(within(inspector).getByRole("button", { name: "Bắt đầu giao" })).toBeEnabled();
+  state.empty = true;
+  state.total = 0;
+  view.rerender(<AdminOrders />);
+  await waitFor(() =>
+    expect(within(inspector).getByText("Chọn một đơn hàng để xem chi tiết.")).toBeInTheDocument(),
+  );
+});
+
+it("dismisses an unsubmitted confirmation when global search navigates to a new scope", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  );
+  const view = render(<AdminOrders />);
+  const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
+  fireEvent.click(within(inspector).getByRole("button", { name: "Bắt đầu giao" }));
+  expect(screen.getByRole("dialog", { name: "Bắt đầu giao" })).toBeInTheDocument();
+  navigation.query = "q=khach-moi";
+  state.fetching = true;
+  view.rerender(<AdminOrders />);
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(mocks.start).not.toHaveBeenCalled();
+});
+
+it("keeps an in-flight action visible until navigation can safely reconcile", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  );
+  const view = render(<AdminOrders />);
+  const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
+  fireEvent.click(within(inspector).getByRole("button", { name: "Bắt đầu giao" }));
+  state.busy = true;
+  navigation.query = "q=khach-moi";
+  view.rerender(<AdminOrders />);
+  expect(screen.getByRole("dialog", { name: "Bắt đầu giao" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Đang cập nhật…" })).toBeDisabled();
+  state.busy = false;
+  view.rerender(<AdminOrders />);
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+it("blocks confirmation during a background refresh while keeping cancel available", async () => {
+  const view = render(<AdminOrders />);
+  const dialog = openAction("Bắt đầu giao");
+  state.fetching = true;
+  view.rerender(<AdminOrders />);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu giao" }));
+  expect(within(dialog).getByRole("alert")).toHaveTextContent("chưa sẵn sàng");
+  expect(mocks.start).not.toHaveBeenCalled();
+  expect(within(dialog).getByRole("button", { name: "Hủy" })).toBeEnabled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Bắt đầu giao" })).not.toBeInTheDocument(),
+  );
+});

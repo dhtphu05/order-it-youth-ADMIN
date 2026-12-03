@@ -1,0 +1,98 @@
+"use client";
+
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Button } from "@/components/ui/button";
+import {
+  FULFILLMENT_LABELS,
+  formatCurrency,
+  getTeamName,
+  type OrderListItem,
+} from "./admin-order-display";
+
+type Props = {
+  orders: OrderListItem[];
+  loading: boolean;
+  error: boolean;
+  onRetry: () => void;
+  onOpen: (order: OrderListItem) => void;
+};
+export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }: Props) {
+  return (
+    <div className="md:hidden">
+      {loading ? (
+        <p role="status" className="p-6 text-center text-sm text-slate-500">
+          Đang tải đơn hàng…
+        </p>
+      ) : error ? (
+        <div role="alert" className="space-y-3 p-6 text-center">
+          <p className="text-sm text-red-700">Không thể tải đơn hàng.</p>
+          <Button variant="outline" onClick={onRetry}>
+            Thử lại
+          </Button>
+        </div>
+      ) : orders.length === 0 ? (
+        <p className="p-6 text-center text-sm text-slate-500">
+          Chưa có đơn hàng phù hợp với bộ lọc.
+        </p>
+      ) : (
+        <ul aria-label="Danh sách đơn hàng" className="divide-y divide-slate-100/70">
+          {orders.map((order) => (
+            <li key={order.code} className="space-y-4 p-5 even:bg-muted/30">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-500">{order.code}</p>
+                  <h3 className="mt-1 break-words font-semibold text-slate-900">
+                    {order.full_name}
+                  </h3>
+                </div>
+                <span className="shrink-0 text-xs text-slate-500">
+                  {FULFILLMENT_LABELS[order.fulfillment_type]}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                <a
+                  href={`tel:${order.phone}`}
+                  className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+                >
+                  {order.phone}
+                </a>
+                <span className="break-words text-slate-500">
+                  {getTeamName(order) ?? "Chưa có đội"}
+                </span>
+              </div>
+              <dl className="grid grid-cols-2 gap-3">
+                <div>
+                  <dt className="mb-1 text-xs text-slate-500">Đơn hàng</dt>
+                  <dd>
+                    <StatusBadge status={order.order_status} kind="order" />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-xs text-slate-500">Thanh toán</dt>
+                  <dd>
+                    <StatusBadge status={order.payment_status} kind="payment" />
+                  </dd>
+                </div>
+              </dl>
+              <div className="flex items-center justify-between gap-3 border-t pt-3">
+                <div>
+                  <p className="text-xs text-slate-500">Tổng tiền</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-primary">
+                    {formatCurrency(order.grand_total_vnd)}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  aria-label={`Xem chi tiết ${order.code}`}
+                  onClick={() => onOpen(order)}
+                >
+                  Xem chi tiết
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

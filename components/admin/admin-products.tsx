@@ -1,389 +1,651 @@
 "use client";
 
-import React from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Plus,
+  Search,
+  Package,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  MoreHorizontal,
+  LockKeyhole,
+  Loader2,
+  Heart,
+  Layers3,
+} from "lucide-react";
+import { isAxiosError } from "axios";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { toast } from "@/components/ui/use-toast";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  getProductPresentation,
+  formatProductPrice,
+  formatProductStock,
+} from "./admin-product-presentation";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import {
   useAdminProductsList,
   useAdminProductCreate,
   useAdminProductUpdate,
   useAdminProductDelete,
-  useAdminProductDetail,
+  type AdminProduct,
 } from "@/lib/hooks/useAdminProducts";
+import { productPayload } from "@/src/lib/utils/admin-ux";
+
+function errorMessage(error: unknown) {
+  if (isAxiosError<{ message?: string }>(error) && error.response?.data.message)
+    return error.response.data.message;
+  return "Không thể lưu thay đổi. Vui lòng kiểm tra kết nối và thử lại.";
+}
 
 export function AdminProducts() {
-  const [search, setSearch] = React.useState("");
-  const [page, setPage] = React.useState(1);
-  const [limit] = React.useState(10);
-
-  // Create modal state
-  const [createOpen, setCreateOpen] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [isDonationItem, setIsDonationItem] = React.useState(false);
-
-  // Edit modal state
-  const [editOpen, setEditOpen] = React.useState(false);
-  const [editingId, setEditingId] = React.useState<string | null>(null);
-  const [editName, setEditName] = React.useState("");
-  const [editDescription, setEditDescription] = React.useState("");
-  const [editIsDonationItem, setEditIsDonationItem] = React.useState(false);
-
-  const { products, pagination, isLoading, isError, refetch } = useAdminProductsList({
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<AdminProduct | null>(null);
+  const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState<AdminProduct | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [donation, setDonation] = useState(false);
+  const [error, setError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [notice, setNotice] = useState("");
+  const editorTrigger = useRef<HTMLElement | null>(null);
+  const deleteTrigger = useRef<HTMLElement | null>(null);
+  const query = useAdminProductsList({
     page,
-    limit,
-    q: search || undefined,
+    limit: 10,
+    q: search.trim() || undefined,
   });
+  const create = useAdminProductCreate();
+  const update = useAdminProductUpdate();
+  const remove = useAdminProductDelete();
+  const saving = create.isPending || update.isPending;
+  const totalPages = Math.max(
+    1,
+    Math.ceil((query.pagination?.total ?? 0) / (query.pagination?.limit ?? 10)),
+  );
+  useEffect(() => {
+    if (query.pagination && !query.isFetching && page > totalPages) setPage(totalPages);
+  }, [query.pagination, query.isFetching, page, totalPages]);
 
-  const { createProduct, isPending: createLoading } = useAdminProductCreate();
-  const { updateProduct, isPending: updateLoading } = useAdminProductUpdate();
-  const { deleteProduct, isPending: deleteLoading } = useAdminProductDelete();
-
-  async function handleCreateProduct() {
-    if (!name.trim()) return;
-
+  function openEditor(product: AdminProduct | null, source?: HTMLElement | null) {
+    editorTrigger.current =
+      source ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setEditing(product);
+    setName(product?.name ?? "");
+    setDescription(product?.description ?? "");
+    setDonation(product?.is_donation_item ?? false);
+    setError("");
+    setOpen(true);
+  }
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim() || saving) return;
+    setError("");
+    setNotice("");
     try {
-      await createProduct({
-        data: {
-          name,
-          description: description || undefined,
-          is_donation_item: isDonationItem,
-        },
-      });
-
-      // Reset form
-      setName("");
-      setDescription("");
-      setIsDonationItem(false);
-      setCreateOpen(false);
-
-      // Refetch list
-      refetch();
-    } catch (err) {
-      console.error("Create product failed", err);
+      const data = productPayload(name, description, donation);
+      if (editing) await update.updateProduct({ id: editing.id, data });
+      else await create.createProduct({ data });
+      setOpen(false);
+      setNotice(
+        editing
+          ? "Đã lưu thông tin sản phẩm."
+          : "Đã tạo sản phẩm. Sản phẩm cần có biến thể và giá trước khi nhận đơn.",
+      );
+      toast({ variant: "success", title: editing ? "Đã cập nhật sản phẩm" : "Đã tạo sản phẩm" });
+      await query.refetch();
+    } catch (cause) {
+      setError(errorMessage(cause));
     }
   }
-
-  function handleOpenEdit(id: string) {
-    setEditingId(id);
-    setEditOpen(true);
-
-    const current = products.find((p: any) => p.id === id);
-    if (current) {
-      setEditName(current.name ?? "");
-      setEditDescription(current.description ?? "");
-      setEditIsDonationItem(!!current.is_donation_item);
-    }
-  }
-
-  async function handleUpdateProduct() {
-    if (!editingId || !editName.trim()) return;
-
+  async function deleteProduct() {
+    if (!deleting || remove.isPending) return;
+    setDeleteError("");
+    setNotice("");
     try {
-      await updateProduct({
-        id: editingId,
-        data: {
-          name: editName,
-          description: editDescription || undefined,
-          is_donation_item: editIsDonationItem,
-        },
-      });
-
-      setEditOpen(false);
-      setEditingId(null);
-      refetch();
-    } catch (err) {
-      console.error("Update product failed", err);
+      await remove.deleteProduct({ id: deleting.id });
+      setDeleting(null);
+      setNotice("Đã xóa sản phẩm.");
+      toast({ variant: "success", title: "Đã xóa sản phẩm" });
+      await query.refetch();
+    } catch (cause) {
+      setDeleteError(errorMessage(cause));
     }
-  }
-
-  async function handleDeleteProduct(id: string, productName: string) {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa sản phẩm "${productName}"?`)) {
-      return;
-    }
-
-    try {
-      await deleteProduct({ id });
-      refetch();
-    } catch (err) {
-      console.error("Delete product failed", err);
-    }
-  }
-
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold">Sản phẩm</h2>
-          <button className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition">
-            Thêm sản phẩm
-          </button>
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
-          <div className="text-sm text-gray-500">Đang tải danh sách sản phẩm...</div>
-        </div>
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold">Sản phẩm</h2>
-          <button className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition">
-            Thêm sản phẩm
-          </button>
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
-          <div className="text-sm text-red-600">Không thể tải danh sách sản phẩm.</div>
-        </div>
-      </div>
-    );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">Sản phẩm</h2>
-        <button
-          onClick={() => setCreateOpen(true)}
-          className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition"
-        >
-          Thêm sản phẩm
-        </button>
-      </div>
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title="Sản phẩm"
+        description="Quản lý danh mục gây quỹ, theo dõi giá và tồn kho của từng biến thể."
+        actions={
+          <Button onClick={() => openEditor(null)}>
+            <Plus aria-hidden="true" />
+            Thêm sản phẩm
+          </Button>
+        }
+      />
+      {notice && (
+        <p role="status" className="rounded-2xl bg-emerald-50 px-5 py-4 text-sm text-emerald-800">
+          {notice}
+        </p>
+      )}
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 space-y-4">
-        <div className="flex flex-wrap items-center gap-2 justify-between">
-          <input
-            type="text"
-            placeholder="Tìm kiếm sản phẩm..."
-            className="max-w-xs px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+      <div className="surface flex flex-wrap items-center gap-3 p-4 sm:p-5">
+        <div className="relative min-w-[180px] flex-1 sm:max-w-xl">
+          <label htmlFor="product-search" className="sr-only">
+            Tìm sản phẩm
+          </label>
+          <Search
+            aria-hidden="true"
+            className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            id="product-search"
+            type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Tìm theo tên, mô tả hoặc mã SKU"
+            className="pl-10"
           />
         </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b text-xs text-gray-600">
-              <tr>
-                <th className="py-2 px-4 text-left">Tên sản phẩm</th>
-                <th className="py-2 px-4 text-left">Quyên góp</th>
-                <th className="py-2 px-4 text-left">Biến thể</th>
-                <th className="py-2 px-4 text-left">Cập nhật</th>
-                <th className="py-2 px-4 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p: any) => (
-                <tr key={p.id} className="border-b last:border-none hover:bg-gray-50">
-                  <td className="py-3 px-4">{p.name || "-"}</td>
-                  <td className="py-3 px-4">
-                    {p.is_donation_item ? (
-                      <span className="px-2 py-1 bg-green-100 text-green-800 rounded text-xs">Có</span>
-                    ) : (
-                      <span className="px-2 py-1 bg-gray-100 text-gray-800 rounded text-xs">Không</span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4">{p.variants?.length ?? 0}</td>
-                  <td className="py-3 px-4 text-gray-500">
-                    {p.updated_at ? new Date(p.updated_at).toLocaleDateString("vi-VN") : "-"}
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => handleOpenEdit(p.id)}
-                        className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm"
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        onClick={() => handleDeleteProduct(p.id, p.name)}
-                        disabled={deleteLoading}
-                        className="px-3 py-1 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Xóa
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {products.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-6 text-center text-sm text-gray-500">
-                    Không tìm thấy sản phẩm nào.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {pagination && (
-          <div className="flex items-center justify-between pt-4 border-t">
-            <div className="text-sm text-gray-600">
-              Trang {pagination.page} / {Math.ceil(pagination.total / pagination.limit)} · Tổng {pagination.total} sản phẩm
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                disabled={page === 1}
-                className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Trước
-              </button>
-              <button
-                onClick={() => setPage((prev) => prev + 1)}
-                disabled={page >= Math.ceil(pagination.total / pagination.limit)}
-                className="px-3 py-1 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Sau
-              </button>
-            </div>
-          </div>
+        <Button variant="outline" onClick={() => query.refetch()} disabled={query.isFetching}>
+          <RefreshCw aria-hidden="true" className={query.isFetching ? "animate-spin" : ""} />
+          Làm mới
+        </Button>
+        {query.pagination && (
+          <p className="ml-auto text-sm text-muted-foreground tabular-nums">
+            {query.pagination.total.toLocaleString("vi-VN")} sản phẩm
+          </p>
         )}
       </div>
+      {query.isFetching && !query.isLoading && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Đang cập nhật danh mục…
+        </p>
+      )}
 
-      {/* Create Product Dialog */}
-      {createOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-xl">
-            <div className="border-b border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900">Tạo sản phẩm mới</h3>
-            </div>
+      {query.isError ? (
+        <div role="alert" className="surface space-y-4 p-10 text-center">
+          <Package className="mx-auto size-10 text-muted-foreground" aria-hidden="true" />
+          <p className="font-semibold">Không thể tải danh sách sản phẩm.</p>
+          <p className="text-sm text-muted-foreground">Kiểm tra kết nối rồi thử lại.</p>
+          <Button variant="outline" onClick={() => query.refetch()}>
+            Thử lại
+          </Button>
+        </div>
+      ) : query.isLoading ? (
+        <div role="status" className="surface p-12 text-center">
+          <Loader2 aria-hidden="true" className="mx-auto mb-3 size-7 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Đang tải sản phẩm…</p>
+        </div>
+      ) : query.products.length === 0 ? (
+        <div className="surface space-y-4 px-6 py-14 text-center">
+          <Package aria-hidden="true" className="mx-auto size-12 text-primary/60" />
+          <h2 className="text-lg font-semibold">
+            {search ? "Chưa tìm thấy sản phẩm" : "Danh mục đang trống"}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {search
+              ? "Thử từ khóa khác hoặc xóa tìm kiếm để xem danh mục."
+              : "Thêm sản phẩm đầu tiên để bắt đầu xây dựng danh mục."}
+          </p>
+          {search ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setPage(1);
+              }}
+            >
+              Xóa tìm kiếm
+            </Button>
+          ) : (
+            <Button onClick={() => openEditor(null)}>
+              <Plus aria-hidden="true" />
+              Thêm sản phẩm đầu tiên
+            </Button>
+          )}
+        </div>
+      ) : (
+        <ul
+          aria-label="Danh mục sản phẩm"
+          aria-busy={query.isFetching}
+          className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3"
+        >
+          {query.products.map((product) => (
+            <li key={product.id} className="min-w-0">
+              <ProductCard
+                product={product}
+                disabled={saving || remove.isPending}
+                onEdit={openEditor}
+                onDelete={(product, source) => {
+                  deleteTrigger.current =
+                    source ??
+                    (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+                  setDeleting(product);
+                  setDeleteError("");
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
 
-            <div className="p-6 space-y-4">
+      {query.pagination && (
+        <nav
+          aria-label="Phân trang sản phẩm"
+          className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"
+        >
+          <p>
+            Trang {page}/{totalPages} · {query.pagination.total} sản phẩm
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setPage(page - 1)}
+              disabled={page <= 1 || query.isFetching}
+            >
+              Trước
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setPage(page + 1)}
+              disabled={page >= totalPages || query.isFetching}
+            >
+              Sau
+            </Button>
+          </div>
+        </nav>
+      )}
+
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          if (!saving) setOpen(value);
+        }}
+      >
+        <DialogContent
+          showCloseButton={!saving}
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (editorTrigger.current?.isConnected) editorTrigger.current.focus();
+            else document.getElementById("product-search")?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{editing ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm"}</DialogTitle>
+            <DialogDescription>
+              {editing
+                ? "Cập nhật thông tin hiển thị và đối chiếu các biến thể hiện có."
+                : "Bắt đầu bằng tên, mô tả và loại sản phẩm."}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={save} className="space-y-6">
+            <section aria-labelledby="product-general-title" className="space-y-4">
+              <h3 id="product-general-title" className="text-base font-semibold">
+                Thông tin sản phẩm
+              </h3>
               <div className="space-y-2">
-                <label htmlFor="product-name" className="text-sm font-medium text-gray-700">
-                  Tên sản phẩm
+                <label htmlFor="product-name" className="text-sm font-medium">
+                  Tên sản phẩm <span className="text-destructive">*</span>
                 </label>
-                <input
+                <Input
                   id="product-name"
-                  type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  autoFocus
+                  maxLength={160}
+                  aria-describedby="product-name-hint"
                 />
+                <p id="product-name-hint" className="text-xs text-muted-foreground">
+                  Tối đa 160 ký tự.
+                </p>
               </div>
-
               <div className="space-y-2">
-                <label htmlFor="product-description" className="text-sm font-medium text-gray-700">
+                <label htmlFor="product-description" className="text-sm font-medium">
                   Mô tả
                 </label>
-                <textarea
+                <Textarea
                   id="product-description"
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(event) => setDescription(event.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  placeholder="Giới thiệu ngắn về sản phẩm"
                 />
               </div>
-
-              <div className="flex items-center space-x-2">
+              <div className="surface-inset flex items-start gap-3 p-4">
                 <input
-                  type="checkbox"
                   id="product-donation"
-                  checked={isDonationItem}
-                  onChange={(e) => setIsDonationItem(e.target.checked)}
-                  className="w-4 h-4 rounded border-gray-300"
-                />
-                <label htmlFor="product-donation" className="text-sm text-gray-700">
-                  Sản phẩm quyên góp
-                </label>
-              </div>
-            </div>
-
-            <div className="border-t border-gray-200 p-6 flex justify-end gap-3">
-              <button
-                onClick={() => setCreateOpen(false)}
-                disabled={createLoading}
-                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition disabled:opacity-50"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={handleCreateProduct}
-                disabled={createLoading || !name.trim()}
-                className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {createLoading ? "Đang lưu..." : "Tạo"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Product Dialog */}
-      {editOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full shadow-xl">
-            <div className="border-b border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900">Chỉnh sửa sản phẩm</h3>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="space-y-2">
-                <label htmlFor="edit-product-name" className="text-sm font-medium text-gray-700">
-                  Tên sản phẩm
-                </label>
-                <input
-                  id="edit-product-name"
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="edit-product-description" className="text-sm font-medium text-gray-700">
-                  Mô tả
-                </label>
-                <textarea
-                  id="edit-product-description"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                />
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <input
                   type="checkbox"
-                  id="edit-product-donation"
-                  checked={editIsDonationItem}
-                  onChange={(e) => setEditIsDonationItem(e.target.checked)}
-                  className="w-4 h-4 rounded border-gray-300"
+                  checked={donation}
+                  onChange={(event) => setDonation(event.target.checked)}
+                  className="mt-0.5 size-5 accent-primary"
+                  aria-describedby="product-donation-hint"
                 />
-                <label htmlFor="edit-product-donation" className="text-sm text-gray-700">
-                  Sản phẩm quyên góp
-                </label>
+                <div className="min-w-0">
+                  <label
+                    htmlFor="product-donation"
+                    className="inline-flex min-h-7 cursor-pointer items-center text-sm font-semibold"
+                  >
+                    Sản phẩm quyên góp
+                  </label>
+                  <p
+                    id="product-donation-hint"
+                    className="mt-1 text-xs leading-5 text-muted-foreground"
+                  >
+                    Đánh dấu sản phẩm thuộc nhóm quyên góp trong danh mục.
+                  </p>
+                </div>
               </div>
-            </div>
-
-            <div className="border-t border-gray-200 p-6 flex justify-end gap-3">
-              <button
-                onClick={() => setEditOpen(false)}
-                disabled={updateLoading}
-                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition disabled:opacity-50"
+            </section>
+            <section
+              aria-labelledby="product-variants-title"
+              className="space-y-3 border-t border-border/70 pt-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="product-variants-title" className="text-base font-semibold">
+                  Giá & tồn kho
+                </h3>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                  <LockKeyhole aria-hidden="true" className="size-3.5" />
+                  Chỉ xem
+                </span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Giá và tồn kho theo từng biến thể được hiển thị để đối chiếu.
+              </p>
+              {editing?.variants.length ? (
+                <ul aria-label="Biến thể sản phẩm" className="divide-y divide-border/60">
+                  {editing.variants.map((variant) => (
+                    <li
+                      key={variant.id}
+                      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="break-all font-mono text-sm font-semibold">{variant.sku}</p>
+                        <p className="mt-1 break-words text-xs text-muted-foreground">
+                          {[
+                            typeof variant.option1 === "string" ? variant.option1 : "",
+                            typeof variant.option2 === "string" ? variant.option2 : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "Biến thể mặc định"}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-primary tabular-nums">
+                          {formatProductPrice(variant.price_vnd)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Tồn kho: {formatProductStock(variant.stock)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="surface-inset flex items-start gap-3 p-4 text-sm">
+                  <Package
+                    aria-hidden="true"
+                    className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                  />
+                  <p className="leading-6 text-muted-foreground">
+                    {editing
+                      ? "Sản phẩm chưa có biến thể để bán. Cần có biến thể và giá trước khi nhận đơn."
+                      : "Sản phẩm mới chưa có biến thể. Sau khi tạo, cần bổ sung biến thể và giá trước khi nhận đơn."}
+                  </p>
+                </div>
+              )}
+            </section>
+            {error && (
+              <p role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-800">
+                {error}
+              </p>
+            )}
+            <DialogFooter className="sticky -bottom-1 bg-card pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+                disabled={saving}
               >
                 Hủy
-              </button>
-              <button
-                onClick={handleUpdateProduct}
-                disabled={updateLoading || !editName.trim() || !editingId}
-                className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {updateLoading ? "Đang lưu..." : "Lưu thay đổi"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              </Button>
+              <Button type="submit" disabled={saving || !name.trim()}>
+                {saving ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="animate-spin" />
+                    Đang lưu…
+                  </>
+                ) : (
+                  "Lưu sản phẩm"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={Boolean(deleting)}
+        onOpenChange={(value) => {
+          if (!value && !remove.isPending) setDeleting(null);
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (deleteTrigger.current?.isConnected) deleteTrigger.current.focus();
+            else document.getElementById("product-search")?.focus();
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa sản phẩm?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn sẽ xóa “{deleting?.name}” cùng các biến thể của sản phẩm. Hành động này không thể
+              hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && (
+            <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">
+              {deleteError}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Giữ lại</AlertDialogCancel>
+            <Button variant="destructive" onClick={deleteProduct} disabled={remove.isPending}>
+              {remove.isPending ? "Đang xóa…" : "Xóa sản phẩm"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
+function ProductCard({
+  product,
+  disabled,
+  onEdit,
+  onDelete,
+}: {
+  product: AdminProduct;
+  disabled: boolean;
+  onEdit: (product: AdminProduct | null, source?: HTMLElement | null) => void;
+  onDelete: (product: AdminProduct, source?: HTMLElement | null) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openingDialog = useRef(false);
+  const presentation = getProductPresentation(product);
+  const imageUrl =
+    "image_url" in product && typeof product.image_url === "string" && product.image_url.trim()
+      ? product.image_url
+      : null;
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const skus = product.variants
+    .map((variant) => variant.sku)
+    .filter(Boolean)
+    .join(", ");
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={trigger}
+          variant="ghost"
+          size="icon"
+          aria-label={`Thao tác với ${product.name}`}
+          disabled={disabled}
+        >
+          <MoreHorizontal aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="rounded-2xl border-0 p-2 shadow-[var(--shadow-surface)]"
+        onCloseAutoFocus={(event) => {
+          if (openingDialog.current) {
+            event.preventDefault();
+            openingDialog.current = false;
+          }
+        }}
+      >
+        <DropdownMenuItem
+          className="min-h-11 rounded-xl px-3"
+          onSelect={() => {
+            openingDialog.current = true;
+            onEdit(product, trigger.current);
+          }}
+        >
+          <Pencil aria-hidden="true" />
+          Chỉnh sửa sản phẩm
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          className="min-h-11 rounded-xl px-3"
+          onSelect={() => {
+            openingDialog.current = true;
+            onDelete(product, trigger.current);
+          }}
+        >
+          <Trash2 aria-hidden="true" />
+          Xóa sản phẩm
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  return (
+    <article
+      aria-label={product.name}
+      className="surface relative flex h-full min-w-0 flex-col p-5"
+    >
+      <div className="absolute right-2 top-2">{menu}</div>
+      <div className="grid min-w-0 flex-1 grid-cols-[76px_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[84px_minmax(0,1fr)]">
+        <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl bg-secondary text-primary">
+          {imageUrl && failedImage !== imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={product.name}
+              width={84}
+              height={84}
+              loading="lazy"
+              className="size-full rounded-2xl object-cover"
+              onError={() => setFailedImage(imageUrl)}
+            />
+          ) : (
+            <>
+              <Package aria-hidden="true" className="size-7" />
+              <span className="text-[10px] font-medium text-secondary-foreground">
+                {imageUrl ? "Ảnh chưa sẵn sàng" : "Chưa có ảnh"}
+              </span>
+            </>
+          )}
+        </div>
+        <div className="min-w-0">
+          <h2>
+            <Button
+              variant="link"
+              className="h-auto min-h-11 w-full min-w-0 items-start justify-start whitespace-normal p-0 pr-7 text-left text-base font-semibold leading-6 text-foreground hover:text-primary hover:no-underline"
+              aria-label={`Xem chi tiết ${product.name}`}
+              title={product.name}
+              disabled={disabled}
+              onClick={(event) => onEdit(product, event.currentTarget)}
+            >
+              <span className="line-clamp-2 break-words">{product.name}</span>
+            </Button>
+          </h2>
+          <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
+            {product.description || "Chưa có mô tả sản phẩm."}
+          </p>
+          <p className="mt-3 break-words text-xl font-semibold tracking-tight text-primary tabular-nums">
+            {presentation.priceLabel}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Layers3 aria-hidden="true" className="size-3.5" />
+              {presentation.variantCount} biến thể
+            </span>
+            <StatusBadge
+              status={presentation.stockStatus}
+              kind="stock"
+              label={presentation.stockStatus ? undefined : "Chưa rõ tồn kho"}
+            />
+          </div>
+          {product.is_donation_item && (
+            <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+              <Heart aria-hidden="true" className="size-3.5" />
+              Sản phẩm quyên góp
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+        <p className="min-w-0 truncate" title={skus || undefined}>
+          SKU: {skus || "Chưa có SKU"}
+        </p>
+        <p className="shrink-0">
+          Tồn:{" "}
+          <strong className="font-semibold text-foreground tabular-nums">
+            {formatProductStock(presentation.totalStock)}
+          </strong>
+        </p>
+      </div>
+    </article>
+  );
+}
 export default AdminProducts;

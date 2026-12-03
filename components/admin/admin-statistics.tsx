@@ -1,297 +1,586 @@
-"use client"
+"use client";
 
-import { useMemo, useState } from "react"
-import { endOfDay, format, formatISO, startOfDay } from "date-fns"
+import { useId, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { endOfDay, format, formatISO, startOfDay } from "date-fns";
 import {
-  BarChart,
+  Area,
+  AreaChart,
   Bar,
-  LineChart,
-  Line,
-  PieChart,
-  Pie,
-  Cell,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts"
+} from "recharts";
+import {
+  AlertCircle,
+  CalendarDays,
+  ChartNoAxesCombined,
+  CircleCheck,
+  CircleDollarSign,
+  Package,
+  Percent,
+  Plus,
+  RefreshCw,
+  ShoppingCart,
+  type LucideIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { getRangeDates, useAdminStats } from "@/src/lib/hooks/useAdminStats";
+import { validateDateRange } from "@/src/lib/utils/admin-ux";
+import { AdminRecentOrders } from "./admin-recent-orders";
 
-import { getRangeDates, useAdminStats } from "@/src/lib/hooks/useAdminStats"
-
-type RangeOption = "7d" | "30d"
-
-const RANGE_OPTIONS: { value: RangeOption; label: string }[] = [
-  { value: "7d", label: "7 ngày gần đây" },
-  { value: "30d", label: "30 ngày gần đây" },
-]
-
-const COLORS = ["#06b6d4", "#f97316", "#22c55e", "#0ea5e9", "#c026d3", "#facc15", "#94a3b8"]
-
-const formatCurrency = (value?: number) => {
-  if (!value) return "0 đ"
-  return `${value.toLocaleString("vi-VN")} đ`
-}
+type StatisticsData = NonNullable<ReturnType<typeof useAdminStats>["data"]>;
+const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
+const axisMoney = (value: number) =>
+  value >= 1000000
+    ? `${value / 1000000}tr`
+    : value >= 1000
+      ? `${value / 1000}k`
+      : `${value}`;
 
 export function AdminStatistics() {
-  const [range, setRange] = useState<RangeOption>("7d")
-  const [customFrom, setCustomFrom] = useState<string | null>(null)
-  const [customTo, setCustomTo] = useState<string | null>(null)
-
-  const quickRange = useMemo(() => getRangeDates(range), [range])
-
-  const resolvedFrom = customFrom
-    ? formatISO(startOfDay(new Date(customFrom)))
-    : quickRange.from
-  const resolvedTo = customTo ? formatISO(endOfDay(new Date(customTo))) : quickRange.to
-
-  const statsQuery = useAdminStats({ from: resolvedFrom, to: resolvedTo })
-  const overview = statsQuery.overview
-  const revenueByDay = statsQuery.revenueByDay
-  const teamBreakdown = statsQuery.teamBreakdown.slice(0, 6)
-  const paymentBreakdown = statsQuery.paymentBreakdown
-
-  const isLoading = statsQuery.isLoading || statsQuery.isFetching
+  const [range, setRange] = useState<"7d" | "30d">("7d");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const [datesOpen, setDatesOpen] = useState(false);
+  const gradientId = useId().replace(/:/g, "");
+  const quickRange = useMemo(() => getRangeDates(range), [range]);
+  const from = customFrom || format(new Date(quickRange.from), "yyyy-MM-dd");
+  const to = customTo || format(new Date(quickRange.to), "yyyy-MM-dd");
+  const rangeError = validateDateRange(from, to);
+  const params = {
+    from: rangeError ? quickRange.from : formatISO(startOfDay(new Date(from))),
+    to: rangeError ? quickRange.to : formatISO(endOfDay(new Date(to))),
+  };
+  const stats = useAdminStats(params, !rangeError);
+  const data = stats.data;
+  const periodLabel =
+    customFrom || customTo
+      ? "theo ngày"
+      : range === "7d"
+        ? "7 ngày"
+        : "30 ngày";
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5 lg:space-y-6">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold text-gray-900">Thống kê</h2>
-          <p className="text-sm text-gray-600">Theo dõi tình hình doanh thu và đơn hàng theo thời gian.</p>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Tổng quan hoạt động
+          </h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Mỗi đơn hàng, thêm một điều tử tế.
+          </p>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          {RANGE_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              onClick={() => {
-                setRange(option.value)
-                setCustomFrom(null)
-                setCustomTo(null)
-              }}
-              className={`px-4 py-2 text-sm font-medium rounded-lg border transition ${
-                range === option.value
-                  ? "border-cyan-500 bg-cyan-50 text-cyan-700"
-                  : "border-gray-200 text-gray-600 hover:border-gray-300 hover:text-gray-900"
-              }`}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div
+            role="group"
+            aria-label="Khoảng thống kê nhanh"
+            className="flex rounded-2xl bg-card p-1 shadow-sm"
+          >
+            {(["7d", "30d"] as const).map((value) => {
+              const selected = range === value && !customFrom && !customTo;
+              return (
+                <Button
+                  key={value}
+                  variant="ghost"
+                  aria-pressed={selected}
+                  className={`min-w-20 rounded-xl px-4 ${selected ? "bg-secondary text-primary hover:bg-secondary" : "text-muted-foreground"}`}
+                  onClick={() => {
+                    setRange(value);
+                    setCustomFrom("");
+                    setCustomTo("");
+                    setDatesOpen(false);
+                  }}
+                >
+                  {value === "7d" ? "7 ngày" : "30 ngày"}
+                </Button>
+              );
+            })}
+          </div>
+          <Popover open={datesOpen} onOpenChange={setDatesOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Khoảng ngày tùy chọn"
+                title="Khoảng ngày tùy chọn"
+              >
+                <CalendarDays aria-hidden="true" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              aria-label="Chọn khoảng ngày thống kê"
+              className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl p-5"
             >
-              {option.label}
-            </button>
-          ))}
+              <p className="mb-4 font-semibold">Khoảng ngày tùy chọn</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <label htmlFor="stats-from" className="text-sm font-medium">
+                    Từ ngày
+                  </label>
+                  <input
+                    id="stats-from"
+                    type="date"
+                    value={from}
+                    max={to}
+                    onChange={(event) => setCustomFrom(event.target.value)}
+                    className="min-h-11 w-full min-w-0 rounded-xl border bg-card px-2 text-sm"
+                    aria-invalid={Boolean(rangeError)}
+                    aria-describedby={
+                      rangeError ? "stats-range-error" : undefined
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="stats-to" className="text-sm font-medium">
+                    Đến ngày
+                  </label>
+                  <input
+                    id="stats-to"
+                    type="date"
+                    value={to}
+                    min={from}
+                    onChange={(event) => setCustomTo(event.target.value)}
+                    className="min-h-11 w-full min-w-0 rounded-xl border bg-card px-2 text-sm"
+                    aria-invalid={Boolean(rangeError)}
+                    aria-describedby={
+                      rangeError ? "stats-range-error" : undefined
+                    }
+                  />
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                className="mt-4 w-full"
+                onClick={() => {
+                  setCustomFrom("");
+                  setCustomTo("");
+                }}
+              >
+                Đặt lại
+              </Button>
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Làm mới"
+            title="Làm mới thống kê"
+            onClick={() => stats.refetch()}
+            disabled={stats.isFetching || Boolean(rangeError)}
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={stats.isFetching ? "animate-spin" : ""}
+            />
+          </Button>
+          <Button asChild className="ml-auto sm:ml-1">
+            <Link href="/">
+              <Plus aria-hidden="true" />
+              Tạo đơn hàng
+            </Link>
+          </Button>
         </div>
       </div>
-
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex flex-wrap items-end gap-4">
-        <div>
-          <label className="text-xs font-semibold text-gray-600 block mb-1">Từ ngày</label>
-          <input
-            type="date"
-            value={customFrom ?? format(new Date(quickRange.from), "yyyy-MM-dd")}
-            onChange={(e) => {
-              const value = e.target.value
-              setCustomFrom(value || null)
-            }}
-            className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-gray-600 block mb-1">Đến ngày</label>
-          <input
-            type="date"
-            value={customTo ?? format(new Date(quickRange.to), "yyyy-MM-dd")}
-            onChange={(e) => {
-              const value = e.target.value
-              setCustomTo(value || null)
-            }}
-            className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 text-sm"
-          />
-        </div>
-        <button
-          onClick={() => {
-            setCustomFrom(null)
-            setCustomTo(null)
-          }}
-          className="px-4 py-2 text-sm font-medium rounded-lg border border-gray-200 text-gray-600 hover:border-gray-300 hover:text-gray-900 transition"
+      {rangeError && (
+        <p
+          id="stats-range-error"
+          role="alert"
+          className="rounded-xl bg-red-50 p-3 text-sm text-red-700"
         >
-          Đặt lại
-        </button>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <KpiCard title="Tổng doanh thu" value={formatCurrency(overview.totalRevenue)} loading={isLoading} />
-        <KpiCard title="Tổng số đơn" value={overview.totalOrders.toLocaleString("vi-VN")} loading={isLoading} />
-        <KpiCard
-          title="Giá trị trung bình"
-          value={formatCurrency(Math.round(overview.averageOrderValue))}
-          loading={isLoading}
-        />
-        <KpiCard
-          title="Tỉ lệ đơn thành công"
-          value={`${overview.successRate.toFixed(1)}%`}
-          loading={isLoading}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
+          {rangeError}
+        </p>
+      )}
+      {stats.isError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl bg-red-50 p-5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex gap-3">
+            <AlertCircle
+              className="size-5 shrink-0 text-red-700"
+              aria-hidden="true"
+            />
             <div>
-              <h3 className="text-lg font-semibold text-gray-900">Doanh thu theo ngày</h3>
-              <p className="text-sm text-gray-500">Tổng doanh thu từng ngày.</p>
+              <p className="font-medium text-red-900">Không thể tải thống kê</p>
+              <p className="mt-1 text-sm text-red-700">
+                Dữ liệu chưa được xác nhận. Vui lòng thử lại.
+              </p>
             </div>
           </div>
-          {isLoading ? (
-            <LoadingState />
-          ) : revenueByDay.length === 0 ? (
-            <EmptyState message="Không có dữ liệu trong khoảng thời gian này." />
-          ) : (
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={revenueByDay}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+          <Button
+            variant="outline"
+            onClick={() => stats.refetch()}
+            disabled={stats.isFetching}
+          >
+            Thử lại
+          </Button>
+        </div>
+      )}
+      {stats.isLoading && !rangeError && (
+        <div role="status" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[1, 2, 3, 4].map((key) => (
+            <div key={key} className="surface h-28 animate-pulse p-5">
+              <div className="h-3 w-24 rounded bg-muted" />
+              <div className="mt-3 h-7 w-32 rounded bg-muted" />
+            </div>
+          ))}
+          <span className="sr-only">Đang tải thống kê</span>
+        </div>
+      )}
+      {data && !stats.isError && !rangeError && (
+        <div className="space-y-5 lg:space-y-6" aria-busy={stats.isFetching}>
+          <p className="sr-only">
+            Khoảng thống kê: {format(new Date(from), "dd/MM/yyyy")} –{" "}
+            {format(new Date(to), "dd/MM/yyyy")}
+          </p>
+          {stats.isFetching && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Đang cập nhật dữ liệu…
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Kpi
+              title="Doanh thu đã thanh toán"
+              icon={CircleDollarSign}
+              value={money(data.overview.totalRevenue)}
+              hint="Đơn có thanh toán thành công"
+            />
+            <Kpi
+              title="Tổng số đơn"
+              icon={ShoppingCart}
+              value={data.overview.totalOrders.toLocaleString("vi-VN")}
+              hint={
+                customFrom || customTo
+                  ? "Trong khoảng ngày đã chọn"
+                  : `Trong ${periodLabel}`
+              }
+            />
+            <Kpi
+              title="Đơn hoàn tất"
+              icon={CircleCheck}
+              value={data.overview.fulfilledOrders.toLocaleString("vi-VN")}
+              hint="Đã giao hoặc đã nhận hàng"
+            />
+            <Kpi
+              title="Tỉ lệ hoàn tất"
+              icon={Percent}
+              value={`${data.overview.successRate.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}
+              hint={`${data.overview.fulfilledOrders} / ${data.overview.totalOrders} đơn hàng`}
+            />
+          </div>
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <ChartCard
+              title={`Doanh thu ${periodLabel}`}
+              description="Doanh thu đã thanh toán, đơn vị VNĐ."
+              empty={!data.revenueByDay.length}
+              compact
+            >
+              <ResponsiveContainer width="100%" height={210}>
+                <AreaChart
+                  accessibilityLayer
+                  data={data.revenueByDay}
+                  margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                      <stop
+                        offset="0%"
+                        stopColor="var(--chart-1)"
+                        stopOpacity={0.48}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="var(--chart-1)"
+                        stopOpacity={0.02}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="var(--border)"
+                    strokeDasharray="3 3"
+                  />
                   <XAxis
                     dataKey="date"
-                    tickFormatter={(value) => format(new Date(value), "dd/MM")}
-                    stroke="#6b7280"
+                    tickFormatter={(value: string) =>
+                      format(new Date(value), "dd/MM")
+                    }
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                   />
-                  <YAxis stroke="#6b7280" />
+                  <YAxis
+                    width={52}
+                    tickFormatter={axisMoney}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                  />
                   <Tooltip
-                    formatter={(value: number) => formatCurrency(value)}
-                    labelFormatter={(label) => format(new Date(label), "dd/MM/yyyy")}
+                    formatter={(value) => money(Number(value))}
+                    labelFormatter={(label) =>
+                      format(new Date(String(label)), "dd/MM/yyyy")
+                    }
+                    contentStyle={{
+                      border: 0,
+                      borderRadius: 14,
+                      boxShadow: "var(--shadow-surface)",
+                    }}
                   />
-                  <Line
+                  <Area
+                    name="Doanh thu"
                     type="monotone"
                     dataKey="revenue"
-                    stroke="#0ea5e9"
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: "#0ea5e9" }}
+                    stroke="var(--chart-1)"
+                    strokeWidth={2.5}
+                    fill={`url(#${gradientId})`}
+                    dot={{ r: 3.5, fill: "var(--card)", strokeWidth: 2 }}
+                    activeDot={{ r: 5 }}
+                    isAnimationActive={false}
                   />
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900">Đơn hàng theo team</h3>
-              <p className="text-sm text-gray-500">Top team theo doanh thu.</p>
-            </div>
+            </ChartCard>
+            <StatusDistribution data={data} />
           </div>
-          {isLoading ? (
-            <LoadingState />
-          ) : teamBreakdown.length === 0 ? (
-            <EmptyState message="Không có đơn hàng thuộc các team." />
-          ) : (
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={teamBreakdown}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis dataKey="team" stroke="#6b7280" />
-                  <YAxis stroke="#6b7280" />
-                  <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                  <Bar dataKey="revenue" fill="#06b6d4" radius={[8, 8, 0, 0]} />
+          <AdminRecentOrders from={params.from} to={params.to} />
+          <div className="grid gap-5 lg:grid-cols-2">
+            <ChartCard
+              title="Doanh thu theo đội"
+              description="6 đội có doanh thu đã thanh toán cao nhất, đơn vị VNĐ."
+              empty={!data.teamBreakdown.length}
+            >
+              <ResponsiveContainer width="100%" height={210}>
+                <BarChart
+                  data={data.teamBreakdown.slice(0, 6)}
+                  margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="var(--border)"
+                    strokeDasharray="3 3"
+                  />
+                  <XAxis
+                    dataKey="team"
+                    tick={{ fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    width={52}
+                    tickFormatter={axisMoney}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip formatter={(value) => money(Number(value))} />
+                  <Bar
+                    name="Doanh thu"
+                    dataKey="revenue"
+                    fill="var(--chart-1)"
+                    radius={[5, 5, 0, 0]}
+                    isAnimationActive={false}
+                  />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900">Số đơn theo ngày</h3>
-              <p className="text-sm text-gray-500">Số lượng đơn hàng tạo mới.</p>
-            </div>
-          </div>
-          {isLoading ? (
-            <LoadingState />
-          ) : revenueByDay.length === 0 ? (
-            <EmptyState message="Không có dữ liệu trong khoảng thời gian này." />
-          ) : (
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={revenueByDay}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+            </ChartCard>
+            <ChartCard
+              title="Số đơn theo ngày"
+              description="Số đơn được tạo, gồm tất cả trạng thái."
+              empty={!data.revenueByDay.length}
+            >
+              <ResponsiveContainer width="100%" height={210}>
+                <BarChart data={data.revenueByDay}>
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="var(--border)"
+                    strokeDasharray="3 3"
+                  />
                   <XAxis
                     dataKey="date"
-                    tickFormatter={(value) => format(new Date(value), "dd/MM")}
-                    stroke="#6b7280"
+                    tickFormatter={(value: string) =>
+                      format(new Date(value), "dd/MM")
+                    }
+                    tickLine={false}
+                    axisLine={false}
                   />
-                  <YAxis stroke="#6b7280" />
-                  <Tooltip labelFormatter={(label) => format(new Date(label), "dd/MM/yyyy")} />
-                  <Bar dataKey="orders" fill="#22c55e" radius={[8, 8, 0, 0]} />
+                  <YAxis
+                    allowDecimals={false}
+                    width={40}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    labelFormatter={(label) =>
+                      format(new Date(String(label)), "dd/MM/yyyy")
+                    }
+                  />
+                  <Bar
+                    name="Số đơn"
+                    dataKey="orders"
+                    fill="var(--chart-3)"
+                    radius={[5, 5, 0, 0]}
+                    isAnimationActive={false}
+                  />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900">Phương thức thanh toán</h3>
-              <p className="text-sm text-gray-500">Tỉ trọng theo phương thức thanh toán.</p>
-            </div>
+            </ChartCard>
           </div>
-          {isLoading ? (
-            <LoadingState />
-          ) : paymentBreakdown.length === 0 ? (
-            <EmptyState message="Không có dữ liệu thanh toán." />
-          ) : (
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={paymentBreakdown}
-                    dataKey="revenue"
-                    nameKey="method"
-                    innerRadius={60}
-                    outerRadius={90}
-                    paddingAngle={4}
-                  >
-                    {paymentBreakdown.map((entry, idx) => (
-                      <Cell key={`cell-${entry.method}`} fill={COLORS[idx % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          )}
         </div>
-      </div>
-    </div>
-  )
-}
-
-type KpiCardProps = {
-  title: string
-  value: string
-  loading?: boolean
-}
-
-function KpiCard({ title, value, loading }: KpiCardProps) {
-  return (
-    <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-      <p className="text-sm font-medium text-gray-600">{title}</p>
-      {loading ? (
-        <div className="mt-3 h-8 w-24 bg-gray-100 rounded animate-pulse" />
-      ) : (
-        <p className="text-3xl font-bold text-gray-900 mt-2">{value}</p>
       )}
     </div>
-  )
+  );
 }
 
-function LoadingState() {
-  return <div className="h-72 flex items-center justify-center text-sm text-gray-500">Đang tải dữ liệu...</div>
+function Kpi({
+  title,
+  value,
+  hint,
+  icon: Icon,
+}: {
+  title: string;
+  value: string;
+  hint: string;
+  icon: LucideIcon;
+}) {
+  return (
+    <div className="surface flex items-start gap-3 p-4 xl:p-5">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
+        <Icon className="size-6" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-medium leading-5 text-muted-foreground">
+          {title}
+        </p>
+        <p className="mt-1 text-2xl font-bold leading-8 tracking-tight text-primary tabular-nums break-words">
+          {value}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">{hint}</p>
+      </div>
+    </div>
+  );
 }
 
-function EmptyState({ message }: { message: string }) {
-  return <div className="h-72 flex items-center justify-center text-sm text-gray-500">{message}</div>
+function StatusDistribution({ data }: { data: StatisticsData }) {
+  const count = (status: string) =>
+    data.statusBreakdown.find((item) => item.status === status)?.orders ?? 0;
+  const rows = [
+    { label: "Hoàn tất", orders: count("FULFILLED"), color: "bg-emerald-600" },
+    { label: "Đang xử lý", orders: count("FULFILLING"), color: "bg-blue-500" },
+    {
+      label: "Chờ xử lý",
+      orders: count("CREATED") + count("PAID"),
+      color: "bg-amber-500",
+    },
+    {
+      label: "Giao thất bại",
+      orders: count("DELIVERY_FAILED"),
+      color: "bg-rose-600",
+    },
+    { label: "Đã hủy", orders: count("CANCELLED"), color: "bg-slate-400" },
+  ];
+  return (
+    <ChartCard
+      title="Trạng thái đơn hàng"
+      description="Chờ xử lý gồm đơn mới và đơn đã thanh toán."
+      empty={data.overview.totalOrders === 0}
+      icon={Package}
+      compact
+    >
+      <ul className="space-y-4 py-2 sm:space-y-5 sm:py-3">
+        {rows.map((row) => {
+          const percentage = data.overview.totalOrders
+            ? Number(
+                ((row.orders / data.overview.totalOrders) * 100).toFixed(1),
+              )
+            : 0;
+          const label = `${row.orders} đơn (${percentage.toLocaleString("vi-VN")}%)`;
+          return (
+            <li
+              key={row.label}
+              className="grid grid-cols-[minmax(6rem,0.9fr)_minmax(3rem,1fr)_auto] items-center gap-3 text-xs sm:text-sm"
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <span
+                  className={`size-2.5 shrink-0 rounded-full ${row.color}`}
+                  aria-hidden="true"
+                />
+                {row.label}
+              </span>
+              <div
+                role="progressbar"
+                aria-label={row.label}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percentage}
+                aria-valuetext={label}
+                className="h-2.5 overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className={`h-full rounded-full ${row.color}`}
+                  style={{ width: `${percentage}%` }}
+                />
+              </div>
+              <span className="text-right text-xs text-muted-foreground tabular-nums">
+                {label}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </ChartCard>
+  );
+}
+
+function ChartCard({
+  title,
+  description,
+  empty,
+  children,
+  icon: Icon = ChartNoAxesCombined,
+  compact = false,
+}: {
+  title: string;
+  description: string;
+  empty: boolean;
+  children: ReactNode;
+  icon?: LucideIcon;
+  compact?: boolean;
+}) {
+  return (
+    <section className={`surface min-w-0 p-5 ${compact ? "" : "sm:p-6"}`}>
+      <h3
+        className={`flex items-center gap-2.5 text-lg font-semibold tracking-tight text-foreground ${compact ? "mb-3" : ""}`}
+      >
+        <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+        {title}
+      </h3>
+      <p
+        className={
+          compact
+            ? "sr-only"
+            : "mb-4 mt-1 text-xs leading-5 text-muted-foreground"
+        }
+      >
+        {description}
+      </p>
+      {empty ? (
+        <p className="flex h-52 items-center justify-center text-center text-sm text-muted-foreground">
+          Chưa có dữ liệu trong khoảng thời gian này.
+        </p>
+      ) : (
+        children
+      )}
+    </section>
+  );
 }

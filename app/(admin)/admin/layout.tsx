@@ -1,15 +1,15 @@
 'use client';
 
-import { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { RoleGuard } from '@/components/auth/RoleGuard';
+import { AdminShell } from '@/components/admin/admin-shell';
 
 export default function AdminProtectedLayout({ children }: { children: ReactNode }) {
-    return (
-        <RoleGuard allowedRoles={['ADMIN']}>
-            <div className="min-h-screen bg-gray-50/50">
-                {/* Admin Shell could go here (Sidebar, etc) */}
-                {children}
-            </div>
-        </RoleGuard>
-    );
+  return (
+    <RoleGuard allowedRoles={['ADMIN']}>
+      <Suspense fallback={<div className="flex min-h-dvh items-center justify-center text-sm text-slate-600" role="status">Đang tải không gian quản trị…</div>}>
+        <AdminShell>{children}</AdminShell>
+      </Suspense>
+    </RoleGuard>
+  );
 }
