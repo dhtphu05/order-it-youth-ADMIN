@@ -58,12 +58,6 @@ export const customInstance = <T>(config: AxiosRequestConfig): Promise<T> => {
 
   const resolvedUrl = normalizeUrl(config.url);
 
-  console.log('[API Request]', {
-    original: config.url,
-    final: resolvedUrl,
-    baseURL: axiosBaseInstance.defaults.baseURL,
-  });
-
   const promise = axiosBaseInstance({
     ...config,
     url: resolvedUrl,
