@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { getTeamOverview } from '@/src/lib/utils/team-operations';
 import {
     useTeamStatisticsControllerGetMyTeamStats,
     useTeamStatisticsControllerGetTeamDailyStats,
@@ -35,35 +36,15 @@ type StatusEntry = {
     count: number;
 };
 
-const SUCCESS_STATUSES = ['SUCCESS', 'COMPLETED', 'DELIVERED'];
-const FAILURE_STATUSES = ['FAILED', 'CANCELLED', 'REFUNDED'];
-
 export interface TeamDailyStatItem {
     date: string;
     total_orders: number;
     revenue: number;
 }
 
-const sumStatuses = (map: Record<string, number>, statuses: string[]) => {
-    let total = 0;
-    for (const key of statuses) {
-        const normalized = key.toUpperCase();
-        total += map[normalized] ?? map[key] ?? 0;
-    }
-    return total;
-};
-
 export function useTeamStats(params: TeamStatsParams) {
-    const statsQuery = useTeamStatisticsControllerGetMyTeamStats<TeamStatsResponse>(params, {
-        query: {
-            keepPreviousData: true,
-        },
-    });
-    const dailyQuery = useTeamStatisticsControllerGetTeamDailyStats<TeamDailyStatItem[]>(params, {
-        query: {
-            keepPreviousData: true,
-        },
-    });
+    const statsQuery = useTeamStatisticsControllerGetMyTeamStats<TeamStatsResponse>(params);
+    const dailyQuery = useTeamStatisticsControllerGetTeamDailyStats<TeamDailyStatItem[]>(params);
 
     const teams = Array.isArray(statsQuery.data?.teams) ? statsQuery.data?.teams ?? [] : [];
 
@@ -78,23 +59,10 @@ export function useTeamStats(params: TeamStatsParams) {
         return totals;
     }, [teams]);
 
-    const totalOrders = teams.reduce((sum, team) => sum + (team.total_orders ?? 0), 0);
-    const totalRevenue = teams.reduce((sum, team) => sum + (team.total_revenue_vnd ?? 0), 0);
-    const successOrders = sumStatuses(statusTotals, SUCCESS_STATUSES);
-    const failedOrders = sumStatuses(statusTotals, FAILURE_STATUSES);
-    const pendingOrders = Math.max(totalOrders - successOrders - failedOrders, 0);
-
-    const overview = {
-        totalOrders,
-        totalRevenue,
-        averageOrderValue: totalOrders > 0 ? totalRevenue / totalOrders : 0,
-        completedOrders: successOrders,
-        pendingOrders,
-        successRate: totalOrders > 0 ? (successOrders / totalOrders) * 100 : 0,
-    };
+    const overview = getTeamOverview(teams);
 
     const teamBreakdown = teams.map((team) => ({
-        id: team.team?.id ?? team.team?.code ?? team.team?.name ?? Math.random().toString(36),
+        id: team.team?.id ?? team.team?.code ?? team.team?.name ?? 'unknown-team',
         code: team.team?.code ?? 'N/A',
         name: team.team?.name ?? 'Không rõ',
         totalRevenue: team.total_revenue_vnd ?? 0,
@@ -111,13 +79,7 @@ export function useTeamStats(params: TeamStatsParams) {
         .map(([status, count]) => ({ status, count }))
         .sort((a, b) => b.count - a.count);
 
-    const dailyStats =
-        (Array.isArray(dailyQuery.data)
-            ? dailyQuery.data
-            : Array.isArray((dailyQuery.data as any)?.data)
-              ? (dailyQuery.data as any).data
-              : []
-        )
+    const dailyStats = (dailyQuery.data ?? [])
             .map((item: TeamDailyStatItem) => ({
                 date: item.date ?? new Date().toISOString(),
                 total_orders: typeof item.total_orders === 'number' ? item.total_orders : 0,

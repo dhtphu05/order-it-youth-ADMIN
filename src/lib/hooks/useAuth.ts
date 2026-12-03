@@ -1,32 +1,21 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthControllerLogin } from '@/lib/api/generated/endpoints/orderITYouthAdminAPI';
 import type { LoginDto } from '@/lib/api/generated/models';
-import { saveAuth } from '@/src/lib/auth-storage';
+import { parseLoginResponse, saveAuth } from '@/src/lib/auth-storage';
 
 export function useLogin() {
-    const mutation = useAuthControllerLogin();
-
-    return {
-        ...mutation,
-        mutateAsync: async (data: LoginDto) => {
-            try {
-                const result = await mutation.mutateAsync({ data });
-
-                // The generated client returns the data directly.
-                // We manually cast to expected shape since the type is missing in generated files.
-                const responseData = result as unknown as { access_token: string; user: any };
-
-                console.log('[Login Success]', responseData);
-
-                if (responseData?.access_token && responseData?.user) {
-                    saveAuth(responseData.access_token, responseData.user);
-                }
-                return responseData;
-            } catch (error) {
-                console.error('[Login Error]', error);
-                throw error;
-            }
-        }
-    };
+  const mutation = useAuthControllerLogin();
+  const queryClient = useQueryClient();
+  return {
+    ...mutation,
+    mutateAsync: async (data: LoginDto) => {
+      const result = await mutation.mutateAsync({ data });
+      const response = parseLoginResponse(result);
+      saveAuth(response.access_token, response.user);
+      queryClient.clear();
+      return response;
+    },
+  };
 }

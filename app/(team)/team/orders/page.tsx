@@ -1,395 +1,152 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { format } from 'date-fns';
-import {
-    Bar,
-    CartesianGrid,
-    ComposedChart,
-    Line,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
-import { useTeamOrdersList } from '@/src/lib/hooks/useTeamOrders';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Clock3, Loader2, PackageSearch, Phone, RefreshCw, Search, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useTeamOrdersList, type TeamOrder } from '@/src/lib/hooks/useTeamOrders';
 import { useTeamStats } from '@/src/lib/hooks/useTeamStats';
 import { getStatsRangeDates, type StatsRange } from '@/src/lib/utils/stats-range';
+import { formatCurrency, formatDateTime, statusLabel } from '@/src/lib/utils/team-operations';
 
 const PAGE_SIZE = 20;
-const RANGE_OPTIONS: { value: StatsRange; label: string }[] = [
-    { value: '7d', label: '7 ngày gần đây' },
-    { value: '30d', label: '30 ngày gần đây' },
-];
+const controlClass = 'min-h-11 w-full rounded-2xl border-0 bg-background px-4 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-ring';
 
-const formatCurrency = (value?: number) => {
-    if (typeof value !== 'number') {
-        return '—';
-    }
-    return `${value.toLocaleString('vi-VN')} đ`;
-};
-
-const formatDateTime = (value?: string) => {
-    if (!value) {
-        return '—';
-    }
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('vi-VN');
-};
-
-export default function TeamOrdersPage() {
-    const router = useRouter();
-
-    const [page, setPage] = useState(1);
-    const [q, setQ] = useState('');
-    const [paymentStatus, setPaymentStatus] = useState<string | undefined>(undefined);
-    const [fulfillmentType, setFulfillmentType] = useState<string | undefined>(undefined);
-    const [range, setRange] = useState<StatsRange>('7d');
-
-    const listQuery = useTeamOrdersList({
-        page,
-        limit: PAGE_SIZE,
-        q: q || undefined,
-        paymentStatus: paymentStatus || undefined,
-        fulfillmentType: fulfillmentType || undefined,
-    });
-
-    const rangeWindow = useMemo(() => getStatsRangeDates(range), [range]);
-    const statsQuery = useTeamStats(rangeWindow);
-
-    const orders = listQuery.data?.data ?? [];
-    const total = listQuery.data?.total ?? 0;
-    const limit = listQuery.data?.limit ?? PAGE_SIZE;
-    const hasNextPage = page * limit < total;
-    const statsLoading = statsQuery.isLoading || statsQuery.isFetching;
-    const overview = statsQuery.overview;
-    const dailyStats = statsQuery.dailyStats ?? [];
-    const statusBreakdown = statsQuery.statusBreakdown ?? [];
-    const successRateValue = Number.isFinite(overview.successRate) ? overview.successRate : 0;
-    const statsCards = [
-        {
-            label: 'Tổng số đơn',
-            value: overview.totalOrders.toLocaleString('vi-VN'),
-        },
-        {
-            label: 'Tổng doanh thu',
-            value: formatCurrency(overview.totalRevenue),
-        },
-        {
-            label: 'Đơn hoàn tất',
-            value: overview.completedOrders.toLocaleString('vi-VN'),
-        },
-        {
-            label: 'Đơn đang xử lý',
-            value: overview.pendingOrders.toLocaleString('vi-VN'),
-        },
-        {
-            label: 'Tỉ lệ thành công',
-            value: `${successRateValue.toFixed(1)}%`,
-        },
-        {
-            label: 'Giá trị trung bình',
-            value: formatCurrency(Math.round(overview.averageOrderValue)),
-        },
-    ];
+function MobileOrder({ order }: { order: TeamOrder }) {
     return (
-        <div className="space-y-6 p-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Team Orders</h1>
-                    <p className="text-muted-foreground text-sm">View and manage incoming orders.</p>
+        <article className="surface group space-y-2.5 p-4 transition-colors focus-within:bg-primary/8 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 min-w-0 items-center break-all text-base font-bold tracking-tight text-slate-950 underline-offset-4 hover:text-primary hover:underline">{order.code}</Link>
+                    <StatusBadge status={order.shipment?.status ?? order.order_status} label={statusLabel(order.shipment?.status ?? order.order_status, order.fulfillment_type)} kind={order.shipment?.status ? 'shipment' : 'order'} className="shrink-0 px-2 py-0.5" />
                 </div>
+                <p className="shrink-0 text-base font-bold tracking-tight tabular-nums text-primary sm:text-lg">{formatCurrency(order.grand_total_vnd)}</p>
             </div>
-
-            <div className="space-y-4 bg-white p-6 rounded-xl border shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h2 className="text-lg font-semibold text-gray-900">Hiệu suất của đội</h2>
-                        <p className="text-sm text-gray-500">Theo dõi đơn hàng và giao nhận theo khoảng thời gian.</p>
-                    </div>
-                    <div className="flex gap-2 flex-wrap">
-                        {RANGE_OPTIONS.map((option) => (
-                            <button
-                                key={option.value}
-                                onClick={() => setRange(option.value)}
-                                className={`px-3 py-1.5 text-sm font-medium rounded-lg border transition ${
-                                    range === option.value
-                                        ? 'border-cyan-500 bg-cyan-50 text-cyan-700'
-                                        : 'border-gray-200 text-gray-600 hover:border-gray-300 hover:text-gray-900'
-                                }`}
-                            >
-                                {option.label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {statsCards.map((card) => (
-                        <TeamStatCard key={card.label} label={card.label} value={card.value} loading={statsLoading} />
-                    ))}
-                </div>
+            <p className="flex min-w-0 items-center gap-2.5 text-[15px] text-slate-800"><UserRound className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="break-words">{order.full_name || 'Chưa có tên khách hàng'}</span></p>
+            <a href={`tel:${order.phone}`} className="-my-1 inline-flex min-h-11 items-center gap-2.5 text-[15px] text-slate-800 underline-offset-4 hover:text-primary hover:underline"><Phone className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />{order.phone}</a>
+            {order.note && <p className="line-clamp-1 text-xs text-slate-500">Ghi chú: {order.note}</p>}
+            <div className="flex items-center justify-between gap-2 pt-1">
+                {order.created_at && <p className="flex min-w-0 items-center gap-2 text-xs leading-5 text-slate-500"><Clock3 className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Đặt lúc <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time></span></p>}
+                <Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="ml-auto inline-flex min-h-11 shrink-0 items-center justify-end gap-1 rounded-lg text-sm font-medium text-primary hover:underline">Xem chi tiết<ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white rounded-xl shadow-sm border p-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <div>
-                            <h3 className="text-lg font-semibold text-gray-900">Thống kê theo ngày</h3>
-                            <p className="text-sm text-gray-500">Doanh thu và số đơn từng ngày trong khoảng thời gian.</p>
-                        </div>
-                    </div>
-                    {statsLoading ? (
-                        <div className="h-64 flex items-center justify-center text-gray-500 text-sm">Đang tải dữ liệu...</div>
-                    ) : dailyStats.length === 0 ? (
-                        <div className="h-64 flex items-center justify-center text-gray-500 text-sm">
-                            Không có dữ liệu trong khoảng thời gian này.
-                        </div>
-                    ) : (
-                        <div className="h-64">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <ComposedChart data={dailyStats}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                                    <XAxis
-                                        dataKey="date"
-                                        stroke="#6b7280"
-                                        tickFormatter={(value) => format(new Date(value), 'dd/MM')}
-                                    />
-                                    <YAxis
-                                        yAxisId="left"
-                                        stroke="#6b7280"
-                                        width={48}
-                                        tickFormatter={(value) => Number(value).toLocaleString('vi-VN')}
-                                    />
-                                    <YAxis
-                                        yAxisId="right"
-                                        orientation="right"
-                                        stroke="#6b7280"
-                                        width={64}
-                                        tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`}
-                                    />
-                                    <Tooltip
-                                        labelFormatter={(value) => format(new Date(value), 'dd/MM/yyyy')}
-                                        formatter={(value, name) => {
-                                            if (name === 'total_orders') {
-                                                return [`${Number(value).toLocaleString('vi-VN')} đơn`, 'Đơn hàng'];
-                                            }
-                                            return [formatCurrency(Number(value)), 'Doanh thu'];
-                                        }}
-                                    />
-                                    <Bar
-                                        yAxisId="left"
-                                        dataKey="total_orders"
-                                        fill="#22c55e"
-                                        radius={[4, 4, 0, 0]}
-                                        opacity={0.85}
-                                    />
-                                    <Line
-                                        yAxisId="right"
-                                        type="monotone"
-                                        dataKey="revenue"
-                                        stroke="#0ea5e9"
-                                        strokeWidth={2}
-                                        dot={{ r: 2, fill: '#0ea5e9' }}
-                                    />
-                                </ComposedChart>
-                            </ResponsiveContainer>
-                        </div>
-                    )}
-                </div>
-
-                <div className="bg-white rounded-xl shadow-sm border p-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <div>
-                            <h3 className="text-lg font-semibold text-gray-900">Trạng thái đơn hàng</h3>
-                            <p className="text-sm text-gray-500">Phân bổ đơn hàng theo trạng thái.</p>
-                        </div>
-                    </div>
-                    {statsLoading ? (
-                        <div className="h-64 flex items-center justify-center text-gray-500 text-sm">Đang tải dữ liệu...</div>
-                    ) : statusBreakdown.length === 0 ? (
-                        <div className="h-64 flex items-center justify-center text-gray-500 text-sm">
-                            Không có dữ liệu trạng thái.
-                        </div>
-                    ) : (
-                        <div className="space-y-4">
-                            {statusBreakdown.map((entry) => (
-                                <div key={entry.status} className="flex items-center justify-between">
-                                    <div>
-                                        <p className="text-sm font-medium text-gray-700">{entry.status}</p>
-                                    </div>
-                                    <p className="text-base font-semibold text-gray-900">
-                                        {entry.count.toLocaleString('vi-VN')}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            <div className="flex flex-wrap gap-4 items-center bg-white p-4 rounded-lg border shadow-sm">
-                <input
-                    placeholder="Search code, name, phone..."
-                    value={q}
-                    onChange={(e) => {
-                        setQ(e.target.value);
-                        setPage(1);
-                    }}
-                    className="border rounded-md px-3 py-2 text-sm w-full max-w-sm focus:outline-none focus:ring-2 focus:ring-black"
-                />
-
-                <select
-                    value={paymentStatus ?? ''}
-                    onChange={(e) => {
-                        const value = e.target.value || undefined;
-                        setPaymentStatus(value);
-                        setPage(1);
-                    }}
-                    className="border rounded-md px-3 py-2 text-sm w-48 focus:outline-none focus:ring-2 focus:ring-black"
-                >
-                    <option value="">All Payment Statuses</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="SUCCESS">Success</option>
-                    <option value="FAILED">Failed</option>
-                    <option value="REFUNDED">Refunded</option>
-                </select>
-
-                <select
-                    value={fulfillmentType ?? ''}
-                    onChange={(e) => {
-                        const value = e.target.value || undefined;
-                        setFulfillmentType(value);
-                        setPage(1);
-                    }}
-                    className="border rounded-md px-3 py-2 text-sm w-48 focus:outline-none focus:ring-2 focus:ring-black"
-                >
-                    <option value="">All Fulfillment Types</option>
-                    <option value="DELIVERY">Delivery</option>
-                    <option value="PICKUP_SCHOOL">Pickup at School</option>
-                </select>
-            </div>
-
-            <div className="rounded-md border bg-white shadow-sm overflow-hidden">
-                {listQuery.isError ? (
-                    <div className="p-8 text-center text-red-500">Failed to load orders. Please try again.</div>
-                ) : listQuery.isLoading ? (
-                    <div className="p-8 text-center text-gray-500">Loading orders...</div>
-                ) : (
-                    <>
-                        <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50 border-b font-medium text-gray-500">
-                                <tr>
-                                    <th className="px-4 py-3">Code</th>
-                                    <th className="px-4 py-3">Customer</th>
-                                    <th className="px-4 py-3">Payment</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3">Referral</th>
-                                    <th className="px-4 py-3">Note</th>
-                                    <th className="px-4 py-3">Total</th>
-                                    <th className="px-4 py-3">Created At</th>
-                                    <th className="px-4 py-3 text-right">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {orders.length === 0 && (
-                                    <tr>
-                                        <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
-                                            No orders found.
-                                        </td>
-                                    </tr>
-                                )}
-                                {orders.map((order) => (
-                                    <tr
-                                        key={order.code}
-                                        className="hover:bg-gray-50/50 transition-colors cursor-pointer"
-                                        onClick={() => router.push(`/team/orders/${order.code}`)}
-                                    >
-                                        <td className="px-4 py-3 text-gray-900 font-mono text-xs">{order.code}</td>
-                                        <td className="px-4 py-3">
-                                            <div className="font-medium text-gray-900">{order.full_name}</div>
-                                            <div className="text-gray-500 text-xs">{order.phone}</div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span
-                                                className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium uppercase tracking-wide ${
-                                                    order.payment_status === 'SUCCESS'
-                                                        ? 'bg-green-100 text-green-800'
-                                                        : order.payment_status === 'PENDING'
-                                                        ? 'bg-yellow-100 text-yellow-800'
-                                                        : 'bg-gray-100 text-gray-800'
-                                                }`}
-                                            >
-                                                {order.payment_status}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 uppercase">
-                                                {order.order_status}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 font-mono text-xs text-gray-700">
-                                            {order.referral_code ?? '—'}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm text-gray-700 max-w-[200px] truncate">
-                                            {order.note ?? '—'}
-                                        </td>
-                                        <td className="px-4 py-3 font-medium">
-                                            {(order.grand_total_vnd || 0).toLocaleString('vi-VN')} đ
-                                        </td>
-                                        <td className="px-4 py-3 text-gray-500 text-xs">
-                                            {formatDateTime(order.created_at)}
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            <span className="text-blue-600 hover:underline font-medium text-xs">View</span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50/50">
-                            <div className="text-xs text-gray-500">Page {page}</div>
-                            <div className="flex gap-2">
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setPage((p) => Math.max(1, p - 1));
-                                    }}
-                                    disabled={page <= 1}
-                                    className="px-3 py-1 border rounded bg-white text-xs disabled:opacity-50 hover:bg-gray-100"
-                                >
-                                    Previous
-                                </button>
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setPage((p) => p + 1);
-                                    }}
-                                    disabled={!hasNextPage}
-                                    className="px-3 py-1 border rounded bg-white text-xs disabled:opacity-50 hover:bg-gray-100"
-                                >
-                                    Next
-                                </button>
-                            </div>
-                        </div>
-                    </>
-                )}
-            </div>
-        </div>
+        </article>
     );
 }
 
-function TeamStatCard({ label, value, loading }: { label: string; value: string; loading: boolean }) {
+export default function TeamOrdersPage() {
+    const [page, setPage] = useState(1);
+    const [search, setSearch] = useState('');
+    const [q, setQ] = useState('');
+    const [paymentStatus, setPaymentStatus] = useState('');
+    const [fulfillmentType, setFulfillmentType] = useState('');
+    const [range, setRange] = useState<StatsRange>('7d');
+    const listQuery = useTeamOrdersList({ page, limit: PAGE_SIZE, q: q || undefined, paymentStatus: paymentStatus || undefined, fulfillmentType: fulfillmentType || undefined });
+    const rangeWindow = useMemo(() => getStatsRangeDates(range), [range]);
+    const stats = useTeamStats(rangeWindow);
+    const orders = listQuery.data?.data ?? [];
+    const total = listQuery.data?.total ?? 0;
+    const limit = listQuery.data?.limit ?? PAGE_SIZE;
+    const pages = Math.max(1, Math.ceil(total / limit));
+    useEffect(() => {
+        if (listQuery.data && !listQuery.isFetching && !listQuery.isError && page > pages) setPage(pages);
+    }, [listQuery.data, listQuery.isFetching, listQuery.isError, page, pages]);
+    const hasFilters = Boolean(q || paymentStatus || fulfillmentType);
+    const clearFilters = () => { setSearch(''); setQ(''); setPaymentStatus(''); setFulfillmentType(''); setPage(1); };
+    const statsCards = [
+        ['Tổng số đơn', stats.overview.totalOrders.toLocaleString('vi-VN')],
+        ['Doanh thu đã thanh toán', formatCurrency(stats.overview.totalRevenue)],
+        ['Đơn hoàn tất', stats.overview.completedOrders.toLocaleString('vi-VN')],
+        ['Đơn đang xử lý', stats.overview.pendingOrders.toLocaleString('vi-VN')],
+        ['Tỷ lệ hoàn tất', `${stats.overview.successRate.toFixed(1)}%`],
+        ['Doanh thu / tổng số đơn', formatCurrency(Math.round(stats.overview.averageOrderValue))],
+    ];
+
     return (
-        <div className="bg-gray-50 rounded-xl border border-gray-100 px-4 py-3">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{label}</p>
-            {loading ? (
-                <div className="mt-3 h-6 w-24 bg-gray-200 rounded animate-pulse" />
-            ) : (
-                <p className="text-2xl font-bold text-gray-900 mt-2">{value}</p>
-            )}
+        <div className="space-y-5 sm:space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h1 className="text-[26px] font-bold tracking-tight text-slate-950 sm:text-3xl">Đơn hàng của đội</h1>
+                    <p className="mt-2 text-sm text-slate-600">Các đơn hàng được phân công cho đội bạn.</p>
+                </div>
+                <Button variant="outline" className="min-h-11 min-w-11 rounded-2xl px-3" aria-label={listQuery.isFetching ? 'Đang cập nhật…' : 'Làm mới'} onClick={() => void listQuery.refetch()} disabled={listQuery.isFetching}>
+                    <RefreshCw className={`h-4 w-4 ${listQuery.isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <span className="hidden sm:inline">{listQuery.isFetching ? 'Đang cập nhật…' : 'Làm mới'}</span>
+                </Button>
+            </div>
+
+            <section aria-label="Tìm kiếm và lọc đơn hàng">
+                <form className="flex items-start gap-2 sm:gap-3" onSubmit={(event) => { event.preventDefault(); setQ(search.trim()); setPage(1); }}>
+                    <div className="relative min-w-0 flex-1">
+                        <label htmlFor="team-search" className="sr-only">Tìm đơn hàng</label>
+                        <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" aria-hidden="true" />
+                        <Input id="team-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm đơn hàng…" className="min-h-11 rounded-2xl border-0 bg-white pl-10 pr-11 shadow-sm" />
+                        <Button type="submit" variant="ghost" className="absolute right-0 top-0 min-h-11 min-w-11 rounded-2xl px-2 text-slate-500" aria-label="Tìm đơn hàng"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
+                    </div>
+                    <Popover>
+                        <PopoverTrigger asChild><Button type="button" variant="outline" className={`min-h-11 gap-2 rounded-2xl bg-white px-3 shadow-sm sm:px-4 ${paymentStatus || fulfillmentType ? 'text-primary' : 'text-slate-700'}`} aria-label="Lọc đơn hàng"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span>Bộ lọc</span><ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></Button></PopoverTrigger>
+                        <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] space-y-4 rounded-2xl border-0 p-5 shadow-xl">
+                            <div><label htmlFor="team-payment" className="mb-2 block text-sm font-medium text-slate-700">Thanh toán</label><select id="team-payment" value={paymentStatus} onChange={(event) => { setPaymentStatus(event.target.value); setPage(1); }} className={controlClass}><option value="">Tất cả thanh toán</option><option value="PENDING">Chờ thanh toán</option><option value="SUCCESS">Đã thanh toán</option><option value="FAILED">Thanh toán thất bại</option><option value="REFUNDED">Đã hoàn tiền</option></select></div>
+                            <div><label htmlFor="team-fulfillment" className="mb-2 block text-sm font-medium text-slate-700">Hình thức nhận</label><select id="team-fulfillment" value={fulfillmentType} onChange={(event) => { setFulfillmentType(event.target.value); setPage(1); }} className={controlClass}><option value="">Tất cả hình thức</option><option value="DELIVERY">Giao tận nơi</option><option value="PICKUP_SCHOOL">Nhận tại trường</option></select></div>
+                        </PopoverContent>
+                    </Popover>
+                </form>
+                {hasFilters && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600"><span>{q ? `Kết quả cho “${q}”` : 'Đang áp dụng bộ lọc'}</span><Button variant="ghost" className="min-h-11 text-primary" onClick={clearFilters}>Xóa bộ lọc</Button></div>}
+            </section>
+
+            <section aria-labelledby="team-orders-heading" aria-busy={listQuery.isFetching} className="min-w-0 lg:overflow-hidden lg:rounded-[24px] lg:bg-white lg:shadow-[var(--shadow-surface)]">
+                <div className="hidden flex-wrap items-center justify-between gap-2 px-6 py-5 lg:flex">
+                    <h2 id="team-orders-heading" className="font-semibold text-slate-900">Danh sách đơn hàng {!listQuery.isError && !listQuery.isLoading && <span className="ml-2 rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">{total.toLocaleString('vi-VN')}</span>}</h2>
+                    {listQuery.dataUpdatedAt > 0 && <p className="text-xs text-slate-500">Cập nhật {new Date(listQuery.dataUpdatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</p>}
+                </div>
+                {listQuery.isError ? (
+                    <div role="alert" className="surface space-y-3 px-5 py-10 text-center"><p className="font-medium text-rose-700">Không thể tải danh sách đơn hàng</p><p className="text-sm text-slate-600">Kiểm tra kết nối và thử lại để xem dữ liệu mới nhất.</p><Button variant="outline" onClick={() => void listQuery.refetch()} className="min-h-11">Thử lại</Button></div>
+                ) : listQuery.isLoading ? (
+                    <div role="status" className="surface flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Đang tải đơn hàng…</div>
+                ) : orders.length === 0 ? (
+                    <div className="surface space-y-3 px-5 py-12 text-center"><PackageSearch className="mx-auto h-10 w-10 text-slate-300" aria-hidden="true" /><p className="font-medium text-slate-800">{hasFilters ? 'Không có đơn phù hợp' : 'Chưa có đơn hàng'}</p><p className="text-sm text-slate-500">{hasFilters ? 'Thử tìm theo mã đơn khác hoặc xóa bộ lọc.' : 'Đơn hàng mới của đội sẽ xuất hiện tại đây.'}</p>{hasFilters && <Button variant="outline" onClick={clearFilters} className="min-h-11">Xóa bộ lọc</Button>}</div>
+                ) : (
+                    <>
+                        <div className="grid gap-3.5 lg:hidden">{orders.map((order) => <MobileOrder key={order.code} order={order} />)}</div>
+                        <div className="hidden overflow-x-auto lg:block">
+                            <table className="data-table w-full text-left text-sm">
+                                <caption className="sr-only">Đơn hàng của đội, trạng thái thanh toán và thông tin nhận hàng</caption>
+                                <thead className="text-xs text-slate-600"><tr><th scope="col" className="px-5 py-3">Đơn hàng</th><th scope="col" className="px-4 py-3">Khách hàng</th><th scope="col" className="px-4 py-3">Thanh toán</th><th scope="col" className="px-4 py-3">Trạng thái đơn</th><th scope="col" className="px-4 py-3">Nhận hàng</th><th scope="col" className="table-money px-4 py-3 text-right">Tổng tiền</th><th scope="col" className="px-5 py-3"><span className="sr-only">Thao tác</span></th></tr></thead>
+                                <tbody className="divide-y divide-slate-100">{orders.map((order) => (
+                                    <tr key={order.code} className="transition-colors hover:bg-primary/5 focus-within:bg-primary/5">
+                                        <td className="px-5 py-3"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 items-center font-mono font-semibold text-primary hover:underline">{order.code}</Link><p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p></td>
+                                        <td className="max-w-60 px-4 py-3"><p className="font-medium text-slate-900">{order.full_name}</p><a href={`tel:${order.phone}`} className="inline-flex min-h-11 items-center text-slate-500 hover:text-primary">{order.phone}</a>{order.note && <p className="line-clamp-1 text-xs text-slate-500" title={order.note}>{order.note}</p>}</td>
+                                        <td className="px-4 py-3"><StatusBadge status={order.payment_status} kind="payment" /></td>
+                                        <td className="px-4 py-3"><StatusBadge status={order.order_status} kind="order" /></td>
+                                        <td className="px-4 py-3 text-slate-600">{order.fulfillment_type === 'DELIVERY' ? 'Giao tận nơi' : 'Nhận tại trường'}{order.shipment?.status && <div className="mt-2"><StatusBadge status={order.shipment.status} kind="shipment" label={statusLabel(order.shipment.status, order.fulfillment_type)} /></div>}</td>
+                                        <td className="table-money whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td>
+                                        <td className="px-5 py-3"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} aria-label={`Xem đơn ${order.code}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-primary/8 hover:text-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Link></td>
+                                    </tr>
+                                ))}</tbody>
+                            </table>
+                        </div>
+                    </>
+                )}
+                {!listQuery.isError && !listQuery.isLoading && total > 0 && <nav aria-label="Phân trang đơn hàng" className="flex flex-wrap items-center justify-between gap-3 py-3 lg:border-t lg:border-slate-100 lg:px-5"><p className="text-sm text-slate-500" aria-live="polite">{Math.min((page - 1) * limit + 1, total)}–{Math.min(page * limit, total)} / {total.toLocaleString('vi-VN')} đơn · Trang {page}</p><div className="flex gap-2"><Button variant="outline" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || listQuery.isFetching} className="min-h-11"><ChevronLeft className="h-4 w-4" aria-hidden="true" />Trước</Button><Button variant="outline" onClick={() => setPage((value) => value + 1)} disabled={page * limit >= total || listQuery.isFetching} className="min-h-11">Sau<ChevronRight className="h-4 w-4" aria-hidden="true" /></Button></div></nav>}
+            </section>
+
+            <details className="surface group">
+                <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-[24px] px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5"><span className="rounded-2xl bg-primary/8 p-2.5 text-primary"><BarChart3 className="h-5 w-5" aria-hidden="true" /></span><span className="flex-1"><span className="block font-semibold text-slate-900">Hiệu suất của đội</span><span className="text-sm text-slate-500">Mở để xem thống kê theo thời gian</span></span><ChevronDown className="h-5 w-5 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
+                <div className="space-y-5 border-t border-slate-100 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-2"><span className="mr-2 text-sm font-medium text-slate-600">Khoảng thống kê</span>{(['7d', '30d'] as const).map((value) => <Button key={value} variant={range === value ? 'default' : 'outline'} aria-pressed={range === value} className={`min-h-11 ${range === value ? 'bg-primary hover:bg-primary/90' : ''}`} onClick={() => setRange(value)}>{value === '7d' ? '7 ngày gần đây' : '30 ngày gần đây'}</Button>)}</div>
+                    {stats.isError ? <div role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">Không thể tải thống kê. <Button variant="ghost" className="min-h-11 text-rose-700" onClick={() => void stats.refetch()}>Thử lại</Button></div> : stats.isLoading ? <p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải thống kê…</p> : <>
+                        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">{statsCards.map(([label, value]) => <div key={label} className="surface-inset p-4"><p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-2 break-words text-xl font-semibold tabular-nums text-primary">{value}</p></div>)}</div>
+                        <p className="text-xs text-slate-500">Tỷ lệ hoàn tất = đơn hoàn tất / tổng số đơn trong kỳ. Doanh thu chỉ tính đơn đã thanh toán. Bộ lọc danh sách không áp dụng cho thống kê này.</p>
+                        <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_1fr]">
+                            <div className="min-w-0"><h3 className="mb-4 text-sm font-semibold text-slate-800">Đơn hàng và doanh thu theo ngày</h3>{stats.dailyStats.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Chưa có dữ liệu trong khoảng thời gian này.</p> : <div className="h-64" role="img" aria-label="Biểu đồ số đơn hàng và doanh thu theo từng ngày"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={stats.dailyStats} accessibilityLayer><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="date" tickFormatter={(value: string) => new Date(value).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} fontSize={11} /><YAxis yAxisId="orders" allowDecimals={false} width={30} fontSize={11} /><YAxis yAxisId="revenue" orientation="right" width={48} fontSize={11} tickFormatter={(value: number) => `${Math.round(value / 1000)}k`} /><Tooltip formatter={(value, name) => name === 'Doanh thu' ? formatCurrency(Number(value)) : `${Number(value)} đơn`} /><Legend /><Bar yAxisId="orders" dataKey="total_orders" name="Số đơn" fill="var(--primary)" radius={[3, 3, 0, 0]} /><Line yAxisId="revenue" dataKey="revenue" name="Doanh thu" stroke="#0284c7" strokeWidth={2} dot={false} /></ComposedChart></ResponsiveContainer></div>}</div>
+                            <div><h3 className="mb-4 text-sm font-semibold text-slate-800">Phân bổ trạng thái</h3>{stats.statusBreakdown.length === 0 ? <p className="text-sm text-slate-500">Chưa có dữ liệu trạng thái.</p> : <dl className="divide-y divide-slate-100">{stats.statusBreakdown.map((entry) => <div key={entry.status} className="flex items-center justify-between gap-3 py-3 text-sm"><dt className="text-slate-600">{statusLabel(entry.status)}</dt><dd className="font-semibold tabular-nums text-slate-900">{entry.count.toLocaleString('vi-VN')}</dd></div>)}</dl>}</div>
+                        </div>
+                    </>}
+                </div>
+            </details>
         </div>
     );
 }

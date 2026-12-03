@@ -19,7 +19,7 @@ export interface AdminUsersControllerListParams {
     page?: number;
     limit?: number;
     q?: string;
-    role?: 'ADMIN' | 'STAFF' | 'SHIPPER';
+    role?: 'ADMIN' | 'STAFF';
 }
 
 export interface AdminUserResponseDto {
@@ -37,13 +37,16 @@ export interface AdminUserListResponse {
     total: number;
     page: number;
     limit: number;
-    total_pages: number;
 }
 
 // --- Hooks ---
 
-export function useAdminUsersList(params?: AdminUsersControllerListParams) {
+export function useAdminUsersList(
+    params?: AdminUsersControllerListParams,
+    options?: { enabled?: boolean },
+) {
     return useQuery({
+        enabled: options?.enabled,
         queryKey: [...getAdminUsersControllerListQueryKey(), params],
         queryFn: ({ signal }) =>
             customInstance<AdminUserListResponse>({
@@ -68,7 +71,6 @@ export function useCreateAdminUser() {
     return {
         ...mutation,
         mutateAsync: async (data: AdminCreateUserDto) => {
-            // @ts-ignore: Generated types for DTO might be loose, but we pass what we have
             const result = await mutation.mutateAsync({ data });
             await queryClient.invalidateQueries({
                 queryKey: getAdminUsersControllerListQueryKey(),
@@ -85,7 +87,10 @@ export function useUpdateAdminUser() {
     return {
         ...mutation,
         mutateAsync: async (args: { id: string; data: AdminUpdateUserDto }) => {
-            const result = await mutation.mutateAsync({ id: args.id, data: args.data });
+            const result = await mutation.mutateAsync({
+                id: args.id,
+                data: args.data,
+            });
             await queryClient.invalidateQueries({
                 queryKey: getAdminUsersControllerListQueryKey(),
             });

@@ -1,228 +1,91 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import {
-    useAdminTeamsList,
-    useCreateAdminTeam,
-} from '@/src/lib/hooks/useAdminTeams';
-import { AdminCreateTeamDto, AdminTeamsControllerListParams } from '@/lib/api/generated/models';
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { isAxiosError } from "axios";
+import { AlertCircle, ArrowRight, CalendarDays, Loader2, Plus, RefreshCw, Search, Users } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { toast } from "@/components/ui/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useAdminTeamsList, useCreateAdminTeam } from "@/src/lib/hooks/useAdminTeams";
+import type { AdminCreateTeamDto } from "@/lib/api/generated/models";
 
 const PAGE_SIZE = 20;
+const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map((part) => part[0]).join("").toLocaleUpperCase("vi-VN");
 
 export default function AdminTeamsPage() {
-    const router = useRouter();
-    // Local State
-    const [page, setPage] = useState(1);
-    const [q, setQ] = useState('');
-    const [isActive, setIsActive] = useState<boolean | undefined>(undefined);
-    const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [q, setQ] = useState("");
+  const [isActive, setIsActive] = useState<boolean>();
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const listQuery = useAdminTeamsList({ page, limit: PAGE_SIZE, q: q.trim() || undefined, isActive });
+  const createTeam = useCreateAdminTeam();
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<AdminCreateTeamDto>({ defaultValues: { name: "", code: "" } });
+  const isSaving = createTeam.isPending || isSubmitting;
+  const teams = listQuery.data?.data ?? [];
+  const total = listQuery.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / (listQuery.data?.limit || PAGE_SIZE)));
+  useEffect(() => {
+    if (listQuery.data && !listQuery.isFetching && !listQuery.isError && page > totalPages) setPage(totalPages);
+  }, [listQuery.data, listQuery.isFetching, listQuery.isError, page, totalPages]);
+  const clearFilters = () => { setQ(""); setIsActive(undefined); setPage(1); };
 
-    // Query
-    const listQuery = useAdminTeamsList({
-        page,
-        limit: PAGE_SIZE,
-        q: q || undefined,
-        isActive,
-    });
+  const onSubmit = async (data: AdminCreateTeamDto) => {
+    setSubmitError("");
+    try {
+      await createTeam.mutateAsync({ name: data.name.trim(), code: data.code.trim() });
+      setIsCreateOpen(false);
+      reset();
+      setSuccessMessage(`Đã tạo đội ${data.name.trim()}.`);
+      toast({ variant: "success", title: "Đã tạo đội bán hàng", description: data.name.trim() });
+    } catch (error) {
+      setSubmitError(isAxiosError(error) && error.response?.status === 409 ? "Mã đội này đã được sử dụng. Vui lòng chọn mã khác." : "Không thể tạo đội. Vui lòng kiểm tra kết nối và thử lại.");
+    }
+  };
 
-    const createTeam = useCreateAdminTeam();
+  return (
+    <Dialog open={isCreateOpen} onOpenChange={(open) => { if (!isSaving) { setIsCreateOpen(open); setSubmitError(""); } }}>
+      <div className="space-y-6 sm:space-y-7">
+        <PageHeader title="Đội bán hàng" eyebrow="Đội nhóm" description="Kết nối thành viên, điều phối hoạt động và quản lý mã bán hàng của từng đội." actions={<><Button variant="outline" size="icon" onClick={() => void listQuery.refetch()} disabled={listQuery.isFetching} aria-label="Làm mới danh sách đội"><RefreshCw className={listQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" /></Button><DialogTrigger asChild><Button><Plus aria-hidden="true" />Thêm đội</Button></DialogTrigger></>} />
+        {successMessage && <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{successMessage}</p>}
 
-    // Create Form
-    const { register, handleSubmit, reset, formState: { errors } } = useForm<AdminCreateTeamDto>();
+        <section aria-label="Tìm kiếm đội" className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1"><label htmlFor="team-search" className="sr-only">Tìm đội</label><Search className="pointer-events-none absolute left-4 top-3.5 size-4 text-slate-400" aria-hidden="true" /><Input id="team-search" type="search" placeholder="Tìm theo tên hoặc mã đội…" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} className="h-12 rounded-2xl border-0 bg-white pl-11 shadow-[var(--shadow-control)]" /></div>
+          <div className="sm:w-52"><label htmlFor="team-status" className="sr-only">Trạng thái</label><select id="team-status" value={isActive === undefined ? "" : String(isActive)} onChange={(event) => { setIsActive(event.target.value === "" ? undefined : event.target.value === "true"); setPage(1); }} className="h-12 w-full rounded-2xl border-0 bg-white px-4 text-sm text-slate-700 shadow-[var(--shadow-control)] focus:outline-none focus:ring-2 focus:ring-ring"><option value="">Tất cả trạng thái</option><option value="true">Đang hoạt động</option><option value="false">Ngừng hoạt động</option></select></div>
+        </section>
+        {(q || isActive !== undefined) && teams.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500"><span>Đang áp dụng bộ lọc · {total} đội</span><Button variant="ghost" className="text-primary" onClick={clearFilters}>Xóa bộ lọc</Button></div>}
 
-    const onSubmit = async (data: AdminCreateTeamDto) => {
-        try {
-            await createTeam.mutateAsync(data);
-            setIsCreateOpen(false);
-            reset();
-        } catch (error) {
-            console.error('Failed to create team', error);
-        }
-    };
+        <section aria-label="Danh sách đội bán hàng" aria-busy={listQuery.isFetching}>
+          {listQuery.isError ? <div role="alert" className="surface space-y-3 p-8 text-center"><AlertCircle className="mx-auto size-9 text-rose-500" aria-hidden="true" /><p className="text-sm font-medium text-slate-900">Không thể tải danh sách đội.</p><p className="text-sm text-slate-500">Kiểm tra kết nối và thử lại để xem các đội mới nhất.</p><Button variant="outline" onClick={() => void listQuery.refetch()}><RefreshCw aria-hidden="true" />Thử lại</Button></div>
+            : listQuery.isLoading ? <p role="status" className="surface flex items-center justify-center gap-2 p-12 text-sm text-slate-500"><Loader2 className="size-5 animate-spin" aria-hidden="true" />Đang tải danh sách đội...</p>
+            : teams.length === 0 ? <div className="surface px-5 py-14 text-center"><span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/8 text-primary"><Users className="size-7" aria-hidden="true" /></span><h2 className="font-semibold text-slate-900">Không tìm thấy đội phù hợp.</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">{q || isActive !== undefined ? "Thử tìm bằng tên hoặc mã khác, hoặc xóa bộ lọc." : "Tạo đội đầu tiên để bắt đầu thêm thành viên và điều phối bán hàng."}</p>{(q || isActive !== undefined) && <Button variant="ghost" className="mt-3 text-primary" onClick={clearFilters}>Xóa bộ lọc</Button>}</div>
+            : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{teams.map((team) => <article key={team.id} className="surface group flex flex-col p-5 transition-colors focus-within:bg-primary/5 sm:p-6">
+              <div className="mb-5 flex items-center justify-between gap-3"><span className="flex size-12 items-center justify-center rounded-2xl bg-primary/8 text-primary"><Users className="size-6" aria-hidden="true" /></span><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${team.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{team.isActive ? "Đang hoạt động" : "Ngừng hoạt động"}</span></div>
+              <h2 className="break-words text-xl font-bold tracking-tight text-slate-950">{team.name}</h2>
+              <p className="mt-2"><code className="inline-block rounded-lg bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary">{team.code}</code></p>
+              <div className="my-5 flex min-h-9 items-center gap-3"><div className="flex -space-x-2">{team.members?.slice(0, 3).map((member) => <span key={member.id} title={member.fullName || member.email || "Thành viên"} className="flex size-8 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-primary ring-2 ring-white">{member.fullName ? initials(member.fullName) : <Users className="size-3.5" aria-hidden="true" />}</span>)}</div><p className="text-sm text-slate-600">{team.members ? team.members.length ? `${team.members.length} thành viên` : "Chưa có thành viên" : "Xem thành viên của đội"}</p></div>
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><p className="flex items-center gap-1.5 text-xs text-slate-400">{team.createdAt && !Number.isNaN(Date.parse(team.createdAt)) && <><CalendarDays className="size-3.5" aria-hidden="true" /><time dateTime={team.createdAt}>{new Date(team.createdAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</time></>}</p><Link href={`/admin/teams/${team.id}`} aria-label={`Xem đội ${team.name}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline">Xem chi tiết<ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+            </article>)}</div>}
+        </section>
+        {!listQuery.isError && !listQuery.isLoading && total > 0 && <nav aria-label="Phân trang đội" className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500"><p>Trang {page} / {totalPages} · {total} đội</p><div className="flex gap-2"><Button variant="outline" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || listQuery.isFetching}>Trước</Button><Button variant="outline" onClick={() => setPage((value) => value + 1)} disabled={page >= totalPages || listQuery.isFetching}>Sau</Button></div></nav>}
+      </div>
 
-    return (
-        <div className="space-y-6 p-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Teams</h1>
-                    <p className="text-muted-foreground text-sm">Manage fulfillment teams.</p>
-                </div>
-                <button
-                    onClick={() => setIsCreateOpen(true)}
-                    className="bg-black text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-800 transition-colors"
-                >
-                    New Team
-                </button>
-            </div>
-
-            {/* Filters */}
-            <div className="flex flex-wrap gap-4 items-center bg-white p-4 rounded-lg border shadow-sm">
-                <input
-                    placeholder="Search name or code..."
-                    value={q}
-                    onChange={(e) => {
-                        setQ(e.target.value);
-                        setPage(1);
-                    }}
-                    className="border rounded-md px-3 py-2 text-sm w-full max-w-sm focus:outline-none focus:ring-2 focus:ring-black"
-                />
-
-                <select
-                    value={isActive === undefined ? '' : String(isActive)}
-                    onChange={(e) => {
-                        const val = e.target.value;
-                        setIsActive(val === '' ? undefined : val === 'true');
-                        setPage(1);
-                    }}
-                    className="border rounded-md px-3 py-2 text-sm w-40 focus:outline-none focus:ring-2 focus:ring-black"
-                >
-                    <option value="">All Status</option>
-                    <option value="true">Active</option>
-                    <option value="false">Inactive</option>
-                </select>
-            </div>
-
-            {/* Table */}
-            <div className="rounded-md border bg-white shadow-sm overflow-hidden">
-                {listQuery.isError ? (
-                    <div className="p-8 text-center text-red-500">Failed to load teams. Please try again.</div>
-                ) : listQuery.isLoading ? (
-                    <div className="p-8 text-center text-gray-500">Loading teams...</div>
-                ) : (
-                    <>
-                        <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50 border-b font-medium text-gray-500">
-                                <tr>
-                                    <th className="px-4 py-3">Name</th>
-                                    <th className="px-4 py-3">Code</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3">Created At</th>
-                                    <th className="px-4 py-3 text-right">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {listQuery.data?.data?.length === 0 && (
-                                    <tr>
-                                        <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                                            No teams found.
-                                        </td>
-                                    </tr>
-                                )}
-                                {listQuery.data?.data?.map((team) => (
-                                    <tr key={team.id} className="hover:bg-gray-50/50 transition-colors">
-                                        <td className="px-4 py-3 font-medium text-gray-900">{team.name}</td>
-                                        <td className="px-4 py-3 text-gray-600 font-mono text-xs">{team.code}</td>
-                                        <td className="px-4 py-3">
-                                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium uppercase tracking-wide
-                                                ${team.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}
-                                            `}>
-                                                {team.isActive ? 'Active' : 'Inactive'}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-gray-500 text-xs">
-                                            {// Check if created_at or createdAt based on DTO check. 
-                                                // Generated DTO said 'createdAt'. Manual DTO for User said 'created_at'.
-                                                // I will use 'createdAt' as per `adminTeamResponseDto.ts` content I saw.
-                                                new Date(team.createdAt).toLocaleString()
-                                            }
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            <button
-                                                onClick={() => router.push(`/admin/teams/${team.id}`)}
-                                                className="text-blue-600 hover:underline font-medium"
-                                            >
-                                                View
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        {/* Pagination */}
-                        <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50/50">
-                            <div className="text-xs text-gray-500">
-                                Page {page}
-                            </div>
-                            <div className="flex gap-2">
-                                <button
-                                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                    disabled={page <= 1}
-                                    className="px-3 py-1 border rounded bg-white text-xs disabled:opacity-50 hover:bg-gray-100"
-                                >
-                                    Previous
-                                </button>
-                                <button
-                                    onClick={() => setPage((p) => p + 1)}
-                                    // Pseudo check; relies on length < limit to disable
-                                    disabled={listQuery.data?.data && listQuery.data.data.length < PAGE_SIZE}
-                                    className="px-3 py-1 border rounded bg-white text-xs disabled:opacity-50 hover:bg-gray-100"
-                                >
-                                    Next
-                                </button>
-                            </div>
-                        </div>
-                    </>
-                )}
-            </div>
-
-            {/* Create Team Modal */}
-            {isCreateOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden">
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
-                            <h2 className="text-lg font-semibold">Create New Team</h2>
-                            <button onClick={() => setIsCreateOpen(false)} className="text-gray-400 hover:text-black">
-                                X
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Team Name</label>
-                                <input
-                                    {...register('name', { required: true })}
-                                    className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-black"
-                                    placeholder="e.g. Fulfillment A"
-                                />
-                                {errors.name && <p className="text-xs text-red-500">Name is required</p>}
-                            </div>
-
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">Team Code</label>
-                                <input
-                                    {...register('code', { required: true })}
-                                    className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-black"
-                                    placeholder="e.g. TEAM-A"
-                                />
-                                {errors.code && <p className="text-xs text-red-500">Code is required</p>}
-                            </div>
-
-                            {/* Assuming isActive is optional/default true. Or add checkbox. */}
-                            {/* The DTO likely has it optional? Let's assume default is fine, or simple checkbox */}
-
-                            <div className="pt-4 flex justify-end gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsCreateOpen(false)}
-                                    className="px-4 py-2 text-sm border rounded hover:bg-gray-50"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={createTeam.isPending}
-                                    className="px-4 py-2 text-sm bg-black text-white rounded hover:bg-gray-800 disabled:opacity-70"
-                                >
-                                    {createTeam.isPending ? 'Creating...' : 'Create Team'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
+      <DialogContent showCloseButton={!isSaving} className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader><span className="mb-1 flex size-12 items-center justify-center rounded-2xl bg-primary/8 text-primary"><Users className="size-6" aria-hidden="true" /></span><DialogTitle className="text-xl">Thêm đội bán hàng</DialogTitle><DialogDescription>Tạo đội mới để quản lý thành viên và đơn hàng.</DialogDescription></DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+          {submitError && <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">{submitError}</p>}
+          <fieldset disabled={isSaving} className="space-y-4">
+            <div className="space-y-2"><label htmlFor="new-team-name" className="text-sm font-medium">Tên đội <span aria-hidden="true">*</span></label><Input id="new-team-name" placeholder="Ví dụ: Đội Ánh Dương" aria-invalid={!!errors.name} aria-describedby={errors.name ? "new-team-name-error" : undefined} {...register("name", { validate: (value) => !!value.trim() || "Vui lòng nhập tên đội.", maxLength: { value: 120, message: "Tên đội tối đa 120 ký tự." } })} />{errors.name && <p id="new-team-name-error" role="alert" className="text-sm text-rose-700">{errors.name.message}</p>}</div>
+            <div className="space-y-2"><label htmlFor="new-team-code" className="text-sm font-medium">Mã đội <span aria-hidden="true">*</span></label><Input id="new-team-code" placeholder="VD: TEAM-A" className="font-mono" aria-invalid={!!errors.code} aria-describedby="new-team-code-help" {...register("code", { validate: (value) => !!value.trim() || "Vui lòng nhập mã đội.", maxLength: { value: 40, message: "Mã đội tối đa 40 ký tự." } })} /><p id="new-team-code-help" role={errors.code ? "alert" : undefined} className={`text-xs leading-5 ${errors.code ? "text-rose-700" : "text-slate-500"}`}>{errors.code?.message ?? "Mã riêng của đội, tối đa 40 ký tự."}</p></div>
+          </fieldset>
+          <DialogFooter><Button type="button" variant="outline" disabled={isSaving} onClick={() => setIsCreateOpen(false)}>Hủy</Button><Button type="submit" disabled={isSaving}>{isSaving && <Loader2 className="animate-spin" aria-hidden="true" />}{isSaving ? "Đang tạo..." : "Tạo đội"}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }

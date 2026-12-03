@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 const ACCESS_TOKEN_KEY = 'oiy_access_token';
 const USER_KEY = 'oiy_user';
 
@@ -8,13 +10,29 @@ export interface AuthUser {
     role: string; // backend user_role enum as string
 }
 
+const authUserSchema = z.object({
+    id: z.string().min(1),
+    full_name: z.string(),
+    email: z.string().email(),
+    role: z.enum(['ADMIN', 'STAFF']),
+});
+
+const storedAuthUserSchema = authUserSchema.extend({
+    role: z.enum(['ADMIN', 'STAFF', 'SHIPPER']).transform(role => role === 'SHIPPER' ? 'STAFF' : role),
+});
+
+export function parseLoginResponse(value: unknown) {
+    return z.object({ access_token: z.string().min(1), user: authUserSchema }).parse(value);
+}
+
 export function saveAuth(accessToken: string, user: AuthUser) {
     if (typeof window === 'undefined') return;
     try {
         window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
         window.localStorage.setItem(USER_KEY, JSON.stringify(user));
     } catch {
-        // ignore
+        clearAuth();
+        throw new Error('Không thể lưu phiên đăng nhập.');
     }
 }
 
@@ -30,9 +48,12 @@ export function getAccessToken(): string | null {
 export function getAuthUser(): AuthUser | null {
     if (typeof window === 'undefined') return null;
     try {
+        if (!getAccessToken()) return null;
         const raw = window.localStorage.getItem(USER_KEY);
         if (!raw) return null;
-        return JSON.parse(raw) as AuthUser;
+        // Legacy routing stays compatible; API permissions come from the persisted user.
+        const result = storedAuthUserSchema.safeParse(JSON.parse(raw));
+        return result.success ? result.data : null;
     } catch {
         return null;
     }
@@ -53,19 +74,10 @@ export function getRedirectPathForRole(role: string): string {
         case 'ADMIN':
             return '/admin';
         case 'STAFF':
-            // Maps to /admin/teams or just /team? Prompt said /team.
-            // Wait, previous tasks implemented /admin/teams.
-            // Prompt says: "STAFF -> /team".
-            // Prompt context says: "Admin Teams page (/admin/teams) is implemented".
-            // But Requirements say: "STAFF -> /team".
-            // I should follow the REQUIREMENT "Step 2: STAFF -> /team".
-            // However, looking at the previous turn, the user might actually mean the existing pages?
-            // "Goal: ... STAFF -> /team ... SHIPPER -> /shipper"
-            // Since I haven't implemented /team or /shipper pages yet, I will strictly follow the prompt instructions for the redirect path strings.
             return '/team';
         case 'SHIPPER':
-            return '/shipper';
+            return '/team/deliveries';
         default:
-            return '/admin/login'; // Fallback to login
+            return '/login';
     }
 }

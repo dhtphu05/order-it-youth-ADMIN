@@ -2,21 +2,24 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAuthUser, clearAuth, AuthUser } from '@/src/lib/auth-storage';
+import { getAuthUser, getAccessToken, clearAuth, AuthUser } from '@/src/lib/auth-storage';
+import { useQueryClient } from '@tanstack/react-query';
 
 export function useCurrentUser() {
     const router = useRouter();
+    const queryClient = useQueryClient();
     const [user, setUser] = useState<AuthUser | null>(null);
     const [isReady, setIsReady] = useState(false);
 
     useEffect(() => {
-        const stored = getAuthUser();
+        const stored = getAccessToken() ? getAuthUser() : null;
         setUser(stored ?? null);
         setIsReady(true);
     }, []);
 
     const logout = () => {
         clearAuth();
+        queryClient.clear();
         setUser(null);
         router.push('/login');
     };
