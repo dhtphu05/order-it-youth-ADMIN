@@ -5,5 +5,5 @@
 // Existing hooks
 export { useCurrentUser } from '../useCurrentUser';
 
-export { useQuickOrderTeams, useQuickOrderTeamMembers, useQuickOrderCheckout } from './useQuickOrder';
+export { useQuickOrderTeams, useQuickOrderCheckout } from './useQuickOrder';
 export { useStorefrontCatalog } from './useStorefrontCatalog';

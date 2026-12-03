@@ -1,0 +1,122 @@
+import { z } from "zod";
+import customInstance from "@/lib/api/custom-instance";
+import type {
+  CheckoutItemDto,
+  OrderResponseDto,
+} from "@/lib/api/generated/models";
+
+export interface PublicSaleCheckoutInput {
+  customer_name: string;
+  seller_code: string;
+  idem_key: string;
+  items: CheckoutItemDto[];
+}
+
+export interface PublicSalePayment {
+  order_code: string;
+  payment_status: "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED";
+  amount_vnd: number;
+  transfer_content: string;
+  bank: { bank_code: string; account_no: string; account_name: string };
+  qr_image_url?: string;
+  qr_download_url?: string;
+  is_public_sale?: boolean;
+  order_status?: string;
+}
+
+export interface PublicSaleCheckoutResult {
+  order: OrderResponseDto;
+  payment: PublicSalePayment;
+  seller: { name: string; team_name: string };
+}
+
+const receiptSchema = z.object({
+  code: z.string().min(1),
+  customer_name: z.string(),
+  amount_vnd: z.number().int().nonnegative(),
+  items: z.array(
+    z.object({
+      title: z.string(),
+      quantity: z.number().int().positive(),
+      unit_price_vnd: z.number().nonnegative(),
+      line_total_vnd: z.number().nonnegative(),
+    }),
+  ),
+  seller: z.object({ name: z.string(), team_name: z.string() }),
+});
+
+export type PublicSaleReceipt = z.infer<typeof receiptSchema>;
+export const publicSaleReceiptKey = (code: string) =>
+  `oiy_public_sale_receipt:${code}`;
+
+export function submitPublicSale(
+  input: PublicSaleCheckoutInput,
+): Promise<PublicSaleCheckoutResult> {
+  return customInstance<PublicSaleCheckoutResult>({
+    url: "/api/public/sales/checkout",
+    method: "POST",
+    data: input,
+  });
+}
+
+export function savePublicSaleReceipt(result: PublicSaleCheckoutResult): void {
+  try {
+    const receipt = receiptSchema.parse({
+      code: result.order.code,
+      customer_name: result.order.full_name,
+      amount_vnd: result.order.grand_total_vnd,
+      items: result.order.items.map(
+        ({ title, quantity, unit_price_vnd, line_total_vnd }) => ({
+          title,
+          quantity,
+          unit_price_vnd,
+          line_total_vnd,
+        }),
+      ),
+      seller: { name: result.seller.name, team_name: result.seller.team_name },
+    });
+    sessionStorage.setItem(
+      publicSaleReceiptKey(receipt.code),
+      JSON.stringify(receipt),
+    );
+  } catch {
+    // A storage failure must not discard an order already created by the server.
+  }
+}
+
+export function loadPublicSaleReceipt(code: string): PublicSaleReceipt | null {
+  try {
+    const raw = sessionStorage.getItem(publicSaleReceiptKey(code));
+    const parsed = raw ? receiptSchema.safeParse(JSON.parse(raw)) : null;
+    return parsed?.success && parsed.data.code === code ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getPublicSaleMessage(
+  payment: PublicSalePayment,
+  receipt?: PublicSaleReceipt | null,
+): string {
+  const amount = new Intl.NumberFormat("vi-VN").format(payment.amount_vnd);
+  const items = receipt?.items
+    .map((item) => `${item.quantity} × ${item.title}`)
+    .join(", ");
+  return [
+    `Đơn ${payment.order_code}${items ? `: ${items}` : ""}.`,
+    `Tổng thanh toán: ${amount}đ.`,
+    `Nội dung chuyển khoản: ${payment.transfer_content}.`,
+    "Bạn quét mã QR và kiểm tra đúng số tiền, nội dung trước khi chuyển nhé. Cảm ơn bạn đã ủng hộ Xuân tình nguyện 2027!",
+  ].join("\n");
+}
+
+export async function fetchPublicSaleQr(code: string): Promise<Blob> {
+  const blob = await customInstance<Blob>({
+    url: `/api/orders/${encodeURIComponent(code)}/payment-qr.png`,
+    method: "GET",
+    responseType: "blob",
+  });
+  if (!(blob instanceof Blob) || !blob.type.startsWith("image/"))
+    throw new Error("Chưa tải được ảnh QR. Vui lòng thử lại.");
+  return blob;
+}
