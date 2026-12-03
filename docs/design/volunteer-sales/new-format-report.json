@@ -1,0 +1,16 @@
+{
+  "source": "VietQR.io live compact2",
+  "renderer": "sharp",
+  "actualConfiguredPaymentAccount": true,
+  "amountVnd": 1000,
+  "memo": "VanAn gayquyxtn27 A1B2C3",
+  "memoExact": true,
+  "bankMatches": true,
+  "accountMatches": true,
+  "amountMatches": true,
+  "crcValid": true,
+  "width": 1080,
+  "height": 1280,
+  "truePng": true,
+  "transferMade": false
+}

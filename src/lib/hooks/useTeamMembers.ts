@@ -1,31 +1,39 @@
 'use client';
 
-import { useMemo } from 'react';
-import { useAdminTeamsControllerGet } from '@/lib/api/generated/endpoints/orderITYouthAdminAPI';
-import type { AdminTeamMemberDto } from '@/lib/api/generated/models';
+import { useQuery } from '@tanstack/react-query';
+import { customInstance } from '@/lib/api/custom-instance';
 
-export type TeamMember = AdminTeamMemberDto & {
+export interface TeamMember {
+    id: string;
+    userId: string;
+    fullName: string;
     phone?: string | null;
-    status?: string | null;
-};
+    email?: string | null;
+    role?: string;
+    accountRole?: string;
+}
 
-export function useTeamMembers(teamId?: string) {
-    const query = useAdminTeamsControllerGet<any>(teamId ?? '', {
-        query: {
-            enabled: Boolean(teamId),
+interface PublicTeamMember {
+    id: string;
+    full_name: string;
+    phone?: string | null;
+    role?: string;
+    account_role?: string;
+}
+
+export function useTeamMembers(teamCode?: string) {
+    const query = useQuery({
+        queryKey: ['team-members', teamCode],
+        queryFn: async ({ signal }) => {
+            const members = await customInstance<PublicTeamMember[]>({
+                url: `/api/public/teams/${encodeURIComponent(teamCode!)}/members`, signal,
+            });
+            return members.map((member): TeamMember => ({
+                id: member.id, userId: member.id, fullName: member.full_name,
+                phone: member.phone, role: member.role, accountRole: member.account_role,
+            }));
         },
+        enabled: Boolean(teamCode),
     });
-
-    const members = useMemo<TeamMember[]>(() => {
-        const rawMembers = query.data?.members;
-        if (Array.isArray(rawMembers)) {
-            return rawMembers as TeamMember[];
-        }
-        return [];
-    }, [query.data]);
-
-    return {
-        ...query,
-        members,
-    };
+    return { ...query, members: query.data ?? [] };
 }

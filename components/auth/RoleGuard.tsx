@@ -4,9 +4,10 @@ import { ReactNode, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCurrentUser } from '@/src/lib/useCurrentUser';
 import { getRedirectPathForRole } from '@/src/lib/auth-storage';
+import { PageState } from '@/components/ui/page-state';
 
 interface RoleGuardProps {
-    allowedRoles: string[]; // e.g. ['ADMIN'], ['STAFF', 'ADMIN'], ['SHIPPER']
+    allowedRoles: string[]; // e.g. ['ADMIN'], ['STAFF', 'ADMIN']
     children: ReactNode;
 }
 
@@ -40,8 +41,8 @@ export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
 
     if (!isReady) {
         return (
-            <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
-                Loading...
+            <div className="flex min-h-dvh items-center bg-background p-4">
+                <PageState loading title="Đang kiểm tra phiên đăng nhập…" description="Đang chuẩn bị không gian làm việc của bạn." />
             </div>
         );
     }

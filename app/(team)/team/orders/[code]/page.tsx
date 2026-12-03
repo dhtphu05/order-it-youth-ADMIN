@@ -1,428 +1,168 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { ArrowLeft, Check, GitBranch, Loader2, MapPin, Package, Phone, RefreshCw, Truck, UserRound, Wallet } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
-import { useTeamOrderDetail, type TeamOrder } from '@/src/lib/hooks/useTeamOrders';
+import { Button } from '@/components/ui/button';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useTeamOrderDetail } from '@/src/lib/hooks/useTeamOrders';
 import { useTeamMembers } from '@/src/lib/hooks/useTeamMembers';
 import { useAssignShipmentToMember } from '@/src/lib/hooks/useTeamShipments';
+import { useCurrentUser } from '@/src/lib/useCurrentUser';
+import { canReassignOrder, formatCurrency, formatDateTime, getFulfillmentContext, isAssignableTeamMember, statusLabel } from '@/src/lib/utils/team-operations';
 
-const formatCurrency = (value?: number) => {
-    if (typeof value !== 'number') {
-        return '—';
-    }
-    return `${value.toLocaleString('vi-VN')} đ`;
-};
+const sectionClass = 'surface p-5 sm:p-6';
 
-const formatDateTime = (value?: string) => {
-    if (!value) {
-        return '—';
-    }
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('vi-VN');
-};
-
-const getErrorMessage = (error: unknown) => {
-    if (!error) {
-        return 'Đã có lỗi xảy ra.';
-    }
-    if (error instanceof Error) {
-        return error.message;
-    }
-    if (typeof error === 'string') {
-        return error;
-    }
-    try {
-        return JSON.stringify(error);
-    } catch {
-        return 'Đã có lỗi xảy ra.';
-    }
-};
-
-const getFirstString = (...values: Array<string | null | undefined>) => {
-    for (const value of values) {
-        if (typeof value === 'string' && value.trim().length > 0) {
-            return value;
-        }
-    }
-    return undefined;
-};
-
-const getTeamIdFromOrder = (order?: TeamOrder) => {
-    if (!order) return undefined;
-    const nestedTeam =
-        (order as any).team ??
-        (order as any).assigned_team ??
-        (order as any).owner_team ??
-        (order as any).ownerTeam;
-    const nestedId = typeof nestedTeam === 'object' ? nestedTeam?.id : undefined;
-    const fallbackId =
-        (order as any).team_id ??
-        (order as any).teamId ??
-        (order as any).owner_team_id ??
-        (order as any).ownerTeamId;
-    const resolved = nestedId ?? fallbackId;
-    return typeof resolved === 'string' ? resolved : resolved ? String(resolved) : undefined;
-};
+function DeliveryProgress({ shipmentStatus, orderStatus, fulfillmentType }: { shipmentStatus?: string; orderStatus: string; fulfillmentType: string }) {
+    if (['CANCELLED', 'DELIVERY_FAILED'].includes(orderStatus) || shipmentStatus === 'FAILED') return null;
+    const context = getFulfillmentContext(fulfillmentType);
+    const stages = context.stages;
+    const current = stages.findIndex((stage) => stage.status === shipmentStatus);
+    if (current < 0) return null;
+    return (
+        <section className="py-5" aria-labelledby="progress-heading">
+            <h2 id="progress-heading" className="mb-5 flex items-center gap-2 text-base font-semibold text-slate-950"><GitBranch className="h-5 w-5 text-slate-600" aria-hidden="true" />Tiến trình đơn hàng</h2>
+            <ol aria-label={context.isPickup ? "Tiến trình nhận hàng" : "Tiến trình giao hàng"} className="grid grid-cols-4 gap-1">
+                {stages.map(({ label }, index) => (
+                    <li key={label} aria-current={index === current ? 'step' : undefined} className="relative flex flex-col items-center gap-2 text-center">
+                        {index < 3 && <span aria-hidden="true" className="absolute left-1/2 top-3.5 h-0.5 w-full bg-slate-200" />}
+                        <span aria-hidden="true" className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full ${index === current ? 'border-[3px] border-primary bg-white ring-4 ring-primary/10' : 'border-2 border-slate-200 bg-white'}`}></span>
+                        <span className={`text-[11px] leading-4 sm:text-xs ${index === current ? 'font-semibold text-primary' : 'text-slate-400'}`}>{label}</span>
+                    </li>
+                ))}
+            </ol>
+        </section>
+    );
+}
 
 export default function TeamOrderDetailPage() {
-    const params = useParams();
-    const router = useRouter();
-    const code = params?.code as string;
-
+    const params = useParams<{ code: string }>();
+    const code = params.code;
     const orderQuery = useTeamOrderDetail(code);
-    const assignShipment = useAssignShipmentToMember();
-
     const order = orderQuery.data;
-    const teamId = getTeamIdFromOrder(order);
-    const membersQuery = useTeamMembers(teamId);
-    const shipperMembers = useMemo(
-        () =>
-            (membersQuery.members ?? []).filter((member) =>
-                (member.role ?? '').toUpperCase().includes('SHIPPER'),
-            ),
-        [membersQuery.members],
-    );
+    const membersQuery = useTeamMembers(order?.team?.code);
+    const { user } = useCurrentUser();
+    const assignShipment = useAssignShipmentToMember();
     const [selectedMemberId, setSelectedMemberId] = useState('');
-    useEffect(() => {
-        setSelectedMemberId('');
-    }, [code]);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [assignmentError, setAssignmentError] = useState('');
+
+    useEffect(() => { setSelectedMemberId(''); setAssignmentError(''); setConfirmOpen(false); }, [code]);
 
     if (orderQuery.isLoading) {
-        return <div className="p-8 text-center text-gray-500">Loading order...</div>;
+        return <div role="status" className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />Đang tải chi tiết đơn hàng…</div>;
+    }
+    if (orderQuery.isError || !order) {
+        return <div className={`${sectionClass} space-y-4 text-center`}><p role="alert" className="font-medium text-rose-700">Không thể tải đơn hàng này</p><p className="text-sm text-slate-500">Kiểm tra mã đơn hoặc thử lại khi kết nối ổn định.</p><div className="flex flex-wrap justify-center gap-2"><Button variant="outline" className="min-h-11 rounded-2xl" asChild><Link href="/team/orders"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Danh sách đơn</Link></Button><Button className="min-h-11" onClick={() => void orderQuery.refetch()}>Thử lại</Button></div></div>;
     }
 
-    if (orderQuery.isError || !orderQuery.data) {
-        return <div className="p-8 text-center text-red-500">Failed to load order.</div>;
-    }
+    const shipment = order.shipment;
+    const isAssigned = Boolean(shipment?.assigned_user_id || shipment?.assigned_name || shipment?.assigned_phone);
+    const currentMember = membersQuery.members.find((member) => member.userId === shipment?.assigned_user_id || member.id === shipment?.assigned_user_id);
+    const assignableMembers = membersQuery.members.filter(isAssignableTeamMember);
+    const selectedMember = assignableMembers.find((member) => member.id === selectedMemberId && (member.userId ?? member.id) !== shipment?.assigned_user_id);
+    const canTransfer = canReassignOrder(order, user, membersQuery.members);
+    const isDelivery = order.fulfillment_type === 'DELIVERY';
+    const canAssign = !['FULFILLED', 'CANCELLED'].includes(order.order_status) && shipment?.status !== 'DELIVERED';
+    const currentName = shipment?.assigned_name || currentMember?.fullName || 'Đã phân công người phụ trách';
+    const currentPhone = shipment?.assigned_phone || currentMember?.phone;
+    const canShowAssignment = Boolean(canAssign && order.team?.code && !membersQuery.isError && !membersQuery.isLoading && assignableMembers.length > 0 && canTransfer);
 
-    const assignedMemberId = getFirstString(
-        (order as any).assigned_member_id,
-        (order as any).assignedMemberId,
-        order.shipment?.assigned_member_id,
-        order.shipment?.assignedMemberId,
-        (order as any).assigned_user_id,
-        (order as any).assignedUserId,
-        (order as any).shipper_id,
-        (order as any).shipperId,
-    );
-    const currentAssigneeName = getFirstString(
-        order.shipment?.assigned_name,
-        (order as any).assigned_name,
-        (order as any).assignedName,
-        (order as any).shipperName,
-        (order as any).shipper_name,
-        (order as any).assigned_shipper_name,
-        (order as any).assignedTeamName,
-    );
-    const currentAssigneePhone = getFirstString(
-        order.shipment?.assigned_phone,
-        (order as any).assigned_phone,
-        (order as any).assignedPhone,
-        (order as any).shipperPhone,
-        (order as any).shipper_phone,
-    );
-    const matchedAssignee = shipperMembers.find(
-        (member) =>
-            member.id === assignedMemberId ||
-            member.userId === assignedMemberId ||
-            member.id === (order as any).assigned_user_id ||
-            member.userId === (order as any).assigned_user_id,
-    );
-
-    const isAssigned = Boolean(currentAssigneeName || currentAssigneePhone);
-    const handleAssignShipper = async () => {
-        if (!order) return;
-        if (!selectedMemberId) {
-            toast({
-                variant: 'destructive',
-                title: 'Vui lòng chọn shipper',
-                description: 'Bạn cần chọn một shipper trước khi gán đơn.',
-            });
-            return;
-        }
-
-        const selected = shipperMembers.find((member) => member.id === selectedMemberId);
-        if (!selected) {
-            toast({
-                variant: 'destructive',
-                title: 'Shipper không hợp lệ',
-                description: 'Không tìm thấy thông tin shipper đã chọn.',
-            });
-            return;
-        }
-
+    const handleAssign = async () => {
+        if (!selectedMember || !canTransfer || orderQuery.isFetching || membersQuery.isFetching || membersQuery.isError || assignShipment.isPending) return;
+        setAssignmentError('');
         try {
-            await assignShipment.assign({
-                code: order.code,
-                memberId: selected.id,
-                userId: selected.userId ?? selected.id,
-            });
-            toast({ title: 'Đã gán shipper cho đơn hàng thành công.' });
+            await assignShipment.assign({ code: order.code, userId: selectedMember.userId ?? selectedMember.id });
+            setConfirmOpen(false);
             setSelectedMemberId('');
+            toast({ variant: 'success', title: 'Đã phân công người phụ trách', description: `${selectedMember.fullName || 'Thành viên'} nhận đơn ${order.code}.` });
             await orderQuery.refetch();
-        } catch (error) {
-            toast({
-                variant: 'destructive',
-                title: 'Không thể gán shipper',
-                description: getErrorMessage(error),
-            });
+        } catch {
+            setAssignmentError('Chưa thể lưu phân công. Làm mới đơn để kiểm tra kết quả và quyền xử lý trước khi thử lại.');
         }
     };
 
     return (
-        <div className="space-y-6 p-6">
-            <div className="flex items-center gap-4">
-                <button onClick={() => router.back()} className="p-2 hover:bg-gray-100 rounded-lg transition">
-                    <ArrowLeft className="h-5 w-5 text-gray-500" />
-                </button>
-                <div>
-                    <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-                        Order <span className="font-mono text-lg">{order.code}</span>
-                    </h1>
-                    <div className="text-sm text-gray-500">{formatDateTime(order.created_at)}</div>
-                </div>
+        <div className={`space-y-4 sm:space-y-5 ${canShowAssignment ? 'pb-24 lg:pb-0' : ''}`}>
+            <div className="flex items-center justify-between gap-3">
+                <Link href="/team/orders" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 underline-offset-4 hover:text-primary hover:underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Danh sách đơn hàng</Link>
+                <Button variant="ghost" className="min-h-11 gap-2 px-2 text-slate-500" onClick={() => void orderQuery.refetch()} disabled={orderQuery.isFetching}><RefreshCw className={`h-4 w-4 ${orderQuery.isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />{orderQuery.isFetching ? 'Đang cập nhật…' : 'Làm mới'}</Button>
             </div>
+            <h1 className="text-[26px] font-bold tracking-tight text-slate-950 sm:text-3xl">Chi tiết đơn hàng</h1>
 
-            <div className="bg-white rounded-lg border shadow-sm p-4 flex flex-col gap-2 text-sm text-gray-700">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <div className="text-gray-500 uppercase text-xs tracking-wide">Referral Code</div>
-                    <div className="font-mono text-sm text-gray-900">{order.referral_code ?? '—'}</div>
+            <article className="surface px-4 pb-0 pt-4 sm:px-6 sm:pt-6 lg:p-7">
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 px-3 py-3 sm:px-4">
+                    <div className="flex min-w-0 items-center gap-2.5"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><p className="min-w-0 break-all text-lg font-bold tracking-tight text-slate-950 sm:text-xl">{order.code}</p></div>
+                    <StatusBadge status={shipment?.status ?? order.order_status} label={statusLabel(shipment?.status ?? order.order_status, order.fulfillment_type)} kind={shipment?.status ? 'shipment' : 'order'} className="shrink-0" />
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <div className="text-gray-500 uppercase text-xs tracking-wide">Team Note</div>
-                    <div className="text-sm text-gray-900">{order.note ?? '—'}</div>
-                </div>
-            </div>
+                {order.created_at && <p className="mt-2.5 text-xs text-slate-500">Tạo lúc <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time>{order.team?.name ? ` · ${order.team.name}` : ''}</p>}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-6">
-                    <div className="bg-white rounded-lg border shadow-sm p-4">
-                        <h2 className="font-semibold text-gray-900 mb-4">Items</h2>
-                        <div className="space-y-4">
-                            {order.items.map((item) => (
-                                <div
-                                    key={`${item.title}_${item.variant_id ?? ''}_${item.combo_id ?? ''}`}
-                                    className="flex justify-between items-start py-2 border-b last:border-0"
-                                >
-                                    <div>
-                                        <div className="font-medium text-gray-900">{item.title_snapshot ?? item.title}</div>
-                                        <div className="text-sm text-gray-500">
-                                            Qty: {item.quantity} × {formatCurrency(item.unit_price_vnd)}
-                                        </div>
-                                    </div>
-                                    <div className="font-medium">{formatCurrency(item.line_total_vnd)}</div>
-                                </div>
-                            ))}
-                            {order.items.length === 0 && (
-                                <div className="py-6 text-center text-sm text-gray-500">No items found.</div>
-                            )}
-                        </div>
-                        <div className="mt-4 pt-4 border-t flex justify-between items-center text-lg font-bold">
-                            <span>Total</span>
-                            <span>{formatCurrency(order.grand_total_vnd)}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="space-y-6">
-                    <div className="bg-white rounded-lg border shadow-sm p-4 text-sm space-y-3">
-                        <h2 className="font-semibold text-gray-900 text-base">Customer</h2>
-                        <div>
-                            <div className="text-gray-500">Name</div>
-                            <div className="font-medium">{order.full_name}</div>
-                        </div>
-                        <div>
-                            <div className="text-gray-500">Phone</div>
-                            <div className="font-medium">{order.phone}</div>
-                        </div>
-                        {order.address && (
-                            <div>
-                                <div className="text-gray-500">Address</div>
-                                <div className="font-medium">{order.address}</div>
+                <div className="grid items-start gap-0 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-8">
+                    <div className="min-w-0 divide-y divide-slate-100">
+                        <section className="py-5" aria-labelledby="customer-heading">
+                            <div className="flex items-start gap-2.5">
+                                <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
+                                <div className="min-w-0 flex-1"><h2 id="customer-heading" className="text-xs text-slate-500">Người nhận</h2><p className="mt-0.5 break-words text-[15px] font-semibold text-slate-950 sm:text-base">{order.full_name || 'Chưa có tên khách hàng'}</p><p className="mt-1 text-sm text-slate-600">{order.phone}</p></div>
+                                <div className="flex shrink-0 gap-1.5">{order.phone && <Button variant="secondary" className="min-h-11 min-w-11 gap-1.5 rounded-xl px-2.5" asChild><a href={`tel:${order.phone}`} aria-label={order.phone}><Phone className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Gọi</span></a></Button>}{isDelivery && order.address && <Button variant="secondary" className="min-h-11 min-w-11 gap-1.5 rounded-xl px-2.5" asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.address)}`} target="_blank" rel="noopener noreferrer" aria-label="Mở bản đồ (tab mới)"><MapPin className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Bản đồ</span></a></Button>}</div>
                             </div>
-                        )}
+                        </section>
+
+                        <section className="flex gap-2.5 py-5" aria-labelledby="address-heading"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" /><div className="min-w-0"><h2 id="address-heading" className="text-xs text-slate-500">{isDelivery ? 'Địa chỉ giao hàng' : 'Điểm nhận hàng'}</h2><p className="mt-1 break-words text-sm leading-6 text-slate-800">{isDelivery ? order.address || 'Chưa có địa chỉ. Liên hệ khách hàng trước khi giao.' : 'Nhận trực tiếp tại trường'}</p></div></section>
+                        {order.note && <section className="py-4"><div className="rounded-xl bg-amber-50 px-3 py-3"><p className="mb-1 text-xs font-medium text-amber-800">Ghi chú đơn hàng</p><p className="whitespace-pre-wrap break-words text-sm text-amber-900">{order.note}</p></div></section>}
+
+                        <section className="py-5" aria-labelledby="items-heading">
+                            <h2 id="items-heading" className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-950"><Package className="h-5 w-5 text-slate-600" aria-hidden="true" />Sản phẩm trong đơn <span className="text-sm font-medium text-slate-500">({order.items.length})</span></h2>
+                            {order.items.length === 0 ? <p className="py-4 text-sm text-slate-500">Chưa có thông tin sản phẩm.</p> : <ul className="divide-y divide-slate-100">{order.items.map((item, index) => <li key={`${item.variant_id ?? item.combo_id ?? item.title}-${index}`} className="flex items-center gap-3 py-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-slate-950">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.quantity} × {formatCurrency(item.unit_price_vnd)}</p></div><p className="shrink-0 text-sm font-bold tabular-nums text-primary">{formatCurrency(item.line_total_vnd)}</p></li>)}</ul>}
+                            <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 ${order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? 'bg-amber-50' : 'bg-primary/8'}`}><p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-amber-700" aria-hidden="true" />Cần thu tiền mặt</> : 'Tổng thanh toán'}</p><p className="text-xl font-bold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p></div>
+                            <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><span className="text-xs text-slate-500">{statusLabel(order.payment_method)}</span></div>
+                            <p className="mt-2 text-xs leading-5 text-slate-500">{order.payment_status === 'SUCCESS' ? 'Đơn hàng đã thanh toán.' : order.payment_status === 'PENDING' ? `Chờ thanh toán ${formatCurrency(order.grand_total_vnd)}.` : statusLabel(order.payment_status)}</p>
+                        </section>
+                        <DeliveryProgress shipmentStatus={shipment?.status} orderStatus={order.order_status} fulfillmentType={order.fulfillment_type} />
                     </div>
 
-                    <div className="bg-white rounded-lg border shadow-sm p-4 text-sm space-y-3">
-                        <h2 className="font-semibold text-gray-900 text-base">Status</h2>
-                        <div>
-                            <div className="text-gray-500 mb-1">Payment Status</div>
-                            <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium uppercase tracking-wide
-                                ${order.payment_status === 'SUCCESS'
-        ? 'bg-green-100 text-green-800'
-        : order.payment_status === 'PENDING'
-            ? 'bg-yellow-100 text-yellow-800'
-            : 'bg-gray-100 text-gray-800'}
-                            `}
-                            >
-                                {order.payment_status}
-                            </span>
-                        </div>
-                        <div>
-                            <div className="text-gray-500 mb-1">Order Status</div>
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 uppercase">
-                                {order.order_status}
-                            </span>
-                        </div>
-                        <div>
-                            <div className="text-gray-500 mb-1">Fulfillment</div>
-                            <span className="font-medium">{order.fulfillment_type}</span>
-                        </div>
-                        <div>
-                            <div className="text-gray-500 mb-1">Payment Method</div>
-                            <span className="font-medium">{order.payment_method}</span>
-                        </div>
-                        {order.delivery_attempts > 0 && (
-                            <div>
-                                <div className="text-gray-500">Delivery Attempts</div>
-                                <div className="font-medium">{order.delivery_attempts}</div>
-                            </div>
-                        )}
-                        {order.fulfilled_at && (
-                            <div>
-                                <div className="text-gray-500">Fulfilled At</div>
-                                <div className="font-medium">{formatDateTime(order.fulfilled_at)}</div>
-                            </div>
-                        )}
-                        {order.cancelled_at && (
-                            <div className="text-red-600">
-                                <div>Cancelled At</div>
-                                <div>{formatDateTime(order.cancelled_at)}</div>
-                                {order.cancelled_reason && <div>Reason: {order.cancelled_reason}</div>}
-                            </div>
-                        )}
-                    </div>
-
-                    {order.shipment && (
-                        <div className="bg-white rounded-lg border shadow-sm p-4 text-sm space-y-2">
-                            <h2 className="font-semibold text-gray-900 text-base">Shipment</h2>
-                            <div>
-                                <div className="text-gray-500">Status</div>
-                                <div className="font-medium">{order.shipment.status ?? '—'}</div>
-                            </div>
-                            {currentAssigneeName && (
-                                <div>
-                                    <div className="text-gray-500">Assigned</div>
-                                    <div className="font-medium">
-                                        {currentAssigneeName}
-                                        {currentAssigneePhone ? ` (${currentAssigneePhone})` : ''}
-                                    </div>
-                                </div>
-                            )}
-                            {order.shipment.pickup_eta && (
-                                <div>
-                                    <div className="text-gray-500">Pickup ETA</div>
-                                    <div className="font-medium">{formatDateTime(order.shipment.pickup_eta)}</div>
-                                </div>
-                            )}
-                            {order.shipment.delivered_at && (
-                                <div>
-                                    <div className="text-gray-500">Delivered At</div>
-                                    <div className="font-medium">{formatDateTime(order.shipment.delivered_at)}</div>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    <div className="bg-white rounded-lg border shadow-sm p-4 text-sm space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                            <h2 className="text-base font-semibold text-gray-900">Shipper hiện tại</h2>
-                            {isAssigned && <span className="text-xs text-green-600 font-semibold uppercase">Đã gán</span>}
-                        </div>
-                        {isAssigned ? (
-                            <div className="space-y-3">
-                                <div>
-                                    <p className="text-xs text-gray-500 uppercase tracking-wide">Họ tên</p>
-                                    <p className="text-lg font-semibold text-gray-900">
-                                        {currentAssigneeName ?? matchedAssignee?.fullName ?? 'Không rõ'}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p className="text-xs text-gray-500 uppercase tracking-wide">Liên hệ</p>
-                                    <p className="text-sm font-medium text-gray-900">
-                                        {currentAssigneePhone ??
-                                            matchedAssignee?.phone ??
-                                            matchedAssignee?.email ??
-                                            'Không có'}
-                                    </p>
-                                </div>
-                                {matchedAssignee?.email && (
-                                    <div>
-                                        <p className="text-xs text-gray-500 uppercase tracking-wide">Email</p>
-                                        <p className="text-sm font-medium text-gray-900">{matchedAssignee.email}</p>
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <p className="text-sm text-gray-500">
-                                Đơn hàng này chưa được gán shipper. Vui lòng gán ở phần bên dưới để đảm bảo đơn được xử
-                                lý kịp thời.
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="bg-white rounded-lg border shadow-sm p-4 text-sm space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                            <h2 className="font-semibold text-gray-900 text-base">Gán shipper</h2>
-                            {membersQuery.isFetching && (
-                                <span className="text-xs text-gray-500">Đang tải danh sách...</span>
-                            )}
-                        </div>
-
-                        {order.shipment?.assigned_name && (
-                            <div className="text-sm text-gray-600">
-                                Đơn hiện đang được gán cho{' '}
-                                <span className="font-medium text-gray-900">{order.shipment.assigned_name}</span>
-                                {order.shipment.assigned_phone ? ` (${order.shipment.assigned_phone})` : ''}.
-                                Bạn có thể gán lại cho shipper khác nếu cần.
-                            </div>
-                        )}
-
-                        {!teamId ? (
-                            <p className="text-sm text-gray-500">
-                                Không tìm thấy thông tin team của đơn hàng nên không thể gán shipper.
-                            </p>
-                        ) : membersQuery.isError ? (
-                            <p className="text-sm text-red-600">
-                                Không thể tải danh sách shipper: {getErrorMessage(membersQuery.error)}
-                            </p>
-                        ) : shipperMembers.length === 0 && !membersQuery.isLoading ? (
-                            <p className="text-sm text-gray-500">
-                                Team chưa có shipper nào hoặc tất cả shipper đều không khả dụng.
-                            </p>
-                        ) : (
+                    <aside className="min-w-0 border-t border-slate-100 pb-5 lg:border-0 lg:pb-0">
+                        <section className="py-5" aria-labelledby="delivery-heading">
+                            <h2 id="delivery-heading" className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-950"><Truck className="h-5 w-5 text-slate-600" aria-hidden="true" />{isDelivery ? 'Điều phối giao hàng' : 'Thông tin nhận hàng'}</h2>
                             <>
-                                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                                    Chọn shipper
-                                </label>
-                                <select
-                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                                    value={selectedMemberId}
-                                    onChange={(event) => setSelectedMemberId(event.target.value)}
-                                    disabled={membersQuery.isLoading || shipperMembers.length === 0}
-                                >
-                                    <option value="">Chọn shipper...</option>
-                                    {shipperMembers.map((member) => (
-                                        <option key={member.id} value={member.id}>
-                                            {member.fullName ?? member.email ?? member.id}
-                                        </option>
-                                    ))}
-                                </select>
-                                <button
-                                    onClick={handleAssignShipper}
-                                    disabled={!selectedMemberId || assignShipment.isPending}
-                                    className="w-full bg-cyan-600 hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium py-2 rounded-lg transition"
-                                >
-                                    {assignShipment.isPending ? 'Đang gán...' : 'Gán đơn cho shipper'}
-                                </button>
+                                {!shipment && <p className="text-sm text-slate-600">Chưa có thông tin giao nhận</p>}
+                                {isAssigned ? <div className="rounded-xl bg-muted/60 px-3 py-3"><p className="text-xs text-slate-500">Người phụ trách hiện tại</p><p className="mt-1 break-words text-sm font-semibold text-slate-950">{currentName}</p>{currentPhone && <a href={`tel:${currentPhone}`} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline"><Phone className="h-4 w-4" aria-hidden="true" />{currentPhone}</a>}</div> : shipment && <p className="text-sm text-slate-600">Chưa có người phụ trách.</p>}
+                                {order.created_by_user_id && order.created_by_user_id === shipment?.assigned_user_id && <p className="mt-3 text-xs leading-5 text-slate-500">Tự gán người tạo: người tạo đang phụ trách đơn này.</p>}
+                                {shipment?.pickup_eta && <p className="mt-3 text-xs leading-5 text-slate-500">Dự kiến lấy hàng: {formatDateTime(shipment.pickup_eta)}</p>}
+                                {shipment?.delivered_at && <p className="mt-3 text-xs leading-5 text-slate-500">{isDelivery ? 'Đã giao' : 'Đã bàn giao'}: {formatDateTime(shipment.delivered_at)}</p>}
+                                {canAssign && <div className="mt-4">
+                                    {!order.team?.code ? <p className="text-sm text-slate-500">Chưa xác định được đội phụ trách. Vui lòng liên hệ quản trị viên.</p> : membersQuery.isError ? <div role="alert"><p className="text-sm text-rose-700">Không thể tải thành viên của đội.</p><Button variant="outline" className="mt-2 min-h-11" onClick={() => void membersQuery.refetch()}>Thử lại</Button></div> : membersQuery.isLoading ? <p role="status" className="text-sm text-slate-500">Đang tải danh sách thành viên…</p> : assignableMembers.length === 0 ? <p className="text-sm text-slate-500">Đội chưa có thành viên để phân công. Liên hệ quản trị viên để thêm thành viên.</p> : !canTransfer ? <p className="text-sm text-slate-500">Chỉ người tạo, người đang phụ trách, quản lý đội hoặc quản trị viên có thể chuyển phân công.</p> : <form id="team-assignment-form" onSubmit={(event) => { event.preventDefault(); if (selectedMember && canTransfer && !orderQuery.isFetching && !membersQuery.isFetching) { setAssignmentError(''); setConfirmOpen(true); } }}>
+                                        <label htmlFor="team-assignee" className="mb-2 block text-sm font-medium text-slate-700">Người phụ trách trong đội</label>
+                                        <select id="team-assignee" required value={selectedMemberId} onChange={(event) => setSelectedMemberId(event.target.value)} disabled={assignShipment.isPending || orderQuery.isFetching || membersQuery.isFetching} className="min-h-11 w-full rounded-xl border-0 bg-muted/70 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"><option value="">Chọn thành viên…</option>{assignableMembers.map((member) => <option key={member.id} value={member.id} disabled={member.userId === shipment?.assigned_user_id || member.id === shipment?.assigned_user_id}>{member.fullName || 'Thành viên'}{member.phone ? ` · ${member.phone}` : ''}</option>)}</select>
+
+                                    </form>}
+                                </div>}
                             </>
-                        )}
-                    </div>
+                        </section>
+
+            {canShowAssignment && <footer className="fixed inset-x-0 bottom-0 z-30 bg-white/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_24px_rgb(15_23_42/0.04)] backdrop-blur-xl lg:static lg:ml-auto lg:max-w-[310px] lg:bg-transparent lg:p-0 lg:shadow-none">
+                <Button form="team-assignment-form" type="submit" disabled={!selectedMember || assignShipment.isPending || orderQuery.isFetching || membersQuery.isFetching} className="min-h-12 w-full gap-2 bg-primary hover:bg-primary/90"><Check className="h-4 w-4" aria-hidden="true" />{isAssigned ? 'Đổi người phụ trách' : 'Phân công người phụ trách'}</Button>
+            </footer>}
+
+                        <section className="border-t border-slate-100 py-5" aria-labelledby="status-heading">
+                            <h2 id="status-heading" className="mb-3 text-sm font-semibold text-slate-950">Thông tin đơn hàng</h2>
+                            <dl className="space-y-3 text-sm"><div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Trạng thái đơn</dt><dd><StatusBadge status={order.order_status} kind="order" /></dd></div>{order.referral_code && <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Mã giới thiệu</dt><dd className="break-all font-mono text-slate-900">{order.referral_code}</dd></div>}{order.delivery_attempts > 0 && <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Số lần giao thất bại</dt><dd className="font-medium text-slate-900">{order.delivery_attempts}</dd></div>}{order.delivery_failed_reason && <div className="rounded-xl bg-rose-50 px-3 py-3"><dt className="mb-1 font-medium text-rose-700">Lý do giao thất bại</dt><dd className="break-words text-rose-800">{order.delivery_failed_reason}</dd></div>}{order.fulfilled_at && <div><dt className="mb-1 text-slate-500">Hoàn tất lúc</dt><dd className="text-slate-900">{formatDateTime(order.fulfilled_at)}</dd></div>}{order.cancelled_at && <div className="rounded-xl bg-rose-50 px-3 py-3"><dt className="mb-1 font-medium text-rose-700">Đã hủy lúc {formatDateTime(order.cancelled_at)}</dt>{order.cancelled_reason && <dd className="break-words text-rose-800">{order.cancelled_reason}</dd>}</div>}</dl>
+                        </section>
+                    </aside>
                 </div>
-            </div>
+            </article>
+
+
+
+            <Dialog open={confirmOpen} onOpenChange={(open) => { if (!assignShipment.isPending) setConfirmOpen(open); }}>
+                <DialogContent className="rounded-[24px] border-0" showCloseButton={!assignShipment.isPending}>
+                    <DialogHeader><DialogTitle>Phân công đơn {order.code}?</DialogTitle><DialogDescription>{selectedMember?.fullName || 'Thành viên đã chọn'} sẽ phụ trách đơn này.{isAssigned ? ' Phân công hiện tại sẽ được thay thế.' : ''}</DialogDescription></DialogHeader>
+                    {assignmentError && <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">{assignmentError}</p>}
+                    <DialogFooter><Button variant="outline" className="min-h-11" disabled={assignShipment.isPending} onClick={() => setConfirmOpen(false)}>Quay lại</Button><Button className="min-h-11 bg-primary hover:bg-primary/90" disabled={assignShipment.isPending || !selectedMember || !canTransfer || orderQuery.isFetching || membersQuery.isFetching || membersQuery.isError} onClick={() => void handleAssign()}>{assignShipment.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}{assignShipment.isPending ? 'Đang lưu…' : 'Xác nhận phân công'}</Button></DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

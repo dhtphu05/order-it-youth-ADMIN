@@ -1,92 +1,72 @@
-/**
- * Custom API wrapper hooks for admin products
- * 
- * This file wraps Orval-generated hooks to provide a clean abstraction layer.
- * UI components should use these custom hooks instead of calling Orval hooks directly.
- */
-
+import { useQuery } from "@tanstack/react-query";
 import {
-  useAdminProductsControllerList,
-  useAdminProductsControllerGet,
+  getAdminProductsControllerListQueryKey,
   useAdminProductsControllerCreate,
   useAdminProductsControllerUpdate,
   useAdminProductsControllerRemove,
-} from '../api/generated/endpoints/orderITYouthAdminAPI';
-import type { AdminProductsControllerListParams } from '../api/generated/models/adminProductsControllerListParams';
+} from "../api/generated/endpoints/orderITYouthAdminAPI";
+import type {
+  AdminProductsControllerListParams,
+  ProductVariantDto,
+} from "../api/generated/models";
+import { customInstance } from "../api/custom-instance";
 
-/**
- * Hook for listing admin products with pagination and search
- * Wraps GET /admin/products
- */
-export function useAdminProductsList(params?: AdminProductsControllerListParams) {
-  const query = useAdminProductsControllerList(params);
-
-  return {
-    ...query,
-    products: (query.data as any)?.data ?? [],
-    pagination: query.data
-      ? {
-          total: (query.data as any).total,
-          page: (query.data as any).page,
-          limit: (query.data as any).limit,
-        }
-      : null,
-  };
+export interface AdminProduct {
+  id: string;
+  name: string;
+  description: string | null;
+  is_donation_item: boolean;
+  updated_at?: string;
+  variants: ProductVariantDto[];
 }
+type ProductList = {
+  data: AdminProduct[];
+  total: number;
+  page: number;
+  limit: number;
+};
 
-/**
- * Hook for getting a single product detail
- * Wraps GET /admin/products/{id}
- */
-export function useAdminProductDetail(id?: string) {
-  const query = useAdminProductsControllerGet(id as string, {
-    query: {
-      enabled: !!id,
-    },
+export function useAdminProductsList(
+  params?: AdminProductsControllerListParams,
+) {
+  const query = useQuery({
+    queryKey: getAdminProductsControllerListQueryKey(params),
+    queryFn: ({ signal }) =>
+      customInstance<ProductList>({
+        url: "/api/admin/products",
+        params,
+        signal,
+      }),
+    placeholderData: (previousData) => previousData,
   });
-
   return {
     ...query,
-    product: query.data ?? null,
+    products: query.data?.data ?? [],
+    pagination: query.data ?? null,
   };
 }
-
-/**
- * Hook for creating a new product
- * Wraps POST /admin/products
- */
+export function useAdminProductDetail(id?: string) {
+  const query = useQuery({
+    queryKey: ["admin-product", id],
+    enabled: Boolean(id),
+    queryFn: ({ signal }) =>
+      customInstance<AdminProduct>({
+        url: `/api/admin/products/${encodeURIComponent(id ?? "")}`,
+        signal,
+      }),
+  });
+  return { ...query, product: query.data ?? null };
+}
 export function useAdminProductCreate() {
   const mutation = useAdminProductsControllerCreate();
-  return {
-    ...mutation,
-    createProduct: mutation.mutateAsync,
-  };
+  return { ...mutation, createProduct: mutation.mutateAsync };
 }
-
-/**
- * Hook for updating an existing product
- * Wraps PATCH /admin/products/{id}
- */
 export function useAdminProductUpdate() {
   const mutation = useAdminProductsControllerUpdate();
-  return {
-    ...mutation,
-    updateProduct: mutation.mutateAsync,
-  };
+  return { ...mutation, updateProduct: mutation.mutateAsync };
 }
-
-/**
- * Hook for deleting a product
- * Wraps DELETE /admin/products/{id}
- */
 export function useAdminProductDelete() {
   const mutation = useAdminProductsControllerRemove();
-  return {
-    ...mutation,
-    deleteProduct: mutation.mutateAsync,
-  };
+  return { ...mutation, deleteProduct: mutation.mutateAsync };
 }
-
-export {
-  useAdminProductsList as default,
-};
+export default useAdminProductsList;

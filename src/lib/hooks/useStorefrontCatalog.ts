@@ -1,151 +1,141 @@
-'use client';
+"use client";
 
-import { useMemo } from 'react';
+import { useMemo } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
-    useCombosControllerListCombos,
-    useProductsControllerListProducts,
-} from '@/lib/api/generated/endpoints/orderITYouthAdminAPI';
+  useCombosControllerListCombos,
+  useProductsControllerListProducts,
+} from "@/lib/api/generated/endpoints/orderITYouthAdminAPI";
 import type {
-    ComboComponentDto,
-    ComboResponseDto,
-    ProductResponseDto,
-    ProductVariantDto,
-} from '@/lib/api/generated/models';
+  ComboComponentDto,
+  ComboResponseDto,
+  ProductResponseDto,
+  ProductVariantDto,
+} from "@/lib/api/generated/models";
 
 export type StorefrontProductVariant = {
-    id: string;
-    label: string;
-    sku?: string;
-    priceVnd: number;
-    priceVersion: number;
+  id: string;
+  label: string;
+  sku?: string;
+  priceVnd: number;
+  priceVersion: number;
+  stock: number;
 };
-
 export type StorefrontProduct = {
-    id: string;
-    name: string;
-    description?: string;
-    variants: StorefrontProductVariant[];
+  id: string;
+  name: string;
+  imageUrl?: string;
+  description?: string;
+  variants: StorefrontProductVariant[];
+};
+export type StorefrontCombo = {
+  id: string;
+  name: string;
+  imageUrl?: string;
+  priceVnd: number;
+  priceVersion: number;
+  components: ComboComponentDto[];
 };
 
-export type StorefrontCombo = {
-    id: string;
-    name: string;
-    slug: string;
-    priceVnd: number;
-    listPriceVnd: number;
-    priceVersion: number;
-    pricingType?: ComboResponseDto['pricing_type'];
-    amountOff?: number;
-    percentOff?: number;
-    components: ComboComponentDto[];
-};
+function getOptionText(option: unknown): string | undefined {
+  if (typeof option === "string") return option;
+  if (option && typeof option === "object") {
+    const values = option as Record<string, unknown>;
+    const label = values.value ?? values.label;
+    if (typeof label === "string") return label;
+  }
+  return undefined;
+}
 
 const getVariantLabel = (productName: string, variant: ProductVariantDto) => {
-    const optionLabels: string[] = [];
-    const tryPush = (value: unknown) => {
-        if (!value) return;
-        if (typeof value === 'string') {
-            optionLabels.push(value);
-        } else if (typeof value === 'object') {
-            const label = (value as Record<string, unknown>).value ?? (value as any).label;
-            if (typeof label === 'string') {
-                optionLabels.push(label);
-            }
-        }
-    };
-
-    tryPush(variant.option1);
-    tryPush(variant.option2);
-
-    if (optionLabels.length === 0 && variant.sku) {
-        optionLabels.push(variant.sku);
-    }
-
-    const suffix = optionLabels.length > 0 ? ` – ${optionLabels.join(' / ')}` : '';
-    return `${productName}${suffix}`;
+  const options = [
+    getOptionText(variant.option1),
+    getOptionText(variant.option2),
+  ].filter(Boolean);
+  const suffix = options.length ? options.join(" / ") : variant.sku;
+  return suffix ? `${productName} – ${suffix}` : productName;
 };
 
-const normalizeProducts = (products?: ProductResponseDto[]): StorefrontProduct[] => {
-    if (!Array.isArray(products)) return [];
-    return products
-        .map((product) => {
-            const variants = (product.variants ?? []).map((variant) => ({
-                id: variant.id,
-                label: getVariantLabel(product.name, variant),
-                sku: variant.sku,
-                priceVnd: variant.price_vnd,
-                priceVersion: variant.price_version,
-            }));
-            return {
-                id: product.id,
-                name: product.name,
-                description:
-                    typeof product.description === 'string'
-                        ? product.description
-                        : (product.description as any)?.text ?? undefined,
-                variants,
-            };
-        })
-        .filter((product) => product.variants.length > 0);
-};
+function getComboPrice(combo: ComboResponseDto): number {
+  const computedPrice = (
+    combo as ComboResponseDto & { computed_price_vnd?: number }
+  ).computed_price_vnd;
+  if (
+    typeof computedPrice === "number" &&
+    Number.isFinite(computedPrice) &&
+    computedPrice >= 0
+  )
+    return computedPrice;
+  if (combo.pricing_type === "FIXED_PRICE")
+    return Math.max(0, combo.list_price_vnd);
 
-const computeComboPrice = (combo: ComboResponseDto) => {
-    const listPrice = combo.list_price_vnd ?? 0;
-    if (combo.pricing_type === 'SUM_MINUS_AMOUNT') {
-        return Math.max(0, listPrice - (combo.amount_off_vnd ?? 0));
-    }
-    if (combo.pricing_type === 'SUM_MINUS_PERCENT') {
-        const percent = combo.percent_off ?? 0;
-        return Math.max(0, Math.round(listPrice * (1 - percent / 100)));
-    }
-    return listPrice;
-};
-
-const normalizeCombos = (combos?: ComboResponseDto[]): StorefrontCombo[] => {
-    if (!Array.isArray(combos)) return [];
-    return combos.map((combo) => ({
-        id: combo.id,
-        name: combo.name,
-        slug: combo.slug,
-        priceVnd: computeComboPrice(combo),
-        listPriceVnd: combo.list_price_vnd ?? 0,
-        priceVersion: combo.price_version ?? Date.now(),
-        pricingType: combo.pricing_type,
-        amountOff: combo.amount_off_vnd,
-        percentOff: combo.percent_off,
-        components: combo.components ?? [],
-    }));
-};
+  const componentTotal = (combo.components ?? []).reduce(
+    (total, component) =>
+      total + component.quantity * component.variant.price_vnd,
+    0,
+  );
+  const price =
+    combo.pricing_type === "SUM_MINUS_AMOUNT"
+      ? componentTotal - combo.amount_off_vnd
+      : combo.pricing_type === "SUM_MINUS_PERCENT"
+        ? Math.round((componentTotal * (100 - combo.percent_off)) / 100)
+        : componentTotal;
+  return Math.max(0, price);
+}
 
 export function useStorefrontCatalog() {
-    const productsQuery = useProductsControllerListProducts<ProductResponseDto[]>({
-        query: {
-            keepPreviousData: true,
-        },
-    });
-    const combosQuery = useCombosControllerListCombos<ComboResponseDto[]>({
-        query: {
-            keepPreviousData: true,
-        },
-    });
-
-    const products = useMemo(
-        () => normalizeProducts(productsQuery.data as ProductResponseDto[]),
-        [productsQuery.data],
-    );
-    const combos = useMemo(
-        () => normalizeCombos(combosQuery.data as ComboResponseDto[]),
-        [combosQuery.data],
-    );
-
-    return {
-        products,
-        combos,
-        isLoading: productsQuery.isLoading || combosQuery.isLoading,
-        isFetching: productsQuery.isFetching || combosQuery.isFetching,
-        error: productsQuery.error ?? combosQuery.error,
-        refetch: async () => {
-            await Promise.all([productsQuery.refetch(), combosQuery.refetch()]);
-        },
-    };
+  const productsQuery = useProductsControllerListProducts({
+    query: { placeholderData: keepPreviousData },
+  });
+  const combosQuery = useCombosControllerListCombos({
+    query: { placeholderData: keepPreviousData },
+  });
+  const products = useMemo<StorefrontProduct[]>(
+    () =>
+      (productsQuery.data ?? [])
+        .map((product: ProductResponseDto) => ({
+          id: product.id,
+          name: product.name,
+          imageUrl: "image_url" in product && typeof product.image_url === "string"
+            ? product.image_url : undefined,
+          description:
+            typeof product.description === "string"
+              ? product.description
+              : typeof product.description?.text === "string"
+                ? product.description.text
+                : undefined,
+          variants: (product.variants ?? []).map((variant) => ({
+            id: variant.id,
+            label: getVariantLabel(product.name, variant),
+            sku: variant.sku,
+            priceVnd: variant.price_vnd,
+            priceVersion: variant.price_version,
+            stock: variant.stock,
+          })),
+        }))
+        .filter((product) => product.variants.length > 0),
+    [productsQuery.data],
+  );
+  const combos = useMemo<StorefrontCombo[]>(
+    () =>
+      (combosQuery.data ?? []).map((combo: ComboResponseDto) => ({
+        id: combo.id,
+        name: combo.name,
+        imageUrl: "image_url" in combo && typeof combo.image_url === "string"
+          ? combo.image_url : undefined,
+        priceVersion: combo.price_version,
+        priceVnd: getComboPrice(combo),
+        components: combo.components ?? [],
+      })),
+    [combosQuery.data],
+  );
+  return {
+    products,
+    combos,
+    isLoading: productsQuery.isLoading || combosQuery.isLoading,
+    isFetching: productsQuery.isFetching || combosQuery.isFetching,
+    error: productsQuery.error ?? combosQuery.error,
+    refetch: () =>
+      Promise.all([productsQuery.refetch(), combosQuery.refetch()]),
+  };
 }

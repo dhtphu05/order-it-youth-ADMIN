@@ -12,7 +12,6 @@ export const axiosBaseInstance: AxiosInstance = axios.create({
 
 axiosBaseInstance.interceptors.request.use((config) => {
   const token = getAccessToken();
-  console.log('[Axios Interceptor] Token found:', !!token, 'URL:', config.url);
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }

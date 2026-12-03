@@ -1,6 +1,7 @@
 'use client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactNode, useEffect, useState } from 'react';
+import { Toaster } from '@/components/ui/toaster';
 
 export default function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient());
@@ -21,5 +22,5 @@ export default function Providers({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return <QueryClientProvider client={client}>{children}<Toaster /></QueryClientProvider>;
 }

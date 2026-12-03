@@ -15,8 +15,8 @@ export function AdminVietQRVerification() {
   const [isMatched, setIsMatched] = useState(true)
 
   const { pendingOrders, isLoading: pendingLoading } = usePendingVietQrOrders()
-  const { confirmPayment, isLoading: confirmLoading } = useConfirmPayment()
-  const { createBankTransaction, isLoading: bankTxLoading } = useCreateBankTransaction()
+  const { confirmPayment, isPending: confirmLoading } = useConfirmPayment()
+  const { createBankTransaction, isPending: bankTxLoading } = useCreateBankTransaction()
 
   const filteredOrders = useMemo(() => {
     return pendingOrders.filter(

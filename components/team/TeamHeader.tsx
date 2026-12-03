@@ -1,34 +1,32 @@
 'use client';
 
-import { LogOut } from "lucide-react";
-import { useCurrentUser } from "@/src/lib/useCurrentUser";
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { HeartHandshake, LogOut, UserRound, UsersRound } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useCurrentUser } from '@/src/lib/useCurrentUser';
 
 export function TeamHeader() {
     const { user, logout } = useCurrentUser();
-
+    const pathname = usePathname();
     if (!user) return null;
 
     return (
-        <header className="bg-white shadow-sm sticky top-0 z-40 mb-6">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
-                        <span className="text-white font-bold text-sm">IT</span>
-                    </div>
-                    <h1 className="text-xl font-bold text-gray-900">Order IT Youth</h1>
-                </div>
-                <div className="flex items-center gap-4">
-                    <div className="text-right hidden sm:block">
-                        <p className="text-sm font-medium text-gray-900">{user.full_name}</p>
-                        <p className="text-xs text-gray-600">{user.role}</p>
-                    </div>
-                    <button
-                        onClick={logout}
-                        className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-600 hover:text-gray-900"
-                        title="Logout"
-                    >
-                        <LogOut className="h-5 w-5" />
-                    </button>
+        <header className="sticky top-0 z-40 bg-white/80 shadow-[0_1px_12px_rgb(15_23_42/0.025)] backdrop-blur-xl">
+            <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-6 lg:px-8">
+                <Link href="/team/orders" className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center text-primary"><HeartHandshake className="h-8 w-8" aria-hidden="true" /></span>
+                    <span className="min-w-0"><span className="block truncate text-[17px] font-semibold tracking-tight text-primary sm:text-lg">Order IT Youth</span><span className="block text-xs text-slate-500">Không gian đội bán hàng</span></span>
+                </Link>
+                <nav aria-label="Không gian đội" className="order-last flex w-full gap-2 pb-3 lg:order-none lg:mr-auto lg:w-auto lg:pb-0">
+                    {[{ href: '/team/orders', label: 'Đơn của đội', icon: UsersRound }, { href: '/team/deliveries', label: 'Tôi phụ trách', icon: UserRound }].map(({ href, label, icon: Icon }) => {
+                        const active = pathname === href || pathname.startsWith(`${href}/`);
+                        return <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:flex-none ${active ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-muted'}`}><Icon className="size-4" aria-hidden="true" />{label}</Link>;
+                    })}
+                </nav>
+                <div className="flex items-center gap-3 sm:gap-4">
+                    <div className="hidden text-right sm:block"><p className="max-w-48 truncate text-sm font-medium text-slate-900">{user.full_name}</p><p className="text-xs text-slate-500">{user.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên đội'}</p></div>
+                    <Button onClick={logout} variant="ghost" className="min-h-11 min-w-11 rounded-full bg-muted/60 px-3 text-slate-600 hover:bg-primary/8 hover:text-primary" aria-label="Đăng xuất"><LogOut className="h-5 w-5" aria-hidden="true" /><span className="hidden md:inline">Đăng xuất</span></Button>
                 </div>
             </div>
         </header>
