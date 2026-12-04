@@ -119,6 +119,7 @@
   box-shadow: none;
 }
 .productMedia {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -130,6 +131,14 @@
   overflow: hidden;
   border-radius: 12px;
   background: var(--accent);
+}
+.productImage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .placeholderIcon {
   display: grid;
@@ -340,8 +349,6 @@
 .searchRow .search { flex: 1; background: var(--muted); }
 .clearSearch { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; color: var(--muted-foreground); background: transparent; }
 .clearSearch:hover { color: var(--primary); background: var(--accent); }
-.productMedia { position: relative; }
-.productImage { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .productAction { width: 100%; margin-top: auto; }
 .stockNote { margin-top: 6px; color: var(--destructive); font-size: 12px; line-height: 1.4; }
 .skeletonGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 12px; }

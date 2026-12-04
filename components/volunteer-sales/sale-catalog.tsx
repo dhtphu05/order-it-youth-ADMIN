@@ -55,6 +55,8 @@ function CatalogCard({
 }) {
   const [selectedId, setSelectedId] = useState("");
   const [failedImage, setFailedImage] = useState("");
+  const visibleImageUrl =
+    imageUrl && imageUrl !== failedImage ? imageUrl : undefined;
   const selected =
     options.find(
       (option) =>
@@ -84,11 +86,11 @@ function CatalogCard({
     >
       <div
         className={styles.productMedia}
-        role={imageUrl && failedImage !== imageUrl ? undefined : "img"}
-        aria-label={imageUrl && failedImage !== imageUrl ? undefined : `Chưa có ảnh ${name}`}
+        role={visibleImageUrl ? undefined : "img"}
+        aria-label={visibleImageUrl ? undefined : `Chưa có ảnh ${name}`}
       >
-        {imageUrl && failedImage !== imageUrl ? (
-          <img src={imageUrl} alt={name} loading="lazy" className={styles.productImage} onError={() => setFailedImage(imageUrl)} />
+        {visibleImageUrl ? (
+          <img src={visibleImageUrl} alt={name} loading="lazy" className={styles.productImage} onError={() => setFailedImage(visibleImageUrl)} />
         ) : combo ? (
           <Gift size={26} strokeWidth={1.5} aria-hidden="true" />
         ) : (

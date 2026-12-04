@@ -12,9 +12,12 @@ import type { PublicSalePayment } from "@/src/lib/public-sales";
 import { checkoutReceiptKey } from "@/src/lib/quick-order";
 import OrderSuccessPage from "./page";
 
+type ReceiptIntent = PaymentIntentResponseDto &
+  Pick<PublicSalePayment, "order_status" | "is_public_sale">;
+
 const mocks = vi.hoisted(() => ({
   query: {
-    data: undefined as PaymentIntentResponseDto | undefined,
+    data: undefined as ReceiptIntent | undefined,
     error: null as unknown,
     isLoading: false,
     isFetching: false,
@@ -27,7 +30,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
   useOrdersControllerGetPaymentIntent: () => mocks.query,
 }));
-const intent: PaymentIntentResponseDto & Pick<PublicSalePayment, "order_status" | "is_public_sale"> = {
+const intent: ReceiptIntent = {
   order_code: "IT-001",
   payment_status: "PENDING",
   order_status: "CREATED",
@@ -182,7 +185,7 @@ describe("order confirmation", () => {
 
   it("does not show payment instructions when the server identifies a cancelled order", async () => {
     storeReceipt("MANUAL_TRANSFER");
-    mocks.query.data = { ...intent, order_status: "CANCELLED" } as PaymentIntentResponseDto;
+    mocks.query.data = { ...intent, order_status: "CANCELLED" };
     render(<OrderSuccessPage />);
     expect(await screen.findByRole("heading", { name: "Đơn hàng đã hủy", level: 1 })).toBeVisible();
     expect(screen.queryByText("Thông tin chuyển khoản")).not.toBeInTheDocument();
