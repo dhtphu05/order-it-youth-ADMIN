@@ -24,6 +24,7 @@ export type StorefrontProductVariant = {
 export type StorefrontProduct = {
   id: string;
   name: string;
+  imageUrl?: string;
   description?: string;
   variants: StorefrontProductVariant[];
 };
@@ -94,6 +95,10 @@ export function useStorefrontCatalog() {
         .map((product: ProductResponseDto) => ({
           id: product.id,
           name: product.name,
+          imageUrl:
+            "image_url" in product && typeof product.image_url === "string"
+              ? product.image_url
+              : undefined,
           description:
             typeof product.description === "string"
               ? product.description

@@ -35,6 +35,7 @@ type CatalogOption = { item: CartItem; label: string; stock?: number };
 
 function CatalogCard({
   name,
+  imageUrl,
   description,
   options,
   items,
@@ -43,6 +44,7 @@ function CatalogCard({
   onQuantity,
 }: {
   name: string;
+  imageUrl?: string;
   description?: string;
   options: CatalogOption[];
   items: CartItem[];
@@ -51,6 +53,9 @@ function CatalogCard({
   onQuantity?: (item: CartItem, quantity: number) => void;
 }) {
   const [selectedId, setSelectedId] = useState("");
+  const [failedImage, setFailedImage] = useState("");
+  const visibleImageUrl =
+    imageUrl && imageUrl !== failedImage ? imageUrl : undefined;
   const selected =
     options.find(
       (option) =>
@@ -78,17 +83,29 @@ function CatalogCard({
     >
       <div
         className={styles.productMedia}
-        role="img"
-        aria-label={`Chưa có ảnh ${name}`}
+        role={visibleImageUrl ? undefined : "img"}
+        aria-label={visibleImageUrl ? undefined : `Chưa có ảnh ${name}`}
       >
-        <span className={styles.placeholderIcon}>
-          {combo ? (
-            <Gift size={48} strokeWidth={1.25} aria-hidden="true" />
-          ) : (
-            <Package size={48} strokeWidth={1.25} aria-hidden="true" />
-          )}
-        </span>
-        <span className={styles.placeholderLabel}>Chưa có ảnh</span>
+        {visibleImageUrl ? (
+          <img
+            src={visibleImageUrl}
+            alt={name}
+            loading="lazy"
+            className={styles.productImage}
+            onError={() => setFailedImage(visibleImageUrl)}
+          />
+        ) : (
+          <>
+            <span className={styles.placeholderIcon}>
+              {combo ? (
+                <Gift size={48} strokeWidth={1.25} aria-hidden="true" />
+              ) : (
+                <Package size={48} strokeWidth={1.25} aria-hidden="true" />
+              )}
+            </span>
+            <span className={styles.placeholderLabel}>Chưa có ảnh</span>
+          </>
+        )}
       </div>
       <div className={styles.productInfo}>
         <span className={styles.productKind}>
@@ -234,6 +251,9 @@ export function SaleCatalog({
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+          }}
           placeholder="Tìm món hoặc combo"
           disabled={disabled}
         />
@@ -304,6 +324,7 @@ export function SaleCatalog({
             <CatalogCard
               key={product.id}
               name={product.name}
+              imageUrl={product.imageUrl}
               description={product.description}
               items={items}
               disabled={disabled}

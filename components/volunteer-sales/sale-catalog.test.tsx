@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SaleCatalog } from "./sale-catalog";
 
 const props = {
@@ -44,6 +45,51 @@ const props = {
 };
 
 describe("public sale product cards", () => {
+  it("searches normally without submitting the checkout form when Enter is pressed", async () => {
+    const onSubmit = vi.fn((event) => event.preventDefault());
+    render(<form onSubmit={onSubmit}><SaleCatalog {...props} /><button type="submit">Tạo đơn</button></form>);
+    await userEvent.setup().type(screen.getByRole("searchbox"), "Ly lớn{Enter}");
+    expect(onSubmit.mock.calls.length).toBe(0);
+    expect(screen.getByRole("searchbox")).toHaveValue("Ly lớn");
+    expect(screen.getByRole("button", { name: "Thêm Trà đào – Ly lớn" })).toBeVisible();
+  });
+
+  it("leaves Enter available for completing IME composition", () => {
+    render(<SaleCatalog {...props} />);
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, isComposing: true });
+    fireEvent(screen.getByRole("searchbox"), event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("renders the product photo lazily while preserving variant selection and price", () => {
+    const onAdd = vi.fn();
+    render(<SaleCatalog {...props} products={[{ ...props.products[0], imageUrl: "/tea.webp" }]} onAdd={onAdd} />);
+    const card = screen.getAllByRole("article")[0];
+    const image = within(card).getByRole("img", { name: "Trà đào" });
+    expect(image).toHaveAttribute("src", "/tea.webp");
+    expect(image).toHaveAttribute("loading", "lazy");
+    expect(within(card).queryByRole("img", { name: "Chưa có ảnh Trà đào" })).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Chọn Trà đào – Ly lớn" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Thêm Trà đào – Ly lớn" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ variant_id: "large", clientPriceVnd: 25000, price_version: 2 }));
+  });
+
+  it("restores the existing placeholder after a photo fails and tries a replacement URL", () => {
+    const view = render(<SaleCatalog {...props} products={[{ ...props.products[0], imageUrl: "/broken.webp" }]} />);
+    fireEvent.error(screen.getByRole("img", { name: "Trà đào" }));
+    expect(screen.getByRole("img", { name: "Chưa có ảnh Trà đào" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Thêm Trà đào – Ly nhỏ" })).toBeEnabled();
+    view.rerender(<SaleCatalog {...props} products={[{ ...props.products[0], imageUrl: "/replacement.webp" }]} />);
+    expect(screen.getByRole("img", { name: "Trà đào" })).toHaveAttribute("src", "/replacement.webp");
+  });
+
+  it("keeps the existing placeholder when no photo URL is supplied", () => {
+    render(<SaleCatalog {...props} />);
+    expect(screen.getByRole("img", { name: "Chưa có ảnh Trà đào" })).toBeVisible();
+    expect(screen.queryByRole("img", { name: "Trà đào" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Thêm Trà đào – Ly nhỏ" })).toBeEnabled();
+  });
+
   it("groups variants in one product card and adds the explicitly selected variant", () => {
     const onAdd = vi.fn();
     render(<SaleCatalog {...props} onAdd={onAdd} />);

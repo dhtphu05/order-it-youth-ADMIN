@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ComboResponseDto } from "@/lib/api/generated/models";
+import type { ComboResponseDto, ProductResponseDto } from "@/lib/api/generated/models";
 import { SaleCart } from "@/components/volunteer-sales/sale-cart";
 import type { CartItem } from "@/src/lib/quick-order";
 import { useStorefrontCatalog } from "./useStorefrontCatalog";
 
 type CatalogCombo = ComboResponseDto & { computed_price_vnd?: unknown };
-const mocks = vi.hoisted(() => ({ combos: [] as CatalogCombo[] }));
+type CatalogProduct = ProductResponseDto & { image_url?: string | null };
+const mocks = vi.hoisted(() => ({ combos: [] as CatalogCombo[], products: [] as CatalogProduct[] }));
 vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
   useProductsControllerListProducts: () => ({
-    data: [],
+    data: mocks.products,
     isLoading: false,
     isFetching: false,
     error: null,
@@ -78,6 +79,31 @@ function CatalogCart() {
 
 beforeEach(() => {
   mocks.combos = [];
+  mocks.products = [];
+});
+
+describe("storefront product images", () => {
+  it.each(["https://res.cloudinary.com/catalog/image/upload/tea.webp", null, undefined])(
+    "passes image_url %s through without changing product variants or prices",
+    (imageUrl) => {
+      mocks.products = [{
+        id: "tea", name: "Trà đào", is_donation_item: false,
+        ...(imageUrl === undefined ? {} : { image_url: imageUrl }),
+        variants: [
+          { id: "small", sku: "TRA-SMALL", price_vnd: 20000, price_version: 2, stock: 4 },
+          { id: "gift", sku: "TRA-GIFT", price_vnd: 0, price_version: 3, stock: 0 },
+        ],
+      }];
+      const { result } = renderHook(useStorefrontCatalog);
+      expect(result.current.products).toEqual([{
+        id: "tea", name: "Trà đào", description: undefined, imageUrl: imageUrl ?? undefined,
+        variants: [
+          { id: "small", label: "Trà đào – TRA-SMALL", sku: "TRA-SMALL", priceVnd: 20000, priceVersion: 2, stock: 4 },
+          { id: "gift", label: "Trà đào – TRA-GIFT", sku: "TRA-GIFT", priceVnd: 0, priceVersion: 3, stock: 0 },
+        ],
+      }]);
+    },
+  );
 });
 
 describe("storefront combo prices", () => {
