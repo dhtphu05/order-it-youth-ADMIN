@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { isAxiosError } from 'axios';
-import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, HeartHandshake, Loader2, LockKeyhole, Mail } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, HeartHandshake, Loader2, LockKeyhole, UserRound } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,8 +14,13 @@ import { PublicHeader } from '@/components/ui/public-header';
 import { useLogin } from '@/src/lib/hooks/useAuth';
 import { getRedirectPathForRole } from '@/src/lib/auth-storage';
 
+const emailSchema = z.string().email();
+
 const schema = z.object({
-  email: z.string().trim().email('Nhập địa chỉ email hợp lệ.'),
+  identifier: z.string().trim().refine(
+    (value) => /^[a-z][a-z0-9]{0,59}$/i.test(value) || emailSchema.safeParse(value).success,
+    'Nhập tên đăng nhập hoặc email hợp lệ.',
+  ),
   password: z.string().min(1, 'Nhập mật khẩu để tiếp tục.'),
 });
 
@@ -24,7 +29,7 @@ type FormValues = z.infer<typeof schema>;
 function getSignInError(error: unknown) {
   if (isAxiosError(error)) {
     if (error.response?.status === 401 || error.response?.status === 403) {
-      return 'Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra và thử lại.';
+      return 'Tên đăng nhập, email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra và thử lại.';
     }
     if (error.response?.status === 429) {
       return 'Bạn đã thử đăng nhập nhiều lần. Vui lòng chờ một lúc rồi thử lại.';
@@ -47,14 +52,17 @@ export default function AdminLoginPage() {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     mode: 'onBlur',
-    defaultValues: { email: '', password: '' },
+    defaultValues: { identifier: '', password: '' },
   });
 
   const onSubmit = async (values: FormValues) => {
     if (!ready || login.isPending) return;
     setSubmitError(null);
     try {
-      const result = await login.mutateAsync(values);
+      const result = await login.mutateAsync({
+        email: values.identifier,
+        password: values.password,
+      });
       router.replace(getRedirectPathForRole(result.user.role));
     } catch (error) {
       setSubmitError(getSignInError(error));
@@ -86,14 +94,14 @@ export default function AdminLoginPage() {
                 </div>
               )}
               <div className="space-y-2">
-                <label htmlFor="email" className="text-sm font-semibold text-slate-700">Email</label>
+                <label htmlFor="login-identifier" className="text-sm font-semibold text-slate-700">Tên đăng nhập hoặc email</label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-3.5 size-5 text-muted-foreground" aria-hidden="true" />
-                  <Input id="email" type="email" autoComplete="username" inputMode="email" placeholder="ten@donvi.com" spellCheck={false} className="pl-11" disabled={!ready || login.isPending}
-                    aria-invalid={Boolean(form.formState.errors.email)} aria-describedby={form.formState.errors.email ? 'email-error' : undefined}
-                    {...form.register('email', { onChange: () => setSubmitError(null) })} />
+                  <UserRound className="pointer-events-none absolute left-3.5 top-3.5 size-5 text-muted-foreground" aria-hidden="true" />
+                  <Input id="login-identifier" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} className="pl-11" disabled={!ready || login.isPending}
+                    aria-invalid={Boolean(form.formState.errors.identifier)} aria-describedby={form.formState.errors.identifier ? 'login-identifier-error' : undefined}
+                    {...form.register('identifier', { onChange: () => setSubmitError(null) })} />
                 </div>
-                {form.formState.errors.email && <p id="email-error" className="text-sm text-red-700">{form.formState.errors.email.message}</p>}
+                {form.formState.errors.identifier && <p id="login-identifier-error" className="text-sm text-red-700">{form.formState.errors.identifier.message}</p>}
               </div>
               <div className="space-y-2">
                 <label htmlFor="password" className="text-sm font-semibold text-slate-700">Mật khẩu</label>

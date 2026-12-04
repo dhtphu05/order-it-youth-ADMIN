@@ -22,17 +22,20 @@ describe('public login layout', () => {
     expect(screen.queryByRole('navigation', { name: 'Điều hướng quản trị' })).not.toBeInTheDocument();
   });
 
-  it('retains labelled password-manager fields and the normal sign-in submission', async () => {
+  it.each([
+    ['staff@example.invalid', 'staff@example.invalid'],
+    [' dhtphu ', 'dhtphu'],
+  ])('submits %s through the labelled sign-in form', async (value, identifier) => {
     mutateAsync.mockResolvedValueOnce({ user: { role: 'STAFF' } });
     render(<LoginPage />);
-    const email = screen.getByLabelText('Email');
+    const login = screen.getByLabelText('Tên đăng nhập hoặc email');
     const password = screen.getByLabelText('Mật khẩu');
-    expect(email).toHaveAttribute('autocomplete', 'username');
+    expect(login).toHaveAttribute('autocomplete', 'username');
     expect(password).toHaveAttribute('autocomplete', 'current-password');
-    fireEvent.change(email, { target: { value: 'staff@example.invalid' } });
+    fireEvent.change(login, { target: { value } });
     fireEvent.change(password, { target: { value: TEST_PASSWORD } });
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ email: 'staff@example.invalid', password: TEST_PASSWORD }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ email: identifier, password: TEST_PASSWORD }));
     expect(replace).toHaveBeenCalledWith('/team');
   });
 });

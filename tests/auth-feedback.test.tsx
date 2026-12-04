@@ -20,7 +20,7 @@ import { getRedirectPathForRole } from '@/src/lib/auth-storage';
 const TEST_PASSWORD = 'test-password';
 
 function fillCredentials() {
-  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'audit@example.invalid' } });
+  fireEvent.change(screen.getByLabelText('Tên đăng nhập hoặc email'), { target: { value: 'audit@example.invalid' } });
   fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: TEST_PASSWORD } });
 }
 
@@ -53,7 +53,7 @@ describe('authentication feedback', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(replace).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Email')).toHaveValue('audit@example.invalid');
+    expect(screen.getByLabelText('Tên đăng nhập hoặc email')).toHaveValue('audit@example.invalid');
     expect(screen.getByLabelText('Mật khẩu')).toHaveValue(TEST_PASSWORD);
   });
 
@@ -91,9 +91,9 @@ describe('authentication feedback', () => {
     render(<LoginPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByText('Nhập địa chỉ email hợp lệ.')).toBeVisible();
+    expect(await screen.findByText('Nhập tên đăng nhập hoặc email hợp lệ.')).toBeVisible();
     expect(screen.getByText('Nhập mật khẩu để tiếp tục.')).toBeVisible();
-    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Tên đăng nhập hoặc email')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Mật khẩu')).toHaveAttribute('aria-invalid', 'true');
     expect(mutateAsync).not.toHaveBeenCalled();
   });
@@ -117,7 +117,7 @@ describe('authentication feedback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     await screen.findByRole('alert');
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'corrected@example.invalid' } });
+    fireEvent.change(screen.getByLabelText('Tên đăng nhập hoặc email'), { target: { value: 'corrected@example.invalid' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
