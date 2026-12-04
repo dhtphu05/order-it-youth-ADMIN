@@ -341,3 +341,13 @@
   .product { transition: none; }
   .skeleton { animation: none; }
 }
+
+.catalog { background: transparent; border: 0; padding: 0; }
+.product { border-radius: 8px; }
+.productSelected { background: #f0f5eb; }
+.description, .productKind { color: var(--muted-foreground); }
+.description { font-size: 14px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .productImage { transition: transform 180ms ease-out; }
+  .product:hover .productImage { transform: scale(1.035); }
+}

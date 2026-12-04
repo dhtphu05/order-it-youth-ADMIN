@@ -347,6 +347,7 @@ export function SaleCatalog({
               options={[
                 {
                   label: "Combo",
+                  stock: combo.stock,
                   item: {
                     type: "COMBO",
                     combo_id: combo.id,

@@ -44,6 +44,11 @@ const props = {
 };
 
 describe("public sale product cards", () => {
+  it("disables a combo when its components have run out", () => {
+    render(<SaleCatalog {...props} combos={[{ ...props.combos[0], stock: 0 }]} />);
+    expect(screen.getByRole("button", { name: "Thêm Combo sẻ chia" })).toBeDisabled();
+  });
+
   it("uses the catalog photo and falls back clearly when it cannot load", () => {
     render(<SaleCatalog {...props} products={[{ ...props.products[0], imageUrl: "/tea.png" }]} />);
     const image = screen.getByRole("img", { name: "Trà đào" });

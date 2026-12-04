@@ -6,12 +6,10 @@ import Link from "next/link";
 import {
   Eye,
   EyeOff,
-  HeartHandshake,
   LoaderCircle,
   QrCode,
   School,
   UserRound,
-  Zap,
 } from "lucide-react";
 import { useStorefrontCatalog } from "@/src/lib/hooks/useStorefrontCatalog";
 import {
@@ -290,52 +288,26 @@ export function VolunteerSaleEntry() {
   const itemCount = draft?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
-    <div className={styles.page} ref={page} data-reviewing={reviewing}>
+    <div className={`${styles.page} ${styles.entry}`} ref={page} data-reviewing={reviewing}>
       <header className={styles.header}>
-        <Link href="/" className={styles.brand} aria-label="Order IT Youth — Trang tạo đơn">
-          <span className={styles.brandIcon}>
-            <HeartHandshake size={34} strokeWidth={1.6} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>Order IT Youth</strong>
-            <small>Xuân tình nguyện 2027</small>
-          </span>
+        <span className={styles.campaignName}>Dệt Nắng Miền Quê</span>
+        <Link href="/login" className={styles.loginLink} aria-label="Đăng nhập quản lý">
+          <UserRound size={18} aria-hidden="true" /> Đăng nhập quản lý
         </Link>
-        <div className={styles.headerActions}>
-          <span className={styles.quickBadge}><Zap size={18} aria-hidden="true" /> Ghi đơn nhanh</span>
-          <Link href="/login" className={styles.loginLink} aria-label="Đăng nhập quản lý">
-            <UserRound size={20} aria-hidden="true" /><span>Đăng nhập quản lý</span>
-          </Link>
-        </div>
       </header>
       <main className={styles.main}>
-        {/* ponytail: Keep the complete Canva poster until desktop/mobile banners are supplied. */}
-        <section className={styles.campaignBanner} aria-label="Chiến dịch Xuân Tình Nguyện 2027 — Dệt Nắng Miền Quê">
-          <img
-            src="/WebElement/BF.png"
-            width={5000}
-            height={3333}
-            loading="eager"
-            className={styles.campaignPoster}
-            alt="Poster Dệt Nắng Miền Quê — Chiến dịch Xuân Tình Nguyện 2027, với đầy đủ logo đơn vị tổ chức"
-          />
-          <div className={styles.campaignCopy}>
-            <span className={styles.eyebrow}>CÙNG ORDER IT YOUTH</span>
-            <p>Mỗi đơn hàng,<br />thêm nắng về bản.</p>
-            <span>Góp sức gây quỹ cho chiến dịch<br />Xuân Tình Nguyện 2027.</span>
-            <a href="#sale-customer-name">Bắt đầu ghi đơn <span aria-hidden="true">↗</span></a>
+        <div className={styles.masthead}>
+          <div className={styles.mastheadCopy}>
+            <p>Xuân Tình Nguyện 2027</p>
+            <h1>Tạo đơn gây quỹ</h1>
           </div>
-        </section>
+          <img src="/campaign/fields.webp" alt="" width={840} height={560} className={styles.fields} />
+        </div>
         {!draft ? (
           <div className={styles.catalogState} role="status">Đang mở đơn hàng…</div>
         ) : (
           <form noValidate onSubmit={(event) => void handleSubmit(event)} className={styles.layout}>
             <div className={styles.intro}>
-              <div className={styles.pageHeading}>
-                <span className={styles.eyebrow}>GÓP MỘT CHÚT NẮNG · GỬI MỘT CHÚT THƯƠNG</span>
-                <h1>Tạo đơn gây quỹ</h1>
-                <p>Chọn món, nhập thông tin và gửi mã QR cho khách.</p>
-              </div>
               <ol className={styles.steps} aria-label="Các bước ghi đơn">
                 <li aria-current={draft.items.length === 0 ? "step" : undefined}><span>1</span> Chọn món</li>
                 <li aria-current={draft.items.length > 0 ? "step" : undefined}><span>2</span> Xác nhận</li>
@@ -483,7 +455,6 @@ export function VolunteerSaleEntry() {
             )}
           </form>
         )}
-        <p className={styles.bottomNote}>Order IT Youth · Dệt Nắng Miền Quê · Xuân Tình Nguyện 2027</p>
       </main>
     </div>
   );

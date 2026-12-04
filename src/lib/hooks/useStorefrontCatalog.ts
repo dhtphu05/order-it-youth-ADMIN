@@ -34,6 +34,7 @@ export type StorefrontCombo = {
   imageUrl?: string;
   priceVnd: number;
   priceVersion: number;
+  stock?: number;
   components: ComboComponentDto[];
 };
 
@@ -128,6 +129,7 @@ export function useStorefrontCatalog() {
           ? combo.image_url : undefined,
         priceVersion: combo.price_version,
         priceVnd: getComboPrice(combo),
+        stock: "stock" in combo && typeof combo.stock === "number" ? combo.stock : undefined,
         components: combo.components ?? [],
       })),
     [combosQuery.data],
