@@ -29,6 +29,8 @@ vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
 const intent: PaymentIntentResponseDto = {
   order_code: "IT-001",
   payment_status: "PENDING",
+  order_status: "CREATED",
+  is_public_sale: false,
   amount_vnd: 50000,
   transfer_content: "IT-001",
   bank: { bank_code: "VCB", account_no: "123456789", account_name: "IT Youth" },
@@ -179,7 +181,7 @@ describe("order confirmation", () => {
 
   it("does not show payment instructions when the server identifies a cancelled order", async () => {
     storeReceipt("MANUAL_TRANSFER");
-    mocks.query.data = { ...intent, order_status: "CANCELLED" } as PaymentIntentResponseDto;
+    mocks.query.data = { ...intent, order_status: "CANCELLED" };
     render(<OrderSuccessPage />);
     expect(await screen.findByRole("heading", { name: "Đơn hàng đã hủy", level: 1 })).toBeVisible();
     expect(screen.queryByText("Thông tin chuyển khoản")).not.toBeInTheDocument();

@@ -6,7 +6,9 @@ import { SaleCart } from "@/components/volunteer-sales/sale-cart";
 import type { CartItem } from "@/src/lib/quick-order";
 import { useStorefrontCatalog } from "./useStorefrontCatalog";
 
-type CatalogCombo = ComboResponseDto & { computed_price_vnd?: unknown };
+type CatalogCombo = Omit<ComboResponseDto, "computed_price_vnd"> & {
+  computed_price_vnd?: unknown;
+};
 const mocks = vi.hoisted(() => ({ combos: [] as CatalogCombo[] }));
 vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
   useProductsControllerListProducts: () => ({
