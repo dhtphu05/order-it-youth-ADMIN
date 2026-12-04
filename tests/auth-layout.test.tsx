@@ -12,10 +12,10 @@ const TEST_PASSWORD = 'test-password';
 describe('public login layout', () => {
   beforeEach(() => { mutateAsync.mockReset(); replace.mockReset(); });
 
-  it('pairs the campaign poster with a clearly named internal sign-in form', () => {
+  it('pairs the campaign story with a clearly named internal sign-in form', () => {
     render(<LoginPage />);
-    expect(screen.getByRole('img', { name: /Dệt Nắng Miền Quế/ })).toHaveAttribute('src', '/WebElement/BF.png');
-    expect(screen.getByRole('heading', { name: 'Đăng nhập', level: 1 })).toBeVisible();
+    expect(screen.getByRole('region', { name: /Mỗi đơn hàng, một điều tử tế/ })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Chào mừng trở lại', level: 1 })).toBeVisible();
     expect(screen.getByRole('form', { name: 'Đăng nhập nội bộ' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Quay lại đặt hàng' })).toHaveAttribute('href', '/');
     expect(screen.queryByText(/người giao hàng|shipper/i)).not.toBeInTheDocument();

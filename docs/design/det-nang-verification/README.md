@@ -1,5 +1,7 @@
 # Dệt Nắng Miền Quế
 
+> Bộ ảnh dưới đây ghi lại bản thiết kế trước khi xử lý PR #2, không phải giao diện hiện hành sau hợp nhất. Bản hợp nhất giữ bố cục Apple-like tone cam, ít viền và dùng Be Vietnam Pro; asset trang trí vẫn được giữ và xuất bản WebP tối ưu cho các điểm nhấn. Các kết quả kiểm tra dưới đây thuộc bản chụp lịch sử này.
+
 Nhánh `refactor/det-nang-mien-que` lấy từ `origin/tanhan` tại `2a63378`. Luồng TNV theo [XTN2027](../volunteer-sales/XTN2027.md). Ảnh kiểm tra dùng dữ liệu giả lập ở tầng API trên các route Next.js. [HTML gốc trong workspace](../det-nang-mien-que.html) · [Đối chiếu 1440 px](comparison-1440.png) · [Đối chiếu 390 px](comparison-390.png)
 
 | Route hoặc tab | Thay đổi giao diện | 1440 px | 390 px |

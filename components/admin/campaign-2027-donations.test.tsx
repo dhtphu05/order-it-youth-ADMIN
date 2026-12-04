@@ -227,7 +227,7 @@ it("keeps finance summaries scoped to the visible page and provides both table a
     expect(within(summaries).getByText(/^100\.000\s₫$/)).toBeVisible(),
   );
   expect(within(summaries).getByText(/^50\.000\s₫$/)).toBeVisible();
-  expect(within(summaries).getByText(/^150\.000\s₫$/)).toBeVisible();
+  expect(within(summaries).getByText("2")).toBeVisible();
   const mobile = screen.getByRole("list", {
     name: "Danh sách khoản ủng hộ 2027",
   });

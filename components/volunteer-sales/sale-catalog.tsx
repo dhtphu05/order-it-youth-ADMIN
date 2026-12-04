@@ -248,7 +248,7 @@ export function SaleCatalog({
           disabled={disabled || isFetching}
           onClick={onRetry}
         >
-          <RefreshCw size={18} aria-hidden="true" />
+          <RefreshCw size={18} className={isFetching ? shared.spinning : ""} aria-hidden="true" />
         </button>
       </div>
       {hasFilters && !isLoading && !error && <div className={styles.filters} role="group" aria-label="Loại món">

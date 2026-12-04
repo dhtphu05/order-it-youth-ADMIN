@@ -112,7 +112,7 @@ describe("public volunteer sale", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Dệt Nắng Miền Quế",
+        name: "Tạo đơn gây quỹ",
       }),
     ).toBeVisible();
     const order = screen.getByRole("complementary", {
@@ -120,8 +120,9 @@ describe("public volunteer sale", () => {
     });
     expect(screen.getByLabelText(/Tên khách hàng/)).toBeVisible();
     expect(within(order).getByLabelText(/Mã tình nguyện viên/)).toBeVisible();
-    expect(within(order).getByText("Nhận tại trường · VietQR")).toBeVisible();
-    expect(within(order).getByText("Chọn món trong danh mục để thêm vào đơn.")).toBeVisible();
+    expect(within(order).getByText("Nhận tại trường")).toBeVisible();
+    expect(within(order).getByText("Chuyển khoản VietQR")).toBeVisible();
+    expect(within(order).getByText("Chưa có sản phẩm nào")).toBeVisible();
   });
 
   it("lets keyboard users enter the customer before choosing products", () => {
@@ -212,7 +213,7 @@ describe("public volunteer sale", () => {
     expect(screen.getByLabelText(/Tên khách hàng/)).toHaveValue(
       "Nguyễn Minh Anh",
     );
-    expect(screen.getByLabelText(/Mã tình nguyện viên/)).toHaveValue("AB123");
+    expect(screen.getByLabelText(/Mã tình nguyện viên/)).toHaveValue("");
     expect(JSON.stringify(sessionStorage)).not.toContain("AB123");
     expect(mocks.push).not.toHaveBeenCalled();
   });

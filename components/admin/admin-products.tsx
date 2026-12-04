@@ -243,7 +243,7 @@ export function AdminProducts() {
         <ul
           aria-label="Danh mục sản phẩm"
           aria-busy={query.isFetching}
-          className="grid min-w-0 gap-3 md:grid-cols-2 lg:grid-cols-1"
+          className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3"
         >
           {query.products.map((product) => (
             <li key={product.id} className="min-w-0">
@@ -572,11 +572,11 @@ function ProductCard({
   return (
     <article
       aria-label={product.name}
-      className="surface relative flex h-full min-w-0 flex-col p-4 sm:p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(9rem,22%)_44px] lg:items-center lg:gap-4 lg:p-3"
+      className="surface relative flex h-full min-w-0 flex-col p-5"
     >
-      <div className="absolute right-2 top-2 lg:static lg:col-start-3 lg:row-start-1">{menu}</div>
-      <div className="grid min-w-0 flex-1 grid-cols-[76px_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[84px_minmax(0,1fr)] lg:col-start-1 lg:row-start-1 lg:grid-cols-[56px_minmax(0,1fr)] lg:items-center">
-          <div className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg bg-secondary text-center text-primary">
+      <div className="absolute right-2 top-2">{menu}</div>
+      <div className="grid min-w-0 flex-1 grid-cols-[76px_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[84px_minmax(0,1fr)]">
+        <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl bg-secondary text-primary">
           {imageUrl && failedImage !== imageUrl ? (
             <img
               src={imageUrl}
@@ -596,11 +596,11 @@ function ProductCard({
             </>
           )}
         </div>
-        <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(7rem,36%)] lg:items-center lg:gap-x-3">
-          <h2 className="lg:col-start-1 lg:row-start-1">
+        <div className="min-w-0">
+          <h2>
             <Button
               variant="link"
-              className="h-auto min-h-11 w-full min-w-0 items-center justify-start whitespace-normal p-0 pr-7 text-left text-base font-semibold leading-6 text-foreground hover:text-primary hover:no-underline lg:pr-0"
+              className="h-auto min-h-11 w-full min-w-0 items-start justify-start whitespace-normal p-0 pr-7 text-left text-base font-semibold leading-6 text-foreground hover:text-primary hover:no-underline"
               aria-label={`Xem chi tiết ${product.name}`}
               title={product.name}
               disabled={disabled}
@@ -609,13 +609,13 @@ function ProductCard({
               <span className="line-clamp-2 break-words">{product.name}</span>
             </Button>
           </h2>
-          <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground lg:col-start-1 lg:row-start-2 lg:mt-0">
+          <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
             {product.description || "Chưa có mô tả sản phẩm."}
           </p>
-          <p className="mt-3 break-words text-xl font-semibold tracking-tight text-primary tabular-nums lg:col-start-2 lg:row-start-1 lg:mt-0 lg:text-base">
+          <p className="mt-3 break-words text-xl font-semibold tracking-tight text-primary tabular-nums">
             {presentation.priceLabel}
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2 lg:col-start-2 lg:row-start-2 lg:mt-0">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
               <Layers3 aria-hidden="true" className="size-3.5" />
               {presentation.variantCount} biến thể
@@ -634,7 +634,7 @@ function ProductCard({
           )}
         </div>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3 border-t pt-3 text-xs text-muted-foreground lg:col-start-2 lg:row-start-1 lg:mt-0 lg:flex-col lg:items-start lg:gap-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-3 text-xs text-muted-foreground">
         <p className="min-w-0 truncate" title={skus || undefined}>
           SKU: {skus || "Chưa có SKU"}
         </p>

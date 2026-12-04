@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { formatVnd, type CartItem } from "@/src/lib/quick-order";
 import type { StorefrontCombo, StorefrontProduct } from "@/src/lib/hooks/useStorefrontCatalog";
 import styles from "./sale-cart.module.css";
@@ -21,9 +21,21 @@ export function SaleCart({
   combos = [],
 }: SaleCartProps) {
   return (
-    <div className={styles.cart}>
+    <section className={styles.cart} aria-labelledby="sale-cart-title">
+      <div className={styles.sectionHeading}>
+        <div className={styles.headingGroup}>
+          <ShoppingCart size={21} aria-hidden="true" />
+          <h2 id="sale-cart-title">Món đã chọn</h2>
+        </div>
+        <span className={styles.itemCount} aria-live="polite" aria-atomic="true">
+          {items.reduce((sum, item) => sum + item.quantity, 0)} món
+        </span>
+      </div>
       {items.length === 0 ? (
-        <p className={styles.emptyCart}>Chọn món trong danh mục để thêm vào đơn.</p>
+        <div className={styles.emptyCart}>
+          <p>Chưa có sản phẩm nào</p>
+          <span>Chọn món để bắt đầu đơn hàng.</span>
+        </div>
       ) : (
         <ul className={styles.cartList}>
           {items.map((item, index) => {
@@ -101,6 +113,6 @@ export function SaleCart({
           })}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

@@ -19,6 +19,7 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   CircleCheck,
+  CircleDollarSign,
   Package,
   Percent,
   Plus,
@@ -27,7 +28,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
 import {
   Popover,
   PopoverContent,
@@ -71,16 +71,20 @@ export function AdminStatistics() {
 
   return (
     <div className="space-y-5 lg:space-y-6">
-      <PageHeader title="Tổng quan chiến dịch" />
-      <div className="grid min-w-0 gap-4 min-[960px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <section className="surface flex min-w-0 flex-col justify-center gap-4 p-4 sm:p-6" aria-labelledby="campaign-revenue">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="campaign-revenue" className="font-semibold">Doanh thu đã thanh toán</h2>
-            <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Tổng quan hoạt động
+          </h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Mỗi đơn hàng, thêm một điều tử tế.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div
             role="group"
             aria-label="Khoảng thống kê nhanh"
-            className="flex rounded-lg bg-muted p-0.5"
+            className="flex rounded-2xl bg-card p-1 shadow-sm"
           >
             {(["7d", "30d"] as const).map((value) => {
               const selected = range === value && !customFrom && !customTo;
@@ -89,7 +93,7 @@ export function AdminStatistics() {
                   key={value}
                   variant="ghost"
                   aria-pressed={selected}
-                  className={`px-2.5 ${selected ? "bg-[var(--forest)] text-white hover:bg-[var(--forest)] hover:text-white" : "text-muted-foreground"}`}
+                  className={`min-w-20 rounded-xl px-4 ${selected ? "bg-secondary text-primary hover:bg-secondary" : "text-muted-foreground"}`}
                   onClick={() => {
                     setRange(value);
                     setCustomFrom("");
@@ -180,28 +184,13 @@ export function AdminStatistics() {
               className={stats.isFetching ? "animate-spin" : ""}
             />
           </Button>
-            </div>
-          </div>
-          {data && !stats.isError && !rangeError && (
-            <>
-              <p className="break-words font-display text-[clamp(2.25rem,4.6vw,4.5rem)] leading-none font-bold text-primary tabular-nums">
-                {money(data.overview.totalRevenue)}
-              </p>
-              <p className="border-t pt-3 text-sm text-muted-foreground">Đơn có thanh toán thành công</p>
-            </>
-          )}
-          <Button asChild variant="outline" className="self-start">
-            <Link href="/"><Plus aria-hidden="true" />Tạo đơn hàng</Link>
+          <Button asChild className="ml-auto sm:ml-1">
+            <Link href="/">
+              <Plus aria-hidden="true" />
+              Tạo đơn hàng
+            </Link>
           </Button>
-        </section>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          className="w-full self-stretch rounded-lg bg-[var(--sun)] object-contain max-[959px]:max-h-48"
-          src="/WebElement/BF.png"
-          width={5000}
-          height={3333}
-          alt="Dệt Nắng Miền Quế – Xuân Tình Nguyện 2027"
-        />
+        </div>
       </div>
       {rangeError && (
         <p
@@ -240,7 +229,7 @@ export function AdminStatistics() {
       )}
       {stats.isLoading && !rangeError && (
         <div role="status" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[1, 2, 3].map((key) => (
+          {[1, 2, 3, 4].map((key) => (
             <div key={key} className="surface h-28 animate-pulse p-5">
               <div className="h-3 w-24 rounded bg-muted" />
               <div className="mt-3 h-7 w-32 rounded bg-muted" />
@@ -260,7 +249,13 @@ export function AdminStatistics() {
               Đang cập nhật dữ liệu…
             </p>
           )}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Kpi
+              title="Doanh thu đã thanh toán"
+              icon={CircleDollarSign}
+              value={money(data.overview.totalRevenue)}
+              hint="Đơn có thanh toán thành công"
+            />
             <Kpi
               title="Tổng số đơn"
               icon={ShoppingCart}
@@ -459,8 +454,8 @@ function Kpi({
   icon: LucideIcon;
 }) {
   return (
-    <div className="surface flex flex-wrap items-start gap-2 p-3 sm:gap-3 sm:p-4 xl:p-5">
-      <span className="hidden size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary sm:flex">
+    <div className="surface flex items-start gap-3 p-4 xl:p-5">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
         <Icon className="size-6" aria-hidden="true" />
       </span>
       <div className="min-w-0">

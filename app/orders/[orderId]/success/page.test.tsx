@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import type { PaymentIntentResponseDto } from "@/lib/api/generated/models";
+import type { PublicSalePayment } from "@/src/lib/public-sales";
 import { checkoutReceiptKey } from "@/src/lib/quick-order";
 import OrderSuccessPage from "./page";
 
@@ -26,7 +27,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
   useOrdersControllerGetPaymentIntent: () => mocks.query,
 }));
-const intent: PaymentIntentResponseDto = {
+const intent: PaymentIntentResponseDto & Pick<PublicSalePayment, "order_status" | "is_public_sale"> = {
   order_code: "IT-001",
   payment_status: "PENDING",
   order_status: "CREATED",

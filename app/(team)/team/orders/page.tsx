@@ -6,7 +6,6 @@ import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Clock3, Loader2, Pac
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTeamOrdersList, type TeamOrder } from '@/src/lib/hooks/useTeamOrders';
@@ -68,14 +67,18 @@ export default function TeamOrdersPage() {
 
     return (
         <div className="space-y-5 sm:space-y-6">
-            <PageHeader area="Không gian đội" title="Đơn hàng của đội" actions={
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h1 className="text-[26px] font-bold tracking-tight text-slate-950 sm:text-3xl">Đơn hàng của đội</h1>
+                    <p className="mt-2 text-sm text-slate-600">Các đơn hàng được phân công cho đội bạn.</p>
+                </div>
                 <Button variant="outline" className="min-h-11 min-w-11 rounded-2xl px-3" aria-label={listQuery.isFetching ? 'Đang cập nhật…' : 'Làm mới'} onClick={() => void listQuery.refetch()} disabled={listQuery.isFetching}>
                     <RefreshCw className={`h-4 w-4 ${listQuery.isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
                     <span className="hidden sm:inline">{listQuery.isFetching ? 'Đang cập nhật…' : 'Làm mới'}</span>
                 </Button>
-            } />
+            </div>
 
-            <section aria-label="Tìm kiếm và lọc đơn hàng" className="surface p-3 sm:p-4">
+            <section aria-label="Tìm kiếm và lọc đơn hàng">
                 <form className="flex items-start gap-2 sm:gap-3" onSubmit={(event) => { event.preventDefault(); setQ(search.trim()); setPage(1); }}>
                     <div className="relative min-w-0 flex-1">
                         <label htmlFor="team-search" className="sr-only">Tìm đơn hàng</label>

@@ -6,7 +6,6 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Check, GitBranch, Loader2, MapPin, Package, Phone, RefreshCw, Truck, UserRound, Wallet } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTeamOrderDetail } from '@/src/lib/hooks/useTeamOrders';
@@ -88,10 +87,11 @@ export default function TeamOrderDetailPage() {
 
     return (
         <div className={`space-y-4 sm:space-y-5 ${canShowAssignment ? 'pb-24 lg:pb-0' : ''}`}>
-            <PageHeader area="Không gian đội" title="Chi tiết đơn hàng" description={order.code} actions={<>
+            <div className="flex items-center justify-between gap-3">
                 <Link href="/team/orders" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 underline-offset-4 hover:text-primary hover:underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Danh sách đơn hàng</Link>
                 <Button variant="ghost" className="min-h-11 gap-2 px-2 text-slate-500" onClick={() => void orderQuery.refetch()} disabled={orderQuery.isFetching}><RefreshCw className={`h-4 w-4 ${orderQuery.isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />{orderQuery.isFetching ? 'Đang cập nhật…' : 'Làm mới'}</Button>
-            </>} />
+            </div>
+            <h1 className="text-[26px] font-bold tracking-tight text-slate-950 sm:text-3xl">Chi tiết đơn hàng</h1>
 
             <article className="surface px-4 pb-0 pt-4 sm:px-6 sm:pt-6 lg:p-7">
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 px-3 py-3 sm:px-4">

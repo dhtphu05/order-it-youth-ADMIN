@@ -35,17 +35,17 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
           Chưa có đơn hàng phù hợp với bộ lọc.
         </p>
       ) : (
-        <ul aria-label="Danh sách đơn hàng" className="grid gap-2 p-3">
+        <ul aria-label="Danh sách đơn hàng" className="divide-y divide-slate-100/70">
           {orders.map((order) => (
-            <li key={order.code} className="space-y-2 rounded-lg border p-3">
+            <li key={order.code} className="space-y-4 p-5 even:bg-muted/30">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="break-all font-mono text-sm font-bold text-primary">{order.code}</p>
+                  <p className="text-xs font-medium text-slate-500">{order.code}</p>
                   <h3 className="mt-1 break-words font-semibold text-slate-900">
                     {order.full_name}
                   </h3>
                 </div>
-                <span className="text-right text-xs text-muted-foreground">
+                <span className="shrink-0 text-xs text-slate-500">
                   {FULFILLMENT_LABELS[order.fulfillment_type]}
                 </span>
               </div>
@@ -74,7 +74,7 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                   </dd>
                 </div>
               </dl>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+              <div className="flex items-center justify-between gap-3 border-t pt-3">
                 <div>
                   <p className="text-xs text-slate-500">Tổng tiền</p>
                   <p className="mt-1 text-xl font-semibold tabular-nums text-primary">

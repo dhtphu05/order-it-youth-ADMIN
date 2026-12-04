@@ -230,10 +230,10 @@ export function VolunteerSaleReceipt({
           Tạo đơn mới
         </Link>
         <header className={styles.heading}>
-          <span className={styles.campaignLabel}>DỆT NẮNG MIỀN QUẾ · XUÂN TÌNH NGUYỆN 2027</span>
+          <span className={styles.campaignLabel}>Dệt Nắng Miền Quế · XTN 2027</span>
           <div className={styles.campaignArt} aria-hidden="true">
-            <img src="/WebElement/7.png" width={5000} height={3333} alt="" className={styles.landscape} />
-            <div className={styles.ribbon}><img src="/WebElement/10.png" width={5000} height={3333} alt="" /></div>
+            <img src="/campaign/decoration-7.webp" width={640} height={427} alt="" className={styles.landscape} />
+            <img src="/campaign/decoration-10.webp" width={640} height={427} alt="" className={styles.ribbon} />
           </div>
           <h1>
             {cancelled

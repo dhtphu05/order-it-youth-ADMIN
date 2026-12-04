@@ -26,6 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useCurrentUser } from "@/src/lib/useCurrentUser";
+import { cn } from "@/lib/utils";
 import {
   Popover,
   PopoverContent,
@@ -47,7 +48,7 @@ const navigation = [
     icon: Package,
   },
   {
-    label: "Ủng hộ học sinh",
+    label: "Ủng hộ",
     href: "/admin?tab=donations",
     tab: "donations",
     icon: PiggyBank,
@@ -117,19 +118,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
       >
         Đến nội dung chính
       </a>
-      <aside className="workspace-sidebar fixed inset-y-0 left-0 z-40 hidden w-[226px] flex-col overflow-y-auto min-[801px]:flex">
-        <Link href="/admin" className="mx-3.5 border-b border-white/20 px-2.5 py-6">
+      <aside className="glass-bar fixed bottom-3 left-3 top-3 z-40 hidden w-60 flex-col rounded-3xl shadow-[var(--shadow-surface)] lg:flex">
+        <Link href="/admin" className="flex h-24 items-center gap-2.5 px-5">
+          <span className="brand-mark flex size-11 shrink-0 items-center justify-center rounded-[14px] text-primary-foreground">
+            <HeartHandshake className="size-6" aria-hidden="true" />
+          </span>
           <div>
-            <p className="font-display text-[26px] font-bold leading-tight">
+            <p className="text-lg font-extrabold tracking-tight">
               Order IT Youth
             </p>
-            <p className="mt-2 text-xs text-[#eddcaa]">
-              Xuân tình nguyện 2027
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Mỗi đơn hàng, một điều tử tế.
             </p>
           </div>
         </Link>
-        <p className="px-6 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-widest text-[#c5dac7]">
-          Quản trị
+        <p className="px-5 pb-3 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Không gian quản trị
         </p>
         <nav aria-label="Điều hướng quản trị" className="space-y-1 px-3">
           {navigation.map(({ label, href, tab, icon: Icon }) => (
@@ -137,10 +141,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
               key={tab}
               href={href}
               aria-current={activeSection.tab === tab ? "page" : undefined}
-              className="workspace-link"
+              className={cn(
+                "flex min-h-13 items-center gap-3.5 rounded-2xl px-4 text-[15px] font-semibold transition-colors",
+                activeSection.tab === tab
+                  ? "bg-secondary text-secondary-foreground"
+                  : "text-foreground/80 hover:bg-muted/70 hover:text-foreground",
+              )}
             >
               <Icon
-                className="size-4"
+                className="size-[22px]"
                 strokeWidth={1.7}
                 aria-hidden="true"
               />
@@ -148,13 +157,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <p className="px-6 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-widest text-[#c5dac7]">Không gian đội</p>
-        <nav aria-label="Không gian đội" className="space-y-1 px-3">
-          <Link href="/team/orders" className="workspace-link">Đơn của đội</Link>
-          <Link href="/team/deliveries" className="workspace-link">Đơn tôi phụ trách</Link>
-        </nav>
         <div className="mt-auto p-4">
-          <div className="mb-2 flex items-center gap-3 rounded-lg bg-white/8 p-2">
+          <div className="mb-2 flex items-center gap-3 rounded-2xl bg-muted/50 p-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-primary">
               {initials}
             </span>
@@ -162,7 +166,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <p className="truncate text-sm font-semibold" title={name}>
                 {name}
               </p>
-              <p className="mt-0.5 text-xs text-[#c5dac7]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Quản trị viên
               </p>
             </div>
@@ -171,33 +175,33 @@ export function AdminShell({ children }: { children: ReactNode }) {
             type="button"
             variant="ghost"
             onClick={logout}
-            className="w-full justify-start"
+            className="w-full justify-start text-slate-600"
           >
             <LogOut aria-hidden="true" />
             Đăng xuất
           </Button>
         </div>
       </aside>
-      <div className="min-[801px]:pl-[226px]">
-        <header className="workspace-bar sticky top-0 z-30">
-          <div className="mx-auto flex min-h-13 max-w-[1194px] items-center justify-between gap-2 px-4 min-[801px]:px-6 xl:px-12">
+      <div className="lg:pl-66">
+        <header className="glass-bar sticky top-0 z-30 lg:mr-5 lg:rounded-b-2xl">
+          <div className="mx-auto flex min-h-[72px] max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
                 <DialogTrigger asChild>
                   <Button
                     type="button"
                     size="icon"
-                    variant="outline"
+                    variant="ghost"
                     aria-label="Mở menu điều hướng"
-                    className="shrink-0 min-[801px]:hidden"
+                    className="shrink-0 lg:hidden"
                   >
                     <Menu aria-hidden="true" />
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="workspace-sidebar top-0 left-0 flex h-dvh max-h-none w-[min(280px,85vw)] max-w-none translate-x-0 translate-y-0 flex-col gap-4 rounded-none border-t-0 bg-[var(--forest)] p-4 [&_[data-slot=dialog-close]]:text-[#fff4d7] [&_[data-slot=dialog-close]]:hover:bg-white/15">
+                <DialogContent className="max-w-sm">
                   <DialogHeader>
                     <DialogTitle>Điều hướng quản trị</DialogTitle>
-                    <DialogDescription className="text-[#c5dac7]">
+                    <DialogDescription>
                       Chọn khu vực bạn muốn làm việc.
                     </DialogDescription>
                   </DialogHeader>
@@ -213,20 +217,37 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         aria-current={
                           activeSection.tab === tab ? "page" : undefined
                         }
-                        className="workspace-link"
+                        className={cn(
+                          "flex min-h-12 items-center gap-3 rounded-2xl px-4 text-sm font-semibold transition-colors",
+                          activeSection.tab === tab
+                            ? "bg-secondary text-secondary-foreground"
+                            : "text-muted-foreground hover:bg-muted",
+                        )}
                       >
                         <Icon className="size-5" aria-hidden="true" />
                         {label}
                       </Link>
                     ))}
                   </nav>
-                  <nav aria-label="Không gian đội trên di động" className="space-y-1 border-t border-white/20 pt-3">
-                    <Link href="/team/orders" onClick={() => setMenuOpen(false)} className="workspace-link">Đơn của đội</Link>
-                    <Link href="/team/deliveries" onClick={() => setMenuOpen(false)} className="workspace-link">Đơn tôi phụ trách</Link>
-                  </nav>
                 </DialogContent>
               </Dialog>
-              <p className="text-sm font-bold leading-tight">Dệt Nắng Miền Quế</p>
+              <div className="flex min-w-0 items-center gap-3">
+                <Home
+                  className="hidden size-5 text-muted-foreground lg:block"
+                  aria-hidden="true"
+                />
+                <span className="hidden text-muted-foreground/50 lg:block">
+                  /
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-primary lg:hidden">
+                    Order IT Youth
+                  </p>
+                  <p className="truncate text-sm font-medium text-muted-foreground lg:text-base">
+                    {activeSection.label}
+                  </p>
+                </div>
+              </div>
             </div>
             <div className="flex min-w-0 items-center gap-2 sm:gap-4">
               <form
@@ -307,7 +328,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1194px] px-4 pb-8 outline-none min-[801px]:px-6 xl:px-12"
+          className="mx-auto max-w-screen-2xl p-4 outline-none sm:p-6 lg:pb-8 lg:pl-3 lg:pr-5"
         >
           {children}
         </main>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut, UserRound, UsersRound } from 'lucide-react';
+import { HeartHandshake, LogOut, UserRound, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCurrentUser } from '@/src/lib/useCurrentUser';
 
@@ -12,25 +12,23 @@ export function TeamHeader() {
     if (!user) return null;
 
     return (
-        <header className="z-40 min-[801px]:sticky min-[801px]:top-0">
-            <div className="workspace-sidebar min-[801px]:fixed min-[801px]:inset-y-0 min-[801px]:left-0 min-[801px]:flex min-[801px]:w-[226px] min-[801px]:flex-col min-[801px]:overflow-y-auto">
-                <div className="flex items-center justify-between gap-2 px-4 min-[801px]:mx-3.5 min-[801px]:flex-col min-[801px]:items-stretch min-[801px]:border-b min-[801px]:border-white/20 min-[801px]:px-2.5 min-[801px]:py-5">
-                    <Link href="/team/orders" className="min-w-0 py-2">
-                        <span className="block font-display text-lg font-bold leading-tight min-[801px]:text-[26px]">Order IT Youth</span>
-                        <span className="block text-xs text-[#eddcaa] min-[801px]:mt-2">Xuân tình nguyện 2027</span>
-                    </Link>
-                    <p className="hidden break-words text-xs text-[#c5dac7] min-[801px]:block">{user.full_name}</p>
-                    <Button onClick={logout} variant="ghost" className="shrink-0 min-[801px]:justify-start" aria-label="Đăng xuất"><LogOut aria-hidden="true" /><span className="hidden min-[801px]:inline">Đăng xuất</span></Button>
-                </div>
-                <p className="hidden px-6 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-widest text-[#c5dac7] min-[801px]:block">Không gian đội</p>
-                <nav aria-label="Không gian đội" className="mb-auto flex gap-1 px-4 pb-2 min-[801px]:flex-col">
+        <header className="sticky top-0 z-40 bg-white/80 shadow-[0_1px_12px_rgb(15_23_42/0.025)] backdrop-blur-xl">
+            <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-6 lg:px-8">
+                <Link href="/team/orders" className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center text-primary"><HeartHandshake className="h-8 w-8" aria-hidden="true" /></span>
+                    <span className="min-w-0"><span className="block truncate text-[17px] font-semibold tracking-tight text-primary sm:text-lg">Order IT Youth</span><span className="block text-xs text-slate-500">Không gian đội bán hàng</span></span>
+                </Link>
+                <nav aria-label="Không gian đội" className="order-last flex w-full gap-2 pb-3 lg:order-none lg:mr-auto lg:w-auto lg:pb-0">
                     {[{ href: '/team/orders', label: 'Đơn của đội', icon: UsersRound }, { href: '/team/deliveries', label: 'Tôi phụ trách', icon: UserRound }].map(({ href, label, icon: Icon }) => {
                         const active = pathname === href || pathname.startsWith(`${href}/`);
-                        return <Link key={href} href={href} aria-current={active ? 'page' : undefined} className="workspace-link flex-1 justify-center min-[801px]:justify-start"><Icon className="size-4" aria-hidden="true" />{label}</Link>;
+                        return <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold lg:flex-none ${active ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-muted'}`}><Icon className="size-4" aria-hidden="true" />{label}</Link>;
                     })}
                 </nav>
+                <div className="flex items-center gap-3 sm:gap-4">
+                    <div className="hidden text-right sm:block"><p className="max-w-48 truncate text-sm font-medium text-slate-900">{user.full_name}</p><p className="text-xs text-slate-500">{user.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên đội'}</p></div>
+                    <Button onClick={logout} variant="ghost" className="min-h-11 min-w-11 rounded-full bg-muted/60 px-3 text-slate-600 hover:bg-primary/8 hover:text-primary" aria-label="Đăng xuất"><LogOut className="h-5 w-5" aria-hidden="true" /><span className="hidden md:inline">Đăng xuất</span></Button>
+                </div>
             </div>
-            <div className="workspace-bar hidden min-[801px]:block"><p className="mx-auto flex min-h-13 max-w-[1194px] items-center px-6 text-sm font-bold xl:px-12">Dệt Nắng Miền Quế</p></div>
         </header>
     );
 }
