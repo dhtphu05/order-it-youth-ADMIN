@@ -39,6 +39,35 @@ beforeEach(() => {
 });
 
 describe('shipper workflow', () => {
+    it('shows the current responsible person after the customer on desktop and in the mobile card', () => {
+        mocks.my.mockReturnValue(query([{ ...order, created_by_user_id: 'original-creator', shipment: { status: 'ASSIGNED', assigned_user_id: 'shipper-1', assigned_name: 'Nguyễn Minh Anh' } }]));
+        const view = render(<ShipperOrdersList />);
+        const table = screen.getByRole('table', { name: 'Đơn phụ trách và tiến trình xử lý' });
+        expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Mã đơn', 'Khách hàng', 'Người phụ trách', 'Hình thức nhận', 'Tổng tiền', 'Trạng thái phụ trách', 'Chi tiết']);
+        const row = within(table).getAllByRole('row')[1];
+        expect(within(row).getAllByRole('cell')).toHaveLength(7);
+        expect(within(row).getAllByRole('cell')[2]).toHaveTextContent('Nguyễn Minh Anh');
+        expect(within(screen.getByRole('article')).getByText('Nguyễn Minh Anh')).toBeInTheDocument();
+
+        mocks.my.mockReturnValue(query([{ ...order, created_by_user_id: 'original-creator', shipment: { status: 'ASSIGNED', assigned_user_id: 'next-staff', assigned_name: 'Trần Thảo Nguyên' } }]));
+        view.rerender(<ShipperOrdersList />);
+        expect(within(table).queryByText('Nguyễn Minh Anh')).not.toBeInTheDocument();
+        expect(within(table).getByText('Trần Thảo Nguyên')).toBeInTheDocument();
+        expect(within(screen.getByRole('article')).getByText('Trần Thảo Nguyên')).toBeInTheDocument();
+    });
+
+    it.each([
+        [{ status: 'ASSIGNED', assigned_user_id: 'shipper-1' }, 'Đã phân công'],
+        [{ status: 'ASSIGNED', assigned_user_id: 'shipper-1', assigned_name: '   ' }, 'Đã phân công'],
+        [null, 'Chưa phân công'],
+    ] as const)('uses an honest responsibility fallback for missing assignee details %#', (shipment, label) => {
+        mocks.my.mockReturnValue(query([{ ...order, shipment }]));
+        render(<ShipperOrdersList />);
+        const table = within(screen.getByRole('table', { name: 'Đơn phụ trách và tiến trình xử lý' }));
+        expect(table.getByText(label)).toBeInTheDocument();
+        expect(within(screen.getByRole('article')).getByText(label)).toBeInTheDocument();
+    });
+
     it('starts preparation for an assigned pickup without phone or map links', async () => {
         mocks.my.mockReturnValue(query([{ ...order, fulfillment_type: 'PICKUP_SCHOOL', phone: '', address: undefined, shipment: { status: 'ASSIGNED', assigned_user_id: 'shipper-1' } }]));
         render(<ShipperOrdersList />);

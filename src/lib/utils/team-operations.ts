@@ -19,6 +19,11 @@ export type OperationalOrder = OrderResponseDto & {
     shipment?: ShipmentInfo | null;
 };
 
+export function getOrderAssigneeName(order: Pick<OperationalOrder, 'shipment'>) {
+    const name = order.shipment?.assigned_name?.trim();
+    return name || (order.shipment?.assigned_user_id ? 'Đã phân công' : 'Chưa phân công');
+}
+
 type ResponsibilityOrder = { order_status: string; created_by_user_id?: string | null; shipment?: ShipmentInfo | null };
 type AssignmentMember = { id: string; userId?: string; role?: string };
 

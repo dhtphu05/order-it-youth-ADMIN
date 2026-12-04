@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { canReassignOrder, getDeliveryActions, getFulfillmentContext, getTeamOverview, isAssignableTeamMember, normalizeShipmentPage } from './team-operations';
+import { canReassignOrder, getDeliveryActions, getFulfillmentContext, getOrderAssigneeName, getTeamOverview, isAssignableTeamMember, normalizeShipmentPage } from './team-operations';
+
+describe('current order assignee name', () => {
+    it('shows the current assignee after a handover and trims surrounding whitespace', () => {
+        const transferred = { created_by_user_id: 'creator', shipment: { assigned_user_id: 'new-owner', assigned_name: '  Nguyễn Minh An  ' } };
+        expect(getOrderAssigneeName(transferred)).toBe('Nguyễn Minh An');
+    });
+
+    it('keeps assigned orders distinct when the display name is unavailable', () => {
+        expect(getOrderAssigneeName({ shipment: { assigned_user_id: 'owner', assigned_name: ' ' } })).toBe('Đã phân công');
+    });
+
+    it.each([undefined, null, {}, { assigned_name: '  ' }])('labels an unassigned shipment clearly: %j', (shipment) => {
+        expect(getOrderAssigneeName({ shipment })).toBe('Chưa phân công');
+    });
+});
 
 describe('staff responsibility and pickup context', () => {
     const order = { order_status: 'FULFILLING', created_by_user_id: 'creator', shipment: { status: 'IN_TRANSIT', assigned_user_id: 'assignee' } };
@@ -39,12 +54,12 @@ describe('staff responsibility and pickup context', () => {
 describe('shipment response contract', () => {
     it('reads the order nested in my shipments and keeps shipment status separate', () => {
         const result = normalizeShipmentPage({ total: 25, page: 2, limit: 20, data: [{
-            id: 'shipment-1', status: 'IN_TRANSIT', assigned_user_id: 'shipper-1',
+            id: 'shipment-1', status: 'IN_TRANSIT', assigned_user_id: 'shipper-1', assigned_name: 'Nguyễn Minh An',
             order: { code: 'OIY-1', full_name: 'Khách', order_status: 'FULFILLING', items: [{ title: 'Áo', quantity: 2, unit_price_vnd: 100000, line_total_vnd: 200000 }] },
         }] });
         expect(result.total).toBe(25);
         expect(result.page).toBe(2);
-        expect(result.data[0]).toMatchObject({ code: 'OIY-1', full_name: 'Khách', shipment: { status: 'IN_TRANSIT', assigned_user_id: 'shipper-1' } });
+        expect(result.data[0]).toMatchObject({ code: 'OIY-1', full_name: 'Khách', shipment: { status: 'IN_TRANSIT', assigned_user_id: 'shipper-1', assigned_name: 'Nguyễn Minh An' } });
         expect(result.data[0].items).toHaveLength(1);
     });
 

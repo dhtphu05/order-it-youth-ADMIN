@@ -11,7 +11,7 @@ import { useCurrentUser } from '@/src/lib/useCurrentUser';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAssignOrderToSelf, useMarkDelivered, useMarkFailed, useMyShipments, useStartDelivery, useUnassignedShipments } from '@/src/lib/hooks/useTeamShipments';
-import { formatCurrency, formatDateTime, getDeliveryActions, getFulfillmentContext, statusLabel, type OperationalOrder } from '@/src/lib/utils/team-operations';
+import { formatCurrency, formatDateTime, getDeliveryActions, getFulfillmentContext, getOrderAssigneeName, statusLabel, type OperationalOrder } from '@/src/lib/utils/team-operations';
 
 const PAGE_SIZE = 12;
 const STATUS_OPTIONS = ['ASSIGNED', 'IN_TRANSIT', 'DELIVERED', 'FAILED'];
@@ -166,18 +166,44 @@ export function ShipperOrdersList() {
                     : orders.length === 0 ? <div className="surface px-5 py-12 text-center"><Package className="mx-auto mb-3 h-10 w-10 text-slate-300" /><h2 className="font-semibold text-slate-900">{q || status ? 'Không có đơn khớp bộ lọc' : tab === 'my' ? 'Bạn chưa có đơn phụ trách' : 'Chưa có đơn cần nhận'}</h2><p className="mx-auto mt-2 max-w-md text-sm text-slate-500">{q || status ? 'Thử tìm bằng từ khóa khác hoặc xóa bộ lọc.' : tab === 'my' ? 'Chuyển sang “Đơn chưa nhận” để xem các đơn mới của đội.' : 'Làm mới danh sách để kiểm tra các đơn mới.'}</p>{q || status ? <Button variant="outline" className="mt-4 min-h-11" onClick={resetFilters}>Xóa bộ lọc</Button> : tab === 'my' ? <Button variant="outline" className="mt-4 min-h-11" onClick={() => switchTab('unassigned')}>Xem đơn chưa nhận</Button> : null}</div>
                     : <>
                     <div className="surface hidden overflow-x-auto p-4 lg:block">
-                        <table className="data-table w-full text-left text-sm">
+                        <table className="data-table order-table w-full min-w-[1152px] table-fixed text-left text-sm">
                             <caption className="sr-only">Đơn phụ trách và tiến trình xử lý</caption>
-                            <thead><tr><th scope="col" className="px-4 py-3">Mã đơn</th><th scope="col" className="px-4 py-3">Khách hàng</th><th scope="col" className="px-4 py-3">Hình thức nhận</th><th scope="col" className="table-money px-4 py-3 text-right">Tổng tiền</th><th scope="col" className="px-4 py-3">Trạng thái phụ trách</th><th scope="col"><span className="sr-only">Chi tiết</span></th></tr></thead>
-                            <tbody>{orders.map((order) => <tr key={order.code} data-state={selected?.code === order.code ? 'selected' : undefined} className="hover:bg-primary/5"><td className="px-4 py-3"><button type="button" className="min-h-11 font-mono font-semibold text-primary hover:underline" onClick={() => openDetail(order)}>{order.code}</button>{order.created_at && <p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p>}</td><td className="max-w-64 px-4 py-3"><p className="break-words font-medium">{order.full_name || 'Chưa có tên khách hàng'}</p>{order.phone && <a href={`tel:${order.phone}`} className="inline-flex min-h-11 text-slate-500 hover:text-primary">{order.phone}</a>}</td><td className="px-4 py-3 text-slate-600">{statusLabel(order.fulfillment_type)}</td><td className="table-money whitespace-nowrap px-4 py-3 text-right text-base font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td><td className="px-4 py-3"><StatusBadge status={order.shipment?.status} kind="shipment" label={statusLabel(order.shipment?.status, order.fulfillment_type)} /></td><td className="px-2 py-3"><Button variant="ghost" className="size-11 p-0 text-primary" aria-label={`Mở đơn ${order.code}`} onClick={() => openDetail(order)}><ArrowRight className="size-4" aria-hidden="true" /></Button></td></tr>)}</tbody>
+                            <colgroup>
+                                <col style={{ width: 176 }} />
+                                <col style={{ width: 224 }} />
+                                <col style={{ width: 180 }} />
+                                <col style={{ width: 184 }} />
+                                <col style={{ width: 152 }} />
+                                <col style={{ width: 176 }} />
+                                <col style={{ width: 60 }} />
+                            </colgroup>
+                            <thead><tr>
+                                <th scope="col" className="px-4 py-3 text-left align-middle">Mã đơn</th>
+                                <th scope="col" className="px-4 py-3 text-left align-middle">Khách hàng</th>
+                                <th scope="col" className="px-4 py-3 text-left align-middle">Người phụ trách</th>
+                                <th scope="col" className="px-4 py-3 text-left align-middle">Hình thức nhận</th>
+                                <th scope="col" className="table-money px-4 py-3 text-right align-middle">Tổng tiền</th>
+                                <th scope="col" className="px-4 py-3 text-left align-middle">Trạng thái phụ trách</th>
+                                <th scope="col" className="table-action px-2 py-3 text-center align-middle"><span className="sr-only">Chi tiết</span></th>
+                            </tr></thead>
+                            <tbody>{orders.map((order) => <tr key={order.code} data-state={selected?.code === order.code ? 'selected' : undefined} className="hover:bg-primary/5">
+                                <td className="px-4 py-3 text-left align-middle"><button type="button" className="min-h-11 max-w-full break-all text-left font-mono font-semibold text-primary hover:underline" onClick={() => openDetail(order)}>{order.code}</button>{order.created_at && <p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p>}</td>
+                                <td className="px-4 py-3 text-left align-middle"><p className="break-words font-medium">{order.full_name || 'Chưa có tên khách hàng'}</p>{order.phone && <a href={`tel:${order.phone}`} className="inline-flex min-h-11 text-slate-500 hover:text-primary">{order.phone}</a>}</td>
+                                <td className="px-4 py-3 text-left align-middle"><p className="break-words text-slate-700">{getOrderAssigneeName(order)}</p></td>
+                                <td className="px-4 py-3 text-left align-middle text-slate-600">{statusLabel(order.fulfillment_type)}</td>
+                                <td className="table-money whitespace-nowrap px-4 py-3 text-right align-middle text-base font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td>
+                                <td className="px-4 py-3 text-left align-middle"><StatusBadge status={order.shipment?.status} kind="shipment" label={statusLabel(order.shipment?.status, order.fulfillment_type)} /></td>
+                                <td className="table-action px-2 py-3 text-center align-middle"><Button variant="ghost" className="size-11 p-0 text-primary" aria-label={`Mở đơn ${order.code}`} onClick={() => openDetail(order)}><ArrowRight className="size-4" aria-hidden="true" /></Button></td>
+                            </tr>)}</tbody>
                         </table>
                     </div>
                     <div className="grid gap-3 md:grid-cols-2 lg:hidden">{orders.map((order) => (
-                        <article key={order.code} data-selected={selected?.code === order.code} className={`surface flex flex-col p-4 transition-colors focus-within:bg-orange-50/80 sm:p-5 ${selected?.code === order.code ? 'bg-orange-50/80' : 'hover:bg-orange-50/40'}`}>
+                        <article key={order.code} data-selected={selected?.code === order.code} className={`surface order-card flex flex-col p-4 transition-colors focus-within:bg-orange-50/80 sm:p-5 ${selected?.code === order.code ? 'bg-orange-50/80' : 'hover:bg-orange-50/40'}`}>
                             <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"><div className="flex min-w-0 flex-wrap items-center gap-2"><p className="truncate text-base font-bold tracking-tight text-slate-950" title={order.code}>{order.code}</p><StatusBadge status={order.shipment?.status} kind="shipment" label={statusLabel(order.shipment?.status, order.fulfillment_type)} className="px-2 text-[11px]" /></div><p className="whitespace-nowrap text-lg font-bold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p></div>
                             <p className="mb-2 text-xs text-slate-500">{statusLabel(order.fulfillment_type)}</p>
                             <div className="flex min-h-8 items-center gap-2.5 text-sm text-slate-800"><UserRound className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><h2 className="min-w-0 break-words font-medium">{order.full_name || 'Chưa có tên khách hàng'}</h2></div>
                             {order.phone && <a href={`tel:${order.phone}`} className="inline-flex min-h-11 w-fit items-center gap-2.5 text-sm text-slate-700 hover:text-primary hover:underline"><Phone className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />{order.phone}</a>}
+                            <p className="mt-1 flex items-start gap-2.5 text-sm text-slate-600"><UserRound className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="min-w-0 break-words">Người phụ trách: <span className="font-medium text-slate-900">{getOrderAssigneeName(order)}</span></span></p>
                             <div className="mt-1 flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-500">{order.created_at && <><Clock3 className="h-4 w-4 shrink-0" aria-hidden="true" /><time dateTime={order.created_at} title={formatDateTime(order.created_at)} className="truncate">{formatDateTime(order.created_at)}</time></>}</div><Button variant="ghost" className="min-h-11 shrink-0 gap-1 px-1.5 text-sm font-medium text-primary" onClick={() => openDetail(order)}>Xem chi tiết<ArrowRight className="h-4 w-4" /></Button></div>
                         </article>
                     ))}</div></>}
