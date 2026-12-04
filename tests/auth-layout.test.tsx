@@ -14,7 +14,7 @@ describe('public login layout', () => {
 
   it('pairs the campaign poster with a clearly named internal sign-in form', () => {
     render(<LoginPage />);
-    expect(screen.getByRole('img', { name: /Dệt Nắng Miền Quê/ })).toHaveAttribute('src', '/WebElement/BF.png');
+    expect(screen.getByRole('img', { name: /Dệt Nắng Miền Quế/ })).toHaveAttribute('src', '/WebElement/BF.png');
     expect(screen.getByRole('heading', { name: 'Đăng nhập', level: 1 })).toBeVisible();
     expect(screen.getByRole('form', { name: 'Đăng nhập nội bộ' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Quay lại đặt hàng' })).toHaveAttribute('href', '/');

@@ -200,7 +200,7 @@ export function AdminStatistics() {
           src="/WebElement/BF.png"
           width={5000}
           height={3333}
-          alt="Dệt Nắng Miền Quê – Xuân Tình Nguyện 2027"
+          alt="Dệt Nắng Miền Quế – Xuân Tình Nguyện 2027"
         />
       </div>
       {rangeError && (

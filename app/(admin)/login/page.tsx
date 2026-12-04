@@ -69,7 +69,7 @@ export default function AdminLoginPage() {
         <div className="mx-auto grid w-full max-w-5xl items-stretch gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--sun)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/WebElement/BF.png" width={5000} height={3333} alt="Dệt Nắng Miền Quê – Xuân Tình Nguyện 2027" className="w-full object-contain max-md:max-h-52" />
+            <img src="/WebElement/BF.png" width={5000} height={3333} alt="Dệt Nắng Miền Quế – Xuân Tình Nguyện 2027" className="w-full object-contain max-md:max-h-52" />
           </div>
           <section aria-labelledby="login-title" className="surface min-w-0 px-5 py-6 sm:px-9 sm:py-8 md:flex md:flex-col md:justify-center">
             <h1 id="login-title" className="font-display text-3xl font-bold sm:text-[42px]">Đăng nhập</h1>

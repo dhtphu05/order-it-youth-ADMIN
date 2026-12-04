@@ -2,7 +2,7 @@ import { VolunteerSaleEntry } from "@/components/volunteer-sales/volunteer-sale-
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Tạo đơn gây quỹ · Dệt Nắng Miền Quê",
+  title: "Tạo đơn gây quỹ · Dệt Nắng Miền Quế",
   description: "Ghi đơn và gửi VietQR cho khách trong chiến dịch Xuân Tình Nguyện 2027.",
 };
 

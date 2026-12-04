@@ -230,7 +230,7 @@ export function VolunteerSaleReceipt({
           Tạo đơn mới
         </Link>
         <header className={styles.heading}>
-          <span className={styles.campaignLabel}>DỆT NẮNG MIỀN QUÊ · XUÂN TÌNH NGUYỆN 2027</span>
+          <span className={styles.campaignLabel}>DỆT NẮNG MIỀN QUẾ · XUÂN TÌNH NGUYỆN 2027</span>
           <div className={styles.campaignArt} aria-hidden="true">
             <img src="/WebElement/7.png" width={5000} height={3333} alt="" className={styles.landscape} />
             <div className={styles.ribbon}><img src="/WebElement/10.png" width={5000} height={3333} alt="" /></div>
@@ -455,7 +455,7 @@ export function VolunteerSaleReceipt({
         <section className={`${styles.captureCard} ${usesVietQrTemplate ? styles.captureTemplate : ""}`} aria-label="Thẻ VietQR để chụp màn hình">
           <div className={styles.captureBrand}>
             <HeartHandshake size={25} aria-hidden="true" />
-            Order IT Youth · Dệt Nắng Miền Quê
+            Order IT Youth · Dệt Nắng Miền Quế
           </div>
           <p className={styles.captureOrder}>Đơn #{code}{receipt ? ` · ${receipt.customer_name}` : ""}</p>
           {!usesVietQrTemplate && <p className={styles.captureAmount}>{formatVnd(payment.amount_vnd)}</p>}

@@ -226,7 +226,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   </nav>
                 </DialogContent>
               </Dialog>
-              <p className="text-sm font-bold leading-tight">Dệt Nắng Miền Quê</p>
+              <p className="text-sm font-bold leading-tight">Dệt Nắng Miền Quế</p>
             </div>
             <div className="flex min-w-0 items-center gap-2 sm:gap-4">
               <form

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   Gift,
@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  X,
 } from "lucide-react";
 import type {
   StorefrontCombo,
@@ -74,6 +75,8 @@ function CatalogCard({
     )?.quantity ?? 0;
   const soldOut = selected.stock !== undefined && selected.stock <= 0;
   const atStockLimit = selected.stock !== undefined && quantity >= selected.stock;
+  const adjusting = quantity > 0 && Boolean(onQuantity);
+  const addLabel = soldOut ? "Hết hàng" : atStockLimit ? "Đã chọn đủ" : "Thêm";
 
   return (
     <article
@@ -86,21 +89,13 @@ function CatalogCard({
       >
         {imageUrl && failedImage !== imageUrl ? (
           <img src={imageUrl} alt={name} loading="lazy" className={styles.productImage} onError={() => setFailedImage(imageUrl)} />
-        ) : <>
-        <span className={styles.placeholderIcon}>
-          {combo ? (
-            <Gift size={48} strokeWidth={1.25} aria-hidden="true" />
-          ) : (
-            <Package size={48} strokeWidth={1.25} aria-hidden="true" />
-          )}
-        </span>
-        <span className={styles.placeholderLabel}>Chưa có ảnh</span>
-        </>}
+        ) : combo ? (
+          <Gift size={26} strokeWidth={1.5} aria-hidden="true" />
+        ) : (
+          <Package size={26} strokeWidth={1.5} aria-hidden="true" />
+        )}
       </div>
       <div className={styles.productInfo}>
-        <span className={styles.productKind}>
-          {combo ? "Combo" : "Sản phẩm gây quỹ"}
-        </span>
         <h3 className={styles.productName}>{name}</h3>
         {description && <p className={styles.description}>{description}</p>}
         {options.length > 1 && (
@@ -115,7 +110,7 @@ function CatalogCard({
                 key={option.item.variant_id ?? option.item.combo_id}
                 className={`${styles.variantChoice} ${option === selected ? styles.selectedVariant : ""}`}
                 disabled={disabled}
-                aria-label={`Chọn ${option.item.productName}`}
+                aria-label={`Chọn ${option.item.productName}${option.stock === 0 ? " · Hết hàng" : ""}`}
                 aria-pressed={option === selected}
                 onClick={() =>
                   setSelectedId(
@@ -123,7 +118,7 @@ function CatalogCard({
                   )
                 }
               >
-                {option.label}
+                {option.label}{option.stock === 0 && " · Hết hàng"}
               </button>
             ))}
           </div>
@@ -131,44 +126,36 @@ function CatalogCard({
         <strong className={styles.productPrice}>
           {formatVnd(entry.clientPriceVnd)}
         </strong>
-        {quantity > 0 && onQuantity ? (
-          <div
-            className={styles.quantityControls}
-            role="group"
-            aria-label={`Điều chỉnh ${entry.productName} trong danh mục`}
-          >
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label={`Giảm số lượng trong danh mục ${entry.productName}`}
-              onClick={() => onQuantity(entry, quantity - 1)}
-            >
-              <Minus size={18} aria-hidden="true" />
-            </button>
-            <output aria-label={`Đã chọn ${entry.productName}`}>{quantity}</output>
-            <button
-              type="button"
-              disabled={disabled || atStockLimit}
-              aria-label={`Tăng số lượng trong danh mục ${entry.productName}`}
-              onClick={() => onQuantity(entry, quantity + 1)}
-            >
-              <Plus size={18} aria-hidden="true" />
-            </button>
-          </div>
-        ) : (
+        <div
+          className={adjusting ? styles.quantityControls : styles.productAction}
+          role={adjusting ? "group" : undefined}
+          aria-label={adjusting ? `Điều chỉnh ${entry.productName} trong danh mục` : undefined}
+        >
+          {adjusting && (
+            <>
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label={`Giảm số lượng trong danh mục ${entry.productName}`}
+                onClick={() => onQuantity?.(entry, quantity - 1)}
+              >
+                <Minus size={18} aria-hidden="true" />
+              </button>
+              <output aria-label={`Đã chọn ${entry.productName}`}>{quantity}</output>
+            </>
+          )}
           <button
             type="button"
-            className={styles.addButton}
+            className={adjusting ? undefined : styles.addButton}
             disabled={disabled || soldOut || atStockLimit}
-            aria-label={`Thêm ${entry.productName}`}
-            onClick={() => onAdd(entry)}
+            aria-label={`${adjusting ? "Tăng số lượng trong danh mục" : addLabel} ${entry.productName}`}
+            onClick={() => adjusting ? onQuantity?.(entry, quantity + 1) : onAdd(entry)}
           >
             <Plus size={19} aria-hidden="true" />
-            <span>
-              {soldOut ? "Hết hàng" : atStockLimit ? "Đã chọn đủ" : "Thêm"}
-            </span>
+            {!adjusting && <span>{addLabel}</span>}
           </button>
-        )}
+        </div>
+        {soldOut && adjusting && <span className={styles.stockNote}>Hết hàng</span>}
         {quantity > 0 && !onQuantity && (
           <span className={styles.selectedCount}>
             <Check size={14} aria-hidden="true" />
@@ -194,9 +181,13 @@ export function SaleCatalog({
 }: SaleCatalogProps) {
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<"ALL" | "PRODUCT" | "COMBO">("ALL");
-  const keyword = search.trim().toLocaleLowerCase("vi-VN");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const hasFilters = products.length > 0 && combos.length > 0;
+  const activeKind = hasFilters ? kind : "ALL";
+  const query = search.trim();
+  const keyword = query.toLocaleLowerCase("vi-VN");
   const visibleProducts =
-    kind === "COMBO"
+    activeKind === "COMBO"
       ? []
       : products
           .map((product) => ({
@@ -209,63 +200,76 @@ export function SaleCatalog({
           }))
           .filter((product) => product.variants.length > 0);
   const visibleCombos =
-    kind === "PRODUCT"
+    activeKind === "PRODUCT"
       ? []
       : combos.filter((combo) =>
           combo.name.toLocaleLowerCase("vi-VN").includes(keyword),
         );
   const empty = visibleProducts.length === 0 && visibleCombos.length === 0;
+  const hasItems = products.length > 0 || combos.length > 0;
+
+  function clearSearch() {
+    setSearch("");
+    searchInput.current?.focus();
+  }
 
   return (
     <section className={styles.catalog} aria-labelledby="sale-catalog-title">
-      <div className={styles.catalogHeader}>
-        <h2 id="sale-catalog-title" tabIndex={-1}>Chọn món gây quỹ</h2>
+      <h2 className={styles.catalogHeading} id="sale-catalog-title" tabIndex={-1}>Chọn món gây quỹ</h2>
+      <label className={shared.label} htmlFor="sale-menu-search">Tìm món hoặc combo</label>
+      <div className={styles.searchRow}>
+        <div className={styles.search}>
+          <Search size={19} aria-hidden="true" />
+          <input
+            id="sale-menu-search"
+            name="menu_search"
+            ref={searchInput}
+            type="search"
+            autoComplete="off"
+            enterKeyHint="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+            }}
+            placeholder="Ví dụ: trà đào"
+          />
+          {search && (
+            <button type="button" className={styles.clearSearch} aria-label="Xóa từ khóa" onClick={clearSearch}>
+              <X size={19} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <button
           type="button"
           className={styles.iconButton}
           aria-label="Cập nhật sản phẩm"
+          aria-busy={isFetching}
           disabled={disabled || isFetching}
           onClick={onRetry}
         >
-          <RefreshCw
-            size={18}
-            className={isFetching ? shared.spinning : ""}
-            aria-hidden="true"
-          />
+          <RefreshCw size={18} aria-hidden="true" />
         </button>
       </div>
-      <div className={styles.search}>
-        <Search size={22} aria-hidden="true" />
-        <input
-          aria-label="Tìm sản phẩm hoặc combo"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Tìm món hoặc combo"
-          disabled={disabled}
-        />
-      </div>
-      <div className={styles.filters} role="group" aria-label="Loại sản phẩm">
+      {hasFilters && !isLoading && !error && <div className={styles.filters} role="group" aria-label="Loại món">
         {(
           [
             { value: "ALL", label: "Tất cả" },
-            { value: "PRODUCT", label: "Sản phẩm", icon: Package },
-            { value: "COMBO", label: "Combo", icon: Gift },
+            { value: "PRODUCT", label: "Sản phẩm" },
+            { value: "COMBO", label: "Combo" },
           ] as const
         ).map((filter) => (
           <button
             key={filter.value}
             type="button"
-            className={`${styles.filterButton} ${kind === filter.value ? styles.activeFilter : ""}`}
-            aria-pressed={kind === filter.value}
-            disabled={disabled}
+            className={`${styles.filterButton} ${activeKind === filter.value ? styles.activeFilter : ""}`}
+            aria-pressed={activeKind === filter.value}
             onClick={() => setKind(filter.value)}
           >
-            {"icon" in filter && <filter.icon size={20} aria-hidden="true" />}
             {filter.label}
           </button>
         ))}
-      </div>
+      </div>}
       {isLoading ? (
         <div className={shared.catalogState} role="status">
           <div className={styles.skeletonGrid} aria-hidden="true">
@@ -275,8 +279,7 @@ export function SaleCatalog({
         </div>
       ) : error ? (
         <div className={shared.catalogState} role="alert">
-          <Package size={28} aria-hidden="true" />
-          <p>Chưa tải được sản phẩm.</p>
+          <p>Chưa tải được danh mục.</p>
           <button
             type="button"
             className={shared.textButton}
@@ -286,26 +289,17 @@ export function SaleCatalog({
             Thử lại
           </button>
         </div>
+      ) : !hasItems ? (
+        <div className={shared.catalogState} role="status">Chiến dịch chưa có món nào.</div>
       ) : empty ? (
         <div className={shared.catalogState}>
-          <Search size={25} aria-hidden="true" />
-          <p>
-            {keyword || kind !== "ALL"
-              ? "Không tìm thấy sản phẩm phù hợp."
-              : "Danh mục đang được cập nhật."}
+          <p role="status">
+            {query ? `Không có món nào khớp ‘${query}’` : "Không có món nào trong bộ lọc này."}
           </p>
-          {(keyword || kind !== "ALL") && (
-            <button
-              type="button"
-              className={shared.textButton}
-              onClick={() => {
-                setSearch("");
-                setKind("ALL");
-              }}
-            >
-              Xóa tìm kiếm
-            </button>
-          )}
+          <button type="button" className={shared.textButton} onClick={() => {
+            clearSearch();
+            setKind("ALL");
+          }}>Hiện tất cả món</button>
         </div>
       ) : (
         <div className={styles.productGrid}>

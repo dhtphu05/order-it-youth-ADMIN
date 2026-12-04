@@ -6,9 +6,7 @@ import Link from "next/link";
 import {
   Eye,
   EyeOff,
-  LoaderCircle,
   QrCode,
-  School,
   UserRound,
 } from "lucide-react";
 import { useStorefrontCatalog } from "@/src/lib/hooks/useStorefrontCatalog";
@@ -199,8 +197,12 @@ export function VolunteerSaleEntry() {
     };
     setFieldErrors(validation);
     if (validation.name || validation.code) {
-      if (validation.name) setReviewing(false);
-      (validation.name ? customerInput : codeInput).current?.focus();
+      if (validation.name) {
+        setReviewing(false);
+        requestAnimationFrame(() => customerInput.current?.focus());
+      } else {
+        codeInput.current?.focus();
+      }
       return;
     }
 
@@ -289,33 +291,22 @@ export function VolunteerSaleEntry() {
 
   return (
     <div className={`${styles.page} ${styles.entry}`} ref={page} data-reviewing={reviewing}>
-      <header className={styles.header}>
-        <span className={styles.campaignName}>Dệt Nắng Miền Quê</span>
-        <Link href="/login" className={styles.loginLink} aria-label="Đăng nhập quản lý">
-          <UserRound size={18} aria-hidden="true" /> Đăng nhập quản lý
-        </Link>
-      </header>
       <main className={styles.main}>
-        <div className={styles.masthead}>
+        <header className={styles.masthead}>
           <div className={styles.mastheadCopy}>
-            <p>Xuân Tình Nguyện 2027</p>
-            <h1>Tạo đơn gây quỹ</h1>
+            <p>Tạo đơn gây quỹ · Xuân Tình Nguyện 2027</p>
+            <h1>Dệt Nắng Miền Quế</h1>
           </div>
           <img src="/campaign/fields.webp" alt="" width={840} height={560} className={styles.fields} />
-        </div>
+          <Link href="/login" className={styles.loginLink} aria-label="Đăng nhập quản lý">
+            <UserRound size={18} aria-hidden="true" /> <span>Đăng nhập quản lý</span>
+          </Link>
+        </header>
         {!draft ? (
           <div className={styles.catalogState} role="status">Đang mở đơn hàng…</div>
         ) : (
-          <form noValidate onSubmit={(event) => void handleSubmit(event)} className={styles.layout}>
-            <div className={styles.intro}>
-              <ol className={styles.steps} aria-label="Các bước ghi đơn">
-                <li aria-current={draft.items.length === 0 ? "step" : undefined}><span>1</span> Chọn món</li>
-                <li aria-current={draft.items.length > 0 ? "step" : undefined}><span>2</span> Xác nhận</li>
-                <li><span>3</span> Gửi QR</li>
-              </ol>
-            </div>
-            <section className={styles.customerPanel} aria-labelledby="sale-customer-title">
-              <h2 id="sale-customer-title">Đơn của khách</h2>
+          <form noValidate autoComplete="off" onSubmit={(event) => void handleSubmit(event)} className={styles.layout}>
+            <div className={styles.customerPanel}>
               <label className={styles.label} htmlFor="sale-customer-name">
                 Tên khách hàng <span aria-hidden="true">*</span>
               </label>
@@ -324,7 +315,8 @@ export function VolunteerSaleEntry() {
                 ref={customerInput}
                 className={styles.input}
                 name="customer_name"
-                autoComplete="off"
+                type="text"
+                autoComplete="name"
                 enterKeyHint="next"
                 placeholder="Ví dụ: Nguyễn Văn An"
                 maxLength={60}
@@ -339,7 +331,7 @@ export function VolunteerSaleEntry() {
                 }}
               />
               {fieldErrors.name && <p className={styles.fieldError} id="sale-name-error">{fieldErrors.name}</p>}
-            </section>
+            </div>
             <div className={styles.catalogColumn}>
               <SaleCatalog
                 {...catalog}
@@ -358,26 +350,23 @@ export function VolunteerSaleEntry() {
                 onRetry={() => void refreshCatalog()}
               />
             </div>
-            <aside id="sale-order-details" className={styles.orderColumn} aria-label="Kiểm tra và xác nhận đơn">
+            <aside id="sale-order-details" className={styles.orderColumn} aria-labelledby="sale-review-title">
               <div className={styles.orderPanel}>
-                <div className={styles.mobileReview}>
+                <div className={styles.orderHeading}>
                   <button type="button" className={styles.textButton} onClick={() => {
                     setReviewing(false);
                     requestAnimationFrame(() => document.getElementById("sale-catalog-title")?.focus());
                   }}>← Chọn thêm món / sửa tên</button>
-                  <h2 ref={reviewHeading} tabIndex={-1}>Kiểm tra đơn</h2>
-                  <p>Khách hàng: <strong>{draft.customerName}</strong></p>
+                  <h2 id="sale-review-title" ref={reviewHeading} tabIndex={-1}>Kiểm tra đơn</h2>
+                  <p className={styles.fulfillmentInfo}>Nhận tại trường · VietQR</p>
+                  {draft.customerName.trim() && <p className={styles.reviewCustomer}>Khách hàng: <strong>{draft.customerName}</strong></p>}
                 </div>
-                <SaleCart items={draft.items} products={catalog.products} disabled={locked} onQuantity={updateQuantity} />
+                <SaleCart items={draft.items} products={catalog.products} combos={catalog.combos} disabled={locked} onQuantity={updateQuantity} />
                 <div className={styles.cartTotal} aria-live="polite" aria-atomic="true">
                   <span>Tổng thanh toán</span><strong>{formatVnd(total)}</strong>
                 </div>
                 <section className={styles.confirmation} aria-labelledby="sale-confirm-title">
                   <h2 id="sale-confirm-title" className="sr-only">Thông tin xác nhận đơn</h2>
-                  <div className={styles.fulfillmentInfo}>
-                    <span className={styles.fulfillmentItem}><School size={19} aria-hidden="true" /> Nhận tại trường</span>
-                    <span className={styles.fulfillmentItem}><QrCode size={19} aria-hidden="true" /> Chuyển khoản VietQR</span>
-                  </div>
                   <label className={styles.label} htmlFor="sale-seller-code">
                     Mã tình nguyện viên <span aria-hidden="true">*</span>
                   </label>
@@ -430,9 +419,7 @@ export function VolunteerSaleEntry() {
                     type="submit"
                     disabled={pending || draft.items.length === 0 || refreshPrices || needsPriceRefresh}
                   >
-                    {pending
-                      ? <LoaderCircle size={22} className={styles.spinning} aria-hidden="true" />
-                      : <QrCode size={22} aria-hidden="true" />}
+                    <QrCode size={22} aria-hidden="true" />
                     <span>{submitPhase === "opening" ? "Đang mở QR…" : pending ? "Đang tạo QR…" : draft.attempted ? "Thử lại đơn này" : "Xác nhận & tạo QR"}</span>
                   </button>
                   <p className={styles.totalHint}>QR có sẵn số tiền và nội dung chuyển khoản.</p>
@@ -442,12 +429,7 @@ export function VolunteerSaleEntry() {
             {itemCount > 0 && (
               <div className={styles.mobileCartBar}>
                 <div><span>{itemCount} món đã chọn</span><strong>{formatVnd(total)}</strong></div>
-                <button type="button" className={styles.submitButton} onClick={() => {
-                  if (!draft.customerName.trim()) {
-                    setFieldErrors((previous) => ({ ...previous, name: "Nhập tên khách hàng." }));
-                    customerInput.current?.focus();
-                    return;
-                  }
+                <button type="button" className={styles.submitButton} aria-controls="sale-order-details" onClick={() => {
                   setReviewing(true);
                     window.scrollTo({ top: 0, behavior: "auto" });
                 }}>Xem đơn <span aria-hidden="true">→</span></button>

@@ -1,4 +1,4 @@
-# Dệt Nắng Miền Quê
+# Dệt Nắng Miền Quế
 
 Nhánh `refactor/det-nang-mien-que` lấy từ `origin/tanhan` tại `2a63378`. Luồng TNV theo [XTN2027](../volunteer-sales/XTN2027.md). Ảnh kiểm tra dùng dữ liệu giả lập ở tầng API trên các route Next.js. [HTML gốc trong workspace](../det-nang-mien-que.html) · [Đối chiếu 1440 px](comparison-1440.png) · [Đối chiếu 390 px](comparison-390.png)
 

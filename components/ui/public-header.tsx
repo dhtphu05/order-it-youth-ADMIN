@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { HeartHandshake } from "lucide-react";
 
-export function PublicHeader({ actions, subtitle = "Dệt Nắng Miền Quê" }: { actions?: ReactNode; subtitle?: string }) {
+export function PublicHeader({ actions, subtitle = "Dệt Nắng Miền Quế" }: { actions?: ReactNode; subtitle?: string }) {
   return (
     <header className="workspace-bar">
       <div className="mx-auto flex min-h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">

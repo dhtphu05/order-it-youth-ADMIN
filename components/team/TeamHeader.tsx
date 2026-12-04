@@ -30,7 +30,7 @@ export function TeamHeader() {
                     })}
                 </nav>
             </div>
-            <div className="workspace-bar hidden min-[801px]:block"><p className="mx-auto flex min-h-13 max-w-[1194px] items-center px-6 text-sm font-bold xl:px-12">Dệt Nắng Miền Quê</p></div>
+            <div className="workspace-bar hidden min-[801px]:block"><p className="mx-auto flex min-h-13 max-w-[1194px] items-center px-6 text-sm font-bold xl:px-12">Dệt Nắng Miền Quế</p></div>
         </header>
     );
 }

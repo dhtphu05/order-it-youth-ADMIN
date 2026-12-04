@@ -1,8 +1,8 @@
 "use client";
 
-import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { formatVnd, type CartItem } from "@/src/lib/quick-order";
-import type { StorefrontProduct } from "@/src/lib/hooks/useStorefrontCatalog";
+import type { StorefrontCombo, StorefrontProduct } from "@/src/lib/hooks/useStorefrontCatalog";
 import styles from "./sale-cart.module.css";
 
 interface SaleCartProps {
@@ -10,6 +10,7 @@ interface SaleCartProps {
   disabled: boolean;
   onQuantity: (index: number, quantity: number) => void;
   products?: StorefrontProduct[];
+  combos?: StorefrontCombo[];
 }
 
 export function SaleCart({
@@ -17,23 +18,12 @@ export function SaleCart({
   disabled,
   onQuantity,
   products = [],
+  combos = [],
 }: SaleCartProps) {
   return (
-    <section className={styles.cart} aria-labelledby="sale-cart-title">
-      <div className={styles.sectionHeading}>
-        <div className={styles.headingGroup}>
-          <ShoppingCart size={21} aria-hidden="true" />
-          <h2 id="sale-cart-title">Món đã chọn</h2>
-        </div>
-        <span className={styles.itemCount} aria-live="polite" aria-atomic="true">
-          {items.reduce((sum, item) => sum + item.quantity, 0)} món
-        </span>
-      </div>
+    <div className={styles.cart}>
       {items.length === 0 ? (
-        <div className={styles.emptyCart}>
-          <p>Chưa có sản phẩm nào</p>
-          <span>Chọn món để bắt đầu đơn hàng.</span>
-        </div>
+        <p className={styles.emptyCart}>Chọn món trong danh mục để thêm vào đơn.</p>
       ) : (
         <ul className={styles.cartList}>
           {items.map((item, index) => {
@@ -50,9 +40,9 @@ export function SaleCart({
               product && item.productName.startsWith(`${product.name} – `)
                 ? item.productName.slice(product.name.length + 3)
                 : undefined;
-            const stock = product?.variants.find(
-              (variant) => variant.id === item.variant_id,
-            )?.stock;
+            const stock = item.type === "COMBO"
+              ? combos.find((combo) => combo.id === item.combo_id)?.stock
+              : product?.variants.find((variant) => variant.id === item.variant_id)?.stock;
             return (
               <li
                 className={styles.cartItem}
@@ -64,6 +54,9 @@ export function SaleCart({
                   <span>
                     {item.quantity} × {formatVnd(item.clientPriceVnd)}
                   </span>
+                  {stock !== undefined && item.quantity > stock && (
+                    <span className={styles.stockNote}>{stock <= 0 ? "Hết hàng" : `Chỉ còn ${stock}`}</span>
+                  )}
                 </div>
                 <div className={styles.cartItemActions}>
                   <div className={styles.quantityControls}>
@@ -108,6 +101,6 @@ export function SaleCart({
           })}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

@@ -46,7 +46,7 @@ const props = {
 describe("public sale product cards", () => {
   it("disables a combo when its components have run out", () => {
     render(<SaleCatalog {...props} combos={[{ ...props.combos[0], stock: 0 }]} />);
-    expect(screen.getByRole("button", { name: "Thêm Combo sẻ chia" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hết hàng Combo sẻ chia" })).toBeDisabled();
   });
 
   it("uses the catalog photo and falls back clearly when it cannot load", () => {
@@ -120,7 +120,7 @@ describe("public sale product cards", () => {
       screen.getByRole("img", { name: "Chưa có ảnh Trà đào" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Thêm Trà đào – Ly nhỏ" }),
+      screen.getByRole("button", { name: "Hết hàng Trà đào – Ly nhỏ" }),
     ).toBeDisabled();
     expect(screen.getByText("Hết hàng")).toBeVisible();
   });
@@ -181,11 +181,13 @@ describe("public sale product cards", () => {
     expect(onRetry).toHaveBeenCalledOnce();
     view.rerender(<SaleCatalog {...props} onRetry={onRetry} />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Không tồn tại" } });
-    expect(screen.getByText("Không tìm thấy sản phẩm phù hợp.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Xóa tìm kiếm" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Không có món nào khớp ‘Không tồn tại’");
+    fireEvent.click(screen.getByRole("button", { name: "Hiện tất cả món" }));
     expect(screen.getByRole("searchbox")).toHaveValue("");
     expect(screen.getAllByRole("article")).toHaveLength(2);
     view.rerender(<SaleCatalog {...props} products={[]} combos={[]} />);
-    expect(screen.getByText("Danh mục đang được cập nhật.")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Chiến dịch chưa có món nào.");
+    view.rerender(<SaleCatalog {...props} combos={[]} />);
+    expect(screen.queryByRole("group", { name: "Loại món" })).not.toBeInTheDocument();
   });
 });

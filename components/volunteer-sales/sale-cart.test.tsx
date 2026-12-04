@@ -41,4 +41,12 @@ describe("public sale cart", () => {
     }
     expect(onQuantity).not.toHaveBeenCalled();
   });
+
+  it("marks a combo that sold out after it was added and still allows reducing the quantity", () => {
+    const combo = { id: "sharing", name: "Combo sẻ chia", priceVnd: 45000, priceVersion: 1, components: [], stock: 0 };
+    render(<SaleCart items={[{ ...item, type: "COMBO", variant_id: undefined, combo_id: combo.id, productName: combo.name }]} combos={[combo]} disabled={false} onQuantity={vi.fn()} />);
+    expect(screen.getByText("Hết hàng")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Tăng số lượng Combo sẻ chia" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Giảm số lượng Combo sẻ chia" })).toBeEnabled();
+  });
 });
