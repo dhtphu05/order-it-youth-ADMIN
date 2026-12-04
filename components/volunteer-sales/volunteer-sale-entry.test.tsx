@@ -116,21 +116,21 @@ describe("public volunteer sale", () => {
       }),
     ).toBeVisible();
     const order = screen.getByRole("complementary", {
-      name: "Kiểm tra và xác nhận đơn",
+      name: "Kiểm tra đơn",
     });
     expect(screen.getByLabelText(/Tên khách hàng/)).toBeVisible();
     expect(within(order).getByLabelText(/Mã tình nguyện viên/)).toBeVisible();
     expect(within(order).getByText("Nhận tại trường")).toBeVisible();
     expect(within(order).getByText("Chuyển khoản VietQR")).toBeVisible();
-    expect(
-      within(order).getByRole("heading", { name: "Món đã chọn" }),
-    ).toBeVisible();
+    expect(within(order).getByText("Chưa có sản phẩm nào")).toBeVisible();
   });
 
   it("lets keyboard users enter the customer before choosing products", () => {
     render(<VolunteerSaleEntry />);
     const customer = screen.getByLabelText(/Tên khách hàng/);
-    const search = screen.getByRole("searchbox");
+    const search = screen.getByRole("searchbox", { name: "Tìm món hoặc combo" });
+    expect(customer).toHaveAttribute("autocomplete", "name");
+    expect(search).toHaveAttribute("autocomplete", "off");
     expect(
       customer.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -206,7 +206,7 @@ describe("public volunteer sale", () => {
     fireEvent.click(submitButton());
     expect(await screen.findByRole("alert")).toHaveTextContent(/Mã TNV/);
     const cart = within(
-      screen.getByRole("complementary", { name: "Kiểm tra và xác nhận đơn" }),
+      screen.getByRole("complementary", { name: "Kiểm tra đơn" }),
     );
     expect(cart.getByText("Trà đào", { selector: "h3" })).toBeVisible();
     expect(cart.getByText("Ly lớn")).toBeVisible();
@@ -250,6 +250,39 @@ describe("public volunteer sale", () => {
     fireEvent.click(button);
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: /Đang tạo QR/ })).toBeDisabled();
+  });
+
+  it("keeps the customer, cart and private code when reviewing and returning to the catalog", () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const view = render(<VolunteerSaleEntry />);
+    fillOrder();
+    fireEvent.click(screen.getByRole("button", { name: /Xem đơn/ }));
+    expect(view.container.firstChild).toHaveAttribute("data-reviewing", "true");
+    expect(screen.getByLabelText("Số lượng Trà đào – Ly lớn")).toHaveTextContent("1");
+    fireEvent.click(screen.getByRole("button", { name: /Chọn thêm món/ }));
+    expect(view.container.firstChild).toHaveAttribute("data-reviewing", "false");
+    expect(screen.getByLabelText(/Tên khách hàng/)).toHaveValue("Nguyễn Minh Anh");
+    expect(screen.getByLabelText(/Mã tình nguyện viên/)).toHaveValue("AB123");
+    expect(JSON.stringify(sessionStorage)).not.toContain("AB123");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
+  it("allows reviewing a cart without a name and focuses the customer field on confirmation", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const view = render(<VolunteerSaleEntry />);
+    const add = screen.getByRole("button", { name: "Thêm Combo sẻ chia" });
+    add.focus();
+    fireEvent.click(add);
+    expect(screen.getByRole("button", { name: "Tăng số lượng trong danh mục Combo sẻ chia" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: /Xem đơn/ }));
+    expect(view.container.firstChild).toHaveAttribute("data-reviewing", "true");
+    expect(screen.getByRole("heading", { name: "Kiểm tra đơn" })).toHaveFocus();
+    fireEvent.change(screen.getByLabelText(/Mã tình nguyện viên/), { target: { value: "AB123" } });
+    fireEvent.click(submitButton());
+    expect(view.container.firstChild).toHaveAttribute("data-reviewing", "false");
+    await waitFor(() => expect(screen.getByLabelText(/Tên khách hàng/)).toHaveFocus());
+    expect(screen.getByLabelText("Số lượng Combo sẻ chia")).toHaveTextContent("1");
+    expect(mocks.submit).not.toHaveBeenCalled();
   });
 
   it("keeps a confirmed order locked while opening its QR without showing an uncertain retry", async () => {
@@ -359,6 +392,7 @@ describe("public volunteer sale", () => {
     expect(screen.getByLabelText(/Tên khách hàng/)).not.toBeDisabled();
     expect(mocks.push).not.toHaveBeenCalled();
     expect(mocks.refetch).toHaveBeenCalled();
+    await waitFor(() => expect(submitButton()).toBeEnabled());
     fireEvent.change(screen.getByLabelText(/Mã tình nguyện viên/), {
       target: { value: "AB123" },
     });
@@ -369,7 +403,7 @@ describe("public volunteer sale", () => {
     ]);
   });
 
-  it("updates quantities, searches the catalog and removes an item without losing the customer", () => {
+  it("keeps the customer and cart while searching, clearing and resetting the catalog", () => {
     render(<VolunteerSaleEntry />);
     fillOrder();
     fireEvent.click(
@@ -387,6 +421,20 @@ describe("public volunteer sale", () => {
     expect(
       screen.getByRole("button", { name: "Thêm Combo sẻ chia" }),
     ).toBeVisible();
+    const search = screen.getByRole("searchbox");
+    fireEvent.click(screen.getByRole("button", { name: "Combo" }));
+    fireEvent.change(search, { target: { value: "Nguyễn văn lợi" } });
+    expect(screen.getByText("Không có món nào khớp ‘Nguyễn văn lợi’")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Xóa từ khóa" }));
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Combo" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.change(search, { target: { value: "Nguyễn văn lợi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hiện tất cả món" }));
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Tất cả" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getByLabelText("Số lượng Trà đào – Ly lớn")).toHaveTextContent("2");
     fireEvent.click(
       screen.getByRole("button", { name: "Xóa Trà đào – Ly lớn" }),
     );

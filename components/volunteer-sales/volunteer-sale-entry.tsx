@@ -48,6 +48,7 @@ export function VolunteerSaleEntry() {
   const [draft, setDraft] = useState<VolunteerSaleDraft | null>(null);
   const [sellerCode, setSellerCode] = useState("");
   const [showCode, setShowCode] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [submitPhase, setSubmitPhase] = useState<
     "idle" | "creating" | "opening"
   >("idle");
@@ -62,14 +63,20 @@ export function VolunteerSaleEntry() {
   const submitting = useRef(false);
   const customerInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setDraft(loadVolunteerSaleDraft() ?? createVolunteerSaleDraft());
+    const saved = loadVolunteerSaleDraft() ?? createVolunteerSaleDraft();
+    setDraft(saved);
+    setReviewing(saved.attempted);
   }, []);
   useEffect(() => {
     if (draft) saveVolunteerSaleDraft(draft);
   }, [draft]);
+  useEffect(() => {
+    if (reviewing) reviewHeading.current?.focus();
+  }, [reviewing]);
   useEffect(() => {
     if (!pending && error) codeInput.current?.focus();
   }, [pending, error]);
@@ -194,7 +201,8 @@ export function VolunteerSaleEntry() {
     };
     setFieldErrors(validation);
     if (validation.name || validation.code) {
-      (validation.name ? customerInput : codeInput).current?.focus();
+      setReviewing(!validation.name);
+      requestAnimationFrame(() => (validation.name ? customerInput : codeInput).current?.focus());
       return;
     }
 
@@ -282,7 +290,7 @@ export function VolunteerSaleEntry() {
   const itemCount = draft?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
-    <div className={styles.page} ref={page}>
+    <div className={`${styles.page} ${styles.entry}`} ref={page} data-reviewing={reviewing}>
       <header className={styles.header}>
         <Link href="/" className={styles.brand} aria-label="Order IT Youth — Trang tạo đơn">
           <span className={styles.brandIcon}>
@@ -290,7 +298,7 @@ export function VolunteerSaleEntry() {
           </span>
           <span>
             <strong>Order IT Youth</strong>
-            <small>Xuân tình nguyện 2027</small>
+            <small>Dệt Nắng Miền Quế · XTN 2027</small>
           </span>
         </Link>
         <div className={styles.headerActions}>
@@ -304,11 +312,14 @@ export function VolunteerSaleEntry() {
         {!draft ? (
           <div className={styles.catalogState} role="status">Đang mở đơn hàng…</div>
         ) : (
-          <form noValidate onSubmit={(event) => void handleSubmit(event)} className={styles.layout}>
+          <form noValidate autoComplete="off" onSubmit={(event) => void handleSubmit(event)} className={styles.layout}>
             <div className={styles.intro}>
               <div className={styles.pageHeading}>
                 <h1>Tạo đơn gây quỹ</h1>
                 <p>Chọn món, nhập thông tin và gửi mã QR cho khách.</p>
+              </div>
+              <div className={styles.campaignArt} aria-hidden="true">
+                <img src="/campaign/fields.webp" width={840} height={560} alt="" />
               </div>
               <ol className={styles.steps} aria-label="Các bước ghi đơn">
                 <li aria-current={draft.items.length === 0 ? "step" : undefined}><span>1</span> Chọn món</li>
@@ -326,7 +337,8 @@ export function VolunteerSaleEntry() {
                 ref={customerInput}
                 className={styles.input}
                 name="customer_name"
-                autoComplete="off"
+                type="text"
+                autoComplete="name"
                 enterKeyHint="next"
                 placeholder="Ví dụ: Nguyễn Văn An"
                 maxLength={60}
@@ -360,9 +372,17 @@ export function VolunteerSaleEntry() {
                 onRetry={() => void refreshCatalog()}
               />
             </div>
-            <aside id="sale-order-details" className={styles.orderColumn} aria-label="Kiểm tra và xác nhận đơn">
+            <aside id="sale-order-details" className={styles.orderColumn} aria-labelledby="sale-review-title">
               <div className={styles.orderPanel}>
-                <SaleCart items={draft.items} products={catalog.products} disabled={locked} onQuantity={updateQuantity} />
+                <div className={styles.reviewHeading}>
+                  <button type="button" className={`${styles.textButton} ${styles.backToCatalog}`} disabled={pending} onClick={() => {
+                    setReviewing(false);
+                    requestAnimationFrame(() => document.getElementById("sale-catalog-title")?.focus());
+                  }}>← Chọn thêm món / sửa tên</button>
+                  <h2 id="sale-review-title" ref={reviewHeading} tabIndex={-1}>Kiểm tra đơn</h2>
+                  {draft.customerName.trim() && <p>Khách hàng: <strong>{draft.customerName}</strong></p>}
+                </div>
+                <SaleCart items={draft.items} products={catalog.products} combos={catalog.combos} disabled={locked} onQuantity={updateQuantity} />
                 <section className={styles.confirmation} aria-labelledby="sale-confirm-title">
                   <h2 id="sale-confirm-title" className="sr-only">Thông tin xác nhận đơn</h2>
                   <div className={styles.fulfillmentInfo}>
@@ -419,9 +439,6 @@ export function VolunteerSaleEntry() {
                   <span>Tổng thanh toán</span><strong>{formatVnd(total)}</strong>
                 </div>
                 <div className={styles.checkoutBar}>
-                  <a className={styles.total} href="#sale-order-details" aria-label="Xem giỏ hàng và thông tin xác nhận">
-                    <span>{itemCount} món đã chọn</span><strong>{formatVnd(total)}</strong>
-                  </a>
                   <button
                     className={styles.submitButton}
                     type="submit"
@@ -436,9 +453,17 @@ export function VolunteerSaleEntry() {
                 </div>
               </div>
             </aside>
+            {itemCount > 0 && (
+              <div className={styles.mobileCartBar}>
+                <div><span>{itemCount} món đã chọn</span><strong>{formatVnd(total)}</strong></div>
+                <button type="button" className={styles.submitButton} aria-controls="sale-order-details" disabled={pending} onClick={() => {
+                  setReviewing(true);
+                  window.scrollTo({ top: 0, behavior: "auto" });
+                }}>Xem đơn <span aria-hidden="true">→</span></button>
+              </div>
+            )}
           </form>
         )}
-        <p className={styles.bottomNote}>Order IT Youth · Cùng góp sức cho Xuân tình nguyện 2027</p>
       </main>
     </div>
   );

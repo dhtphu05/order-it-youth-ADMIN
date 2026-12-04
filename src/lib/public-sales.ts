@@ -106,7 +106,7 @@ export function getPublicSaleMessage(
     `Đơn ${payment.order_code}${items ? `: ${items}` : ""}.`,
     `Tổng thanh toán: ${amount}đ.`,
     `Nội dung chuyển khoản: ${payment.transfer_content}.`,
-    "Bạn quét mã QR và kiểm tra đúng số tiền, nội dung trước khi chuyển nhé. Cảm ơn bạn đã ủng hộ Xuân tình nguyện 2027!",
+    "Bạn quét mã QR và kiểm tra đúng số tiền, nội dung trước khi chuyển nhé. Cảm ơn bạn đã ủng hộ Dệt Nắng Miền Quế · Xuân Tình Nguyện 2027!",
   ].join("\n");
 }
 

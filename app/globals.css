@@ -80,9 +80,8 @@
 }
 
 @theme inline {
-  /* optional: --font-sans, --font-serif, --font-mono if they are applied in the layout.tsx */
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    var(--font-be-vietnam-pro), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

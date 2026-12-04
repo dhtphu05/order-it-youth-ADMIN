@@ -1,0 +1,64 @@
+{
+  "environment": "Local Next.js; browser-intercepted mock checkout/catalog/payment; genuine VietQR SVG for a dummy test account; no live order or transfer",
+  "checks": [
+    {
+      "name": "1440: original poster loaded without cropping"
+    },
+    {
+      "name": "1440: search, empty results and filters"
+    },
+    {
+      "name": "1440: entry fits viewport",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "name": "1440: checkout failure preserves inputs"
+    },
+    {
+      "name": "1440: exact API contract and duplicate submission blocked"
+    },
+    {
+      "name": "1440: QR fits viewport",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "name": "1440: QR download, message privacy and enlarged QR"
+    },
+    {
+      "name": "1440: new order starts empty; no browser exceptions"
+    },
+    {
+      "name": "390: original poster loaded without cropping"
+    },
+    {
+      "name": "390: search, empty results and filters"
+    },
+    {
+      "name": "390: entry fits viewport",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "name": "390: review round trip keeps customer and cart"
+    },
+    {
+      "name": "390: checkout failure preserves inputs"
+    },
+    {
+      "name": "390: exact API contract and duplicate submission blocked"
+    },
+    {
+      "name": "390: QR fits viewport",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "name": "390: QR download, message privacy and enlarged QR"
+    },
+    {
+      "name": "390: new order starts empty; no browser exceptions"
+    }
+  ]
+}

@@ -37,6 +37,7 @@ import {
 } from "@/src/lib/public-sales";
 import { formatVnd } from "@/src/lib/quick-order";
 import styles from "./volunteer-sale-receipt.module.css";
+import shared from "./volunteer-sales.module.css";
 
 interface Props {
   code: string;
@@ -212,7 +213,7 @@ export function VolunteerSaleReceipt({
 
   return (
     <Dialog open={largeQrOpen && payable && Boolean(imageUrl)} onOpenChange={setLargeQrOpen}>
-    <div className={styles.page}>
+    <div className={`${shared.page} ${styles.page}`}>
       <header className={styles.siteHeader}>
         <Link href="/" className={styles.brand} aria-label="Order IT Youth — Trang tạo đơn">
           <HeartHandshake size={38} strokeWidth={1.6} aria-hidden="true" />
@@ -229,6 +230,11 @@ export function VolunteerSaleReceipt({
           Tạo đơn mới
         </Link>
         <header className={styles.heading}>
+          <span className={styles.campaignLabel}>Dệt Nắng Miền Quế · XTN 2027</span>
+          <div className={styles.campaignArt} aria-hidden="true">
+            <img src="/campaign/decoration-7.webp" width={640} height={427} alt="" className={styles.landscape} />
+            <img src="/campaign/decoration-10.webp" width={640} height={427} alt="" className={styles.ribbon} />
+          </div>
           <h1>
             {cancelled
               ? "Đơn hàng đã được hủy"
@@ -306,7 +312,7 @@ export function VolunteerSaleReceipt({
                     onClick={() => void shareOrSave("save")}
                   >
                     <Download size={19} aria-hidden="true" />
-                    {action === "save" ? "Đang lưu…" : "Lưu ảnh QR"}
+                    {action === "save" ? "Đang tải…" : "Tải ảnh QR"}
                   </button>
                   <button
                     type="button"
@@ -395,7 +401,7 @@ export function VolunteerSaleReceipt({
                 <div className={styles.sendingActions}>
                   <button
                     type="button"
-                    className={styles.shareButton}
+                    className={styles.outlineButton}
                     disabled={Boolean(action) || !blob}
                     onClick={() => void shareOrSave("share")}
                   >
@@ -404,11 +410,11 @@ export function VolunteerSaleReceipt({
                   </button>
                   <button
                     type="button"
-                    className={styles.outlineButton}
+                    className={styles.shareButton}
                     onClick={() => void copy(getPublicSaleMessage(payment!, receipt), "tin nhắn")}
                   >
                     <Copy size={20} aria-hidden="true" />
-                    Sao chép tin nhắn
+                    Sao chép lời nhắn
                   </button>
                 </div>
               </>
@@ -449,7 +455,7 @@ export function VolunteerSaleReceipt({
         <section className={`${styles.captureCard} ${usesVietQrTemplate ? styles.captureTemplate : ""}`} aria-label="Thẻ VietQR để chụp màn hình">
           <div className={styles.captureBrand}>
             <HeartHandshake size={25} aria-hidden="true" />
-            Order IT Youth · XTN 2027
+            Order IT Youth · Dệt Nắng Miền Quế
           </div>
           <p className={styles.captureOrder}>Đơn #{code}{receipt ? ` · ${receipt.customer_name}` : ""}</p>
           {!usesVietQrTemplate && <p className={styles.captureAmount}>{formatVnd(payment.amount_vnd)}</p>}

@@ -31,8 +31,10 @@ export type StorefrontProduct = {
 export type StorefrontCombo = {
   id: string;
   name: string;
+  imageUrl?: string;
   priceVnd: number;
   priceVersion: number;
+  stock?: number;
   components: ComboComponentDto[];
 };
 
@@ -92,28 +94,29 @@ export function useStorefrontCatalog() {
   const products = useMemo<StorefrontProduct[]>(
     () =>
       (productsQuery.data ?? [])
-        .map((product: ProductResponseDto) => ({
-          id: product.id,
-          name: product.name,
-          imageUrl:
-            "image_url" in product && typeof product.image_url === "string"
-              ? product.image_url
-              : undefined,
-          description:
-            typeof product.description === "string"
-              ? product.description
-              : typeof product.description?.text === "string"
-                ? product.description.text
-                : undefined,
-          variants: (product.variants ?? []).map((variant) => ({
-            id: variant.id,
-            label: getVariantLabel(product.name, variant),
-            sku: variant.sku,
-            priceVnd: variant.price_vnd,
-            priceVersion: variant.price_version,
-            stock: variant.stock,
-          })),
-        }))
+        .map((product: ProductResponseDto) => {
+          const description: unknown = product.description;
+          return {
+            id: product.id,
+            name: product.name,
+            imageUrl: "image_url" in product && typeof product.image_url === "string"
+              ? product.image_url : undefined,
+            description:
+              typeof description === "string"
+                ? description
+                : description && typeof description === "object" && "text" in description && typeof description.text === "string"
+                  ? description.text
+                  : undefined,
+            variants: (product.variants ?? []).map((variant) => ({
+              id: variant.id,
+              label: getVariantLabel(product.name, variant),
+              sku: variant.sku,
+              priceVnd: variant.price_vnd,
+              priceVersion: variant.price_version,
+              stock: variant.stock,
+            })),
+          };
+        })
         .filter((product) => product.variants.length > 0),
     [productsQuery.data],
   );
@@ -122,8 +125,11 @@ export function useStorefrontCatalog() {
       (combosQuery.data ?? []).map((combo: ComboResponseDto) => ({
         id: combo.id,
         name: combo.name,
+        imageUrl: "image_url" in combo && typeof combo.image_url === "string"
+          ? combo.image_url : undefined,
         priceVersion: combo.price_version,
         priceVnd: getComboPrice(combo),
+        stock: "stock" in combo && typeof combo.stock === "number" ? combo.stock : undefined,
         components: combo.components ?? [],
       })),
     [combosQuery.data],

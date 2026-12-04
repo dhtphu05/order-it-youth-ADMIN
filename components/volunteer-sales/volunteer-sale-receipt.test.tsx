@@ -115,7 +115,7 @@ describe("volunteer sale QR receipt", () => {
     await waitFor(() =>
       expect(mocks.copy).toHaveBeenCalledWith(payment.transfer_content),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Sao chép tin nhắn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sao chép lời nhắn" }));
     await waitFor(() =>
       expect(mocks.copy).toHaveBeenLastCalledWith(
         expect.stringContaining(payment.transfer_content),
@@ -146,7 +146,7 @@ describe("volunteer sale QR receipt", () => {
     const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     renderReceipt();
     await screen.findByAltText(/Mã QR thanh toán/);
-    fireEvent.click(screen.getByRole("button", { name: "Lưu ảnh QR" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tải ảnh QR" }));
     await waitFor(() => expect(download).toHaveBeenCalledOnce());
     expect(download.mock.instances[0]).toHaveAttribute("download", `QR-${receipt.code}.svg`);
   });
@@ -264,7 +264,7 @@ describe("volunteer sale QR receipt", () => {
     const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     renderReceipt();
     await screen.findByAltText(/Mã QR thanh toán/);
-    fireEvent.click(screen.getByRole("button", { name: "Lưu ảnh QR" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tải ảnh QR" }));
     await waitFor(() => expect(download).toHaveBeenCalledOnce());
     expect(download.mock.instances[0]).toHaveAttribute("download", `QR-${receipt.code}.png`);
     fireEvent.click(screen.getByRole("button", { name: "Sao chép mã đơn" }));

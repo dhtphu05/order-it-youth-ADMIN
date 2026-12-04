@@ -8,6 +8,8 @@ import { useStorefrontCatalog } from "./useStorefrontCatalog";
 
 type CatalogCombo = Omit<ComboResponseDto, "computed_price_vnd"> & {
   computed_price_vnd?: unknown;
+  stock?: number;
+  image_url?: string | null;
 };
 type CatalogProduct = ProductResponseDto & { image_url?: string | null };
 const mocks = vi.hoisted(() => ({ combos: [] as CatalogCombo[], products: [] as CatalogProduct[] }));
@@ -31,6 +33,8 @@ vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
 const makeCombo = (overrides: Partial<CatalogCombo> = {}): CatalogCombo => ({
   id: "combo-1",
   name: "Combo sẻ chia",
+  image_url: null,
+  stock: 12,
   slug: "combo-se-chia",
   pricing_type: "SUM_MINUS_PERCENT",
   list_price_vnd: 0,
@@ -109,6 +113,12 @@ describe("storefront product images", () => {
 });
 
 describe("storefront combo prices", () => {
+  it.each([0, 12, undefined])("keeps authoritative combo availability including zero: %s", (stock) => {
+    mocks.combos = [makeCombo({ stock })];
+    const { result } = renderHook(useStorefrontCatalog);
+    expect(result.current.combos[0].stock).toBe(stock);
+  });
+
   it("displays the authoritative computed price when adding a combo with a component override to the cart", () => {
     const overridden = {
       ...makeCombo().components[0],
@@ -178,7 +188,7 @@ describe("storefront combo prices", () => {
         components: [
           {
             quantity: 1,
-            variant: {
+                  variant: {
               id: "v-1",
               sku: "LE",
               price_vnd: 15005,

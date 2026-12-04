@@ -77,14 +77,14 @@
 .cardHeading svg { flex-shrink: 0; color: var(--primary, #c44000); }
 .amountLabel { margin: 28px 0 5px; text-align: center; color: var(--muted-foreground, #666369); font-size: 14px; }
 .amount { margin: 0; color: var(--foreground, #252423); font-size: clamp(36px, 4vw, 52px); line-height: 1.2; letter-spacing: -1.5px; font-weight: 750; text-align: center; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.qrFrame { display: grid; place-items: center; width: 100%; max-width: 360px; margin: 22px auto 12px; padding: 12px; background: white; border: 1px solid #e4e4e7; border-radius: 18px; }
+.qrFrame { display: grid; place-items: center; width: 100%; max-width: 360px; margin: 22px auto 12px; padding: 12px; background: white; border: 0; border-radius: 18px; }
 .qrFrameLoading { aspect-ratio: 1; }
 .qrImage { display: block; width: 100%; height: auto; }
 .qrZoomButton { display: flex; width: 100%; max-width: 360px; margin: 0 auto 14px; }
 .qrState { display: flex; align-items: center; flex-direction: column; gap: 13px; min-width: 0; color: #666369; text-align: center; }
 .qrState > svg { color: #a83b0a; }
 .qrState p { margin: 0; font-size: 14px; line-height: 1.5; }
-.bankDetails { display: flex; align-items: center; flex-direction: column; gap: 5px; padding: 20px 8px; border-top: 1px solid var(--border, #e4e4e7); text-align: center; overflow-wrap: anywhere; }
+.bankDetails { display: flex; align-items: center; flex-direction: column; gap: 5px; padding: 20px 8px; border-top: 0; text-align: center; overflow-wrap: anywhere; }
 .bankDetails p { margin: 0 0 3px; color: var(--muted-foreground, #666369); font-size: 14px; }
 .bankDetails strong { font-size: 16px; }
 .bankDetails small { color: var(--muted-foreground, #666369); font-size: 12px; }
@@ -93,7 +93,7 @@
 .outlineButton,
 .shareButton,
 .refreshButton,
-.iconButton { display: inline-flex; align-items: center; justify-content: center; min-width: 0; min-height: 48px; padding: 10px 13px; gap: 8px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; line-height: 1.4; font-weight: 650; text-align: center; white-space: normal; transition: background-color .15s, box-shadow .15s; }
+.iconButton { display: inline-flex; align-items: center; justify-content: center; min-width: 0; min-height: 48px; padding: 10px 13px; gap: 8px; border: 0; border-radius: 12px; font-size: 14px; line-height: 1.4; font-weight: 650; text-align: center; white-space: normal; transition: background-color .15s, box-shadow .15s; }
 .outlineButton svg,
 .shareButton svg,
 .refreshButton svg { flex-shrink: 0; }
@@ -101,14 +101,14 @@
 .outlineButton:hover:not(:disabled) { background: var(--secondary, #fff0e6); }
 .bankHint { margin: 15px 4px 0; color: var(--muted-foreground, #666369); font-size: 12px; line-height: 1.6; text-align: center; }
 .orderDetails { margin: 0; }
-.orderDetails > div { display: grid; grid-template-columns: minmax(85px, .5fr) minmax(0, 1fr); align-items: center; gap: 14px; padding: 11px 2px; border-bottom: 1px solid var(--border, #e4e4e7); }
+.orderDetails > div { display: grid; grid-template-columns: minmax(85px, .5fr) minmax(0, 1fr); align-items: center; gap: 14px; padding: 11px 2px; border-bottom: 0; }
 .orderDetails dt { color: var(--muted-foreground, #666369); font-size: 14px; }
 .orderDetails dd { min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 650; }
 .orderCode { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .orderCode > span { min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 14px; }
 .iconButton { width: 44px; min-height: 44px; padding: 10px; flex-shrink: 0; color: var(--receipt-ink); background: transparent; }
 .iconButton:hover { background: var(--secondary, #fff0e6); }
-.items { display: grid; gap: 14px; margin: 0 0 20px; padding: 20px 0; border-bottom: 1px solid var(--border, #e4e4e7); list-style: none; }
+.items { display: grid; gap: 14px; margin: 0 0 20px; padding: 20px 0; border-bottom: 0; list-style: none; }
 .items li { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .items li > svg { flex-shrink: 0; margin-top: 2px; }
 .items li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -144,7 +144,7 @@
 .dialogDescription { margin: 5px 0 0; color: #666369; font-size: 13px; line-height: 1.5; }
 .dialogClose { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 12px; background: #e8e7e5; color: #252423; cursor: pointer; }
 .dialogClose:focus-visible { outline: 3px solid #c44000; outline-offset: 2px; }
-.captureCard { min-width: 0; padding: 20px; border: 1px solid #e4e4e7; border-radius: 18px; background: white; color: #252423; text-align: center; }
+.captureCard { min-width: 0; padding: 20px; border: 0; border-radius: 18px; background: white; color: #252423; text-align: center; }
 .captureBrand { display: flex; align-items: center; justify-content: center; gap: 8px; color: #a83b0a; font-size: 14px; line-height: 1.4; font-weight: 650; }
 .captureBrand > svg { flex-shrink: 0; }
 .captureOrder { margin: 8px 0 0; color: #666369; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
@@ -249,7 +249,7 @@
   .payableLayout .paymentActions { grid-area: payment; margin-top: 10px; }
   .payableLayout .feedback { grid-area: feedback; }
   .payableLayout .bankHint { grid-area: hint; }
-  .payableLayout .items { grid-area: items; margin: 14px 0 0; border-top: 1px solid var(--border, #e4e4e7); border-bottom: 0; padding-bottom: 0; }
+  .payableLayout .items { grid-area: items; margin: 14px 0 0; border-top: 0; border-bottom: 0; padding-bottom: 0; }
   .payableLayout .messagePreview { grid-area: message; margin-top: 14px; }
   .payableLayout .refreshButton { grid-area: refresh; }
   .payableLayout .seller { grid-area: seller; }
@@ -278,4 +278,16 @@
 @media (prefers-reduced-motion: reduce) {
   .page button { transition: none; }
   .spinning { animation: none; }
+}
+
+.campaignLabel { display: block; margin-bottom: 10px; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+
+.heading { position: relative; padding-right: 184px; }
+.campaignArt { position: absolute; top: 4px; right: 0; width: 160px; height: 110px; overflow: hidden; border-radius: 22px; pointer-events: none; }
+.landscape { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ribbon { position: absolute; inset: auto 0 0; width: 100%; height: 42px; object-fit: cover; object-position: center; }
+@media (max-width: 639px) {
+  .heading { padding-right: 108px; }
+  .campaignArt { width: 92px; height: 88px; border-radius: 18px; }
+  .ribbon { height: 30px; }
 }

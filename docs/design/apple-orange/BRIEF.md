@@ -6,7 +6,8 @@ Hướng thiết kế: ấm áp, thân thiện và rõ ràng theo tinh thần Ap
 
 - Canvas trung tính `#f5f5f7`, surface trắng bo khoảng 24 px, shadow nhẹ, điều hướng trong mờ. Chỉ dùng viền cho ranh giới input, separator cần thiết, lựa chọn và focus.
 - Primary hiện tại **`#b83b00`** cho chữ, liên kết và nhấn thương hiệu; nút chính dùng gradient `#ce4700` → `#b93600`, chữ trắng. Chọn nền đào nhẹ; màu trạng thái có chữ đi cùng, không chỉ dựa vào màu.
-- System sans, nhịp khoảng cách rõ ràng, nội dung không tràn ngang, số tiền tabular và canh phải khi so sánh. Controls có vùng chạm tối thiểu 44 px; giữ focus bàn phím và reduced motion.
+- Be Vietnam Pro tự host (400/500/600/700), đầy đủ dấu tiếng Việt; nhịp khoảng cách rõ ràng, nội dung không tràn ngang, số tiền tabular và canh phải khi so sánh. Controls có vùng chạm tối thiểu 44 px; giữ focus bàn phím và reduced motion.
+- Giữ asset trang trí của chiến dịch ở banner và điểm nhấn nhận diện; bảng, form, giỏ và vùng QR ưu tiên thao tác. Dùng bản WebP tối ưu khi hiển thị nhỏ; giữ nguyên các file gốc.
 - Dùng lại shadcn/ui, Radix và Lucide. Dùng chung PageHeader, PublicHeader, PageState, StatusBadge, button/input/dialog và toast thay vì tạo mỗi khu vực một bộ tương tác khác nhau.
 - Desktop: dashboard có thứ bậc, đơn hàng có list/inspector, catalog/giỏ chia cột, chi tiết đội tách thành viên và quyền bán hàng. Mobile: cards dễ đọc, thao tác chính rõ, dialog có chiều cao giới hạn và cuộn.
 - Login desktop có mảng editorial ấm và form trắng; dưới `md` ẩn hero, ưu tiên form gọn. Login/biên nhận là trang công khai, không có sidebar hay menu quản trị giả.

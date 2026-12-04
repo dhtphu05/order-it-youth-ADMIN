@@ -1,0 +1,343 @@
+{
+  "application": "Next.js",
+  "data": "Local API fixtures",
+  "verifiedWidths": [
+    1440,
+    390,
+    360,
+    768
+  ],
+  "screenshotWidths": [
+    1440,
+    390
+  ],
+  "checks": [
+    {
+      "name": "TNV → QR",
+      "width": 360
+    },
+    {
+      "name": "404",
+      "width": 360
+    },
+    {
+      "name": "Đăng nhập, thống kê và lọc kỳ",
+      "width": 360
+    },
+    {
+      "name": "Đơn quản trị → xác nhận thanh toán",
+      "width": 360
+    },
+    {
+      "name": "Sản phẩm và chỉnh sửa biến thể",
+      "width": 360
+    },
+    {
+      "name": "Ủng hộ học sinh và PVCĐ",
+      "width": 360
+    },
+    {
+      "name": "Đối soát 2027, lỗi giữ dữ liệu, Escape và thành công",
+      "width": 360
+    },
+    {
+      "name": "Đội, thành viên và mã TNV",
+      "width": 360
+    },
+    {
+      "name": "Tài khoản và biểu mẫu",
+      "width": 360
+    },
+    {
+      "name": "Menu và focus bàn phím",
+      "width": 360
+    },
+    {
+      "name": "Đơn đội và đường dẫn /team",
+      "width": 360
+    },
+    {
+      "name": "Nhận đơn, chuẩn bị, bàn giao và nhãn giao tận nơi",
+      "width": 360
+    },
+    {
+      "name": "404",
+      "width": 768
+    },
+    {
+      "name": "Đăng nhập, thống kê và lọc kỳ",
+      "width": 768
+    },
+    {
+      "name": "Đơn quản trị → xác nhận thanh toán",
+      "width": 768
+    },
+    {
+      "name": "Sản phẩm và chỉnh sửa biến thể",
+      "width": 768
+    },
+    {
+      "name": "Ủng hộ học sinh và PVCĐ",
+      "width": 768
+    },
+    {
+      "name": "Đối soát 2027, lỗi giữ dữ liệu, Escape và thành công",
+      "width": 768
+    },
+    {
+      "name": "Đội, thành viên và mã TNV",
+      "width": 768
+    },
+    {
+      "name": "Tài khoản và biểu mẫu",
+      "width": 768
+    },
+    {
+      "name": "Menu và focus bàn phím",
+      "width": 768
+    },
+    {
+      "name": "Đơn đội và đường dẫn /team",
+      "width": 768
+    },
+    {
+      "name": "Nhận đơn, chuẩn bị, bàn giao và nhãn giao tận nơi",
+      "width": 768
+    },
+    {
+      "name": "TNV → QR",
+      "width": 1440
+    },
+    {
+      "name": "404",
+      "width": 1440
+    },
+    {
+      "name": "Đăng nhập, thống kê và lọc kỳ",
+      "width": 1440
+    },
+    {
+      "name": "Đơn quản trị → xác nhận thanh toán",
+      "width": 1440
+    },
+    {
+      "name": "Sản phẩm và chỉnh sửa biến thể",
+      "width": 1440
+    },
+    {
+      "name": "Ủng hộ học sinh và PVCĐ",
+      "width": 1440
+    },
+    {
+      "name": "Đối soát 2027, lỗi giữ dữ liệu, Escape và thành công",
+      "width": 1440
+    },
+    {
+      "name": "Đội, thành viên và mã TNV",
+      "width": 1440
+    },
+    {
+      "name": "Tài khoản và biểu mẫu",
+      "width": 1440
+    },
+    {
+      "name": "Đơn đội và đường dẫn /team",
+      "width": 1440
+    },
+    {
+      "name": "Nhận đơn, chuẩn bị, bàn giao và nhãn giao tận nơi",
+      "width": 1440
+    },
+    {
+      "name": "Biểu mẫu sản phẩm, đội, tài khoản và ủng hộ học sinh",
+      "width": 1440
+    },
+    {
+      "name": "Cấp mã một lần, ẩn mã và thu hồi",
+      "width": 1440
+    },
+    {
+      "name": "Phân công người phụ trách",
+      "width": 1440
+    },
+    {
+      "name": "Trang lỗi và lối về trang chủ",
+      "width": 1440
+    },
+    {
+      "name": "TNV → QR",
+      "width": 390
+    },
+    {
+      "name": "404",
+      "width": 390
+    },
+    {
+      "name": "Đăng nhập, thống kê và lọc kỳ",
+      "width": 390
+    },
+    {
+      "name": "Đơn quản trị → xác nhận thanh toán",
+      "width": 390
+    },
+    {
+      "name": "Sản phẩm và chỉnh sửa biến thể",
+      "width": 390
+    },
+    {
+      "name": "Ủng hộ học sinh và PVCĐ",
+      "width": 390
+    },
+    {
+      "name": "Đối soát 2027, lỗi giữ dữ liệu, Escape và thành công",
+      "width": 390
+    },
+    {
+      "name": "Đội, thành viên và mã TNV",
+      "width": 390
+    },
+    {
+      "name": "Tài khoản và biểu mẫu",
+      "width": 390
+    },
+    {
+      "name": "Menu và focus bàn phím",
+      "width": 390
+    },
+    {
+      "name": "Đơn đội và đường dẫn /team",
+      "width": 390
+    },
+    {
+      "name": "Nhận đơn, chuẩn bị, bàn giao và nhãn giao tận nơi",
+      "width": 390
+    },
+    {
+      "name": "Biểu mẫu sản phẩm, đội, tài khoản và ủng hộ học sinh",
+      "width": 390
+    },
+    {
+      "name": "Cấp mã một lần, ẩn mã và thu hồi",
+      "width": 390
+    },
+    {
+      "name": "Phân công người phụ trách",
+      "width": 390
+    },
+    {
+      "name": "Trang lỗi và lối về trang chủ",
+      "width": 390
+    },
+    {
+      "name": "Trạng thái kiểm tra phiên",
+      "width": 1440
+    },
+    {
+      "name": "Trạng thái kiểm tra phiên",
+      "width": 390
+    },
+    {
+      "name": "Đối soát thử lại sau 503, rỗng và mở hộp thoại",
+      "width": 1440
+    },
+    {
+      "name": "Đối soát thử lại sau 503, rỗng và mở hộp thoại",
+      "width": 390
+    },
+    {
+      "name": "TNV → QR",
+      "width": 768
+    },
+    {
+      "name": "QR hiển thị, mở lớn và tải đúng PNG",
+      "width": 1440
+    },
+    {
+      "name": "QR hiển thị, mở lớn và tải đúng PNG",
+      "width": 390
+    },
+    {
+      "name": "QR hiển thị, mở lớn và tải đúng PNG",
+      "width": 360
+    },
+    {
+      "name": "QR hiển thị, mở lớn và tải đúng PNG",
+      "width": 768
+    }
+  ],
+  "screenshots": [
+    "404-1440.png",
+    "404-390.png",
+    "admin-campaign-1440.png",
+    "admin-campaign-390.png",
+    "admin-campaign-empty-1440.png",
+    "admin-campaign-empty-390.png",
+    "admin-campaign-error-1440.png",
+    "admin-campaign-error-390.png",
+    "admin-menu-390.png",
+    "admin-order-action-1440.png",
+    "admin-order-action-390.png",
+    "admin-order-detail-1440.png",
+    "admin-order-detail-390.png",
+    "admin-orders-1440.png",
+    "admin-orders-390.png",
+    "admin-product-form-1440.png",
+    "admin-product-form-390.png",
+    "admin-product-variants-1440.png",
+    "admin-product-variants-390.png",
+    "admin-products-1440.png",
+    "admin-products-390.png",
+    "admin-reconciliation-1440.png",
+    "admin-reconciliation-390.png",
+    "admin-statistics-1440.png",
+    "admin-statistics-390.png",
+    "admin-student-confirmation-1440.png",
+    "admin-student-confirmation-390.png",
+    "admin-student-donations-1440.png",
+    "admin-student-donations-390.png",
+    "admin-team-code-1440.png",
+    "admin-team-code-390.png",
+    "admin-team-detail-1440.png",
+    "admin-team-detail-390.png",
+    "admin-team-form-1440.png",
+    "admin-team-form-390.png",
+    "admin-team-member-form-1440.png",
+    "admin-team-member-form-390.png",
+    "admin-teams-1440.png",
+    "admin-teams-390.png",
+    "admin-user-form-1440.png",
+    "admin-user-form-390.png",
+    "admin-users-1440.png",
+    "admin-users-390.png",
+    "comparison-1440.png",
+    "comparison-390.png",
+    "login-1440.png",
+    "login-390.png",
+    "route-error-1440.png",
+    "route-error-390.png",
+    "session-check-1440.png",
+    "session-check-390.png",
+    "team-deliveries-mine-1440.png",
+    "team-deliveries-mine-390.png",
+    "team-deliveries-unassigned-1440.png",
+    "team-deliveries-unassigned-390.png",
+    "team-delivery-home-1440.png",
+    "team-delivery-home-390.png",
+    "team-delivery-pickup-1440.png",
+    "team-delivery-pickup-390.png",
+    "team-order-assignment-1440.png",
+    "team-order-assignment-390.png",
+    "team-order-detail-1440.png",
+    "team-order-detail-390.png",
+    "team-orders-1440.png",
+    "team-orders-390.png",
+    "volunteer-entry-1440.png",
+    "volunteer-entry-390.png",
+    "volunteer-qr-1440.png",
+    "volunteer-qr-390.png",
+    "volunteer-qr-expanded-1440.png",
+    "volunteer-qr-expanded-390.png",
+    "volunteer-review-1440.png",
+    "volunteer-review-390.png"
+  ]
+}

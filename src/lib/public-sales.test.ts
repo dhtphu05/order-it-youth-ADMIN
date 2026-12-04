@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  getPublicSaleMessage,
   loadPublicSaleReceipt,
   publicSaleReceiptKey,
   savePublicSaleReceipt,
@@ -62,6 +63,13 @@ describe("public sale API", () => {
 });
 
 describe("public sale receipt storage", () => {
+  it("includes the official campaign name and payment details in the customer message", () => {
+    const message = getPublicSaleMessage(result.payment);
+    expect(message).toContain("Dệt Nắng Miền Quế");
+    expect(message).toContain("50.000đ");
+    expect(message).toContain(result.payment.transfer_content);
+  });
+
   it("persists an explicit receipt without the seller code or extra server fields", () => {
     savePublicSaleReceipt({
       ...result,

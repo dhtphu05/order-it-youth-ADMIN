@@ -2,7 +2,7 @@
 
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { formatVnd, type CartItem } from "@/src/lib/quick-order";
-import type { StorefrontProduct } from "@/src/lib/hooks/useStorefrontCatalog";
+import type { StorefrontCombo, StorefrontProduct } from "@/src/lib/hooks/useStorefrontCatalog";
 import styles from "./sale-cart.module.css";
 
 interface SaleCartProps {
@@ -10,6 +10,7 @@ interface SaleCartProps {
   disabled: boolean;
   onQuantity: (index: number, quantity: number) => void;
   products?: StorefrontProduct[];
+  combos?: StorefrontCombo[];
 }
 
 export function SaleCart({
@@ -17,6 +18,7 @@ export function SaleCart({
   disabled,
   onQuantity,
   products = [],
+  combos = [],
 }: SaleCartProps) {
   return (
     <section className={styles.cart} aria-labelledby="sale-cart-title">
@@ -50,9 +52,9 @@ export function SaleCart({
               product && item.productName.startsWith(`${product.name} – `)
                 ? item.productName.slice(product.name.length + 3)
                 : undefined;
-            const stock = product?.variants.find(
-              (variant) => variant.id === item.variant_id,
-            )?.stock;
+            const stock = item.type === "COMBO"
+              ? combos.find((combo) => combo.id === item.combo_id)?.stock
+              : product?.variants.find((variant) => variant.id === item.variant_id)?.stock;
             return (
               <li
                 className={styles.cartItem}
@@ -64,6 +66,9 @@ export function SaleCart({
                   <span>
                     {item.quantity} × {formatVnd(item.clientPriceVnd)}
                   </span>
+                  {stock !== undefined && item.quantity > stock && (
+                    <span className={styles.stockNote}>{stock <= 0 ? "Hết hàng" : `Chỉ còn ${stock}`}</span>
+                  )}
                 </div>
                 <div className={styles.cartItemActions}>
                   <div className={styles.quantityControls}>
