@@ -11,14 +11,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useTeamOrdersList, type TeamOrder } from '@/src/lib/hooks/useTeamOrders';
 import { useTeamStats } from '@/src/lib/hooks/useTeamStats';
 import { getStatsRangeDates, type StatsRange } from '@/src/lib/utils/stats-range';
-import { formatCurrency, formatDateTime, statusLabel } from '@/src/lib/utils/team-operations';
+import { formatCurrency, formatDateTime, getOrderAssigneeName, statusLabel } from '@/src/lib/utils/team-operations';
 
 const PAGE_SIZE = 20;
 const controlClass = 'min-h-11 w-full rounded-2xl border-0 bg-background px-4 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-ring';
 
 function MobileOrder({ order }: { order: TeamOrder }) {
     return (
-        <article className="surface group space-y-2.5 p-4 transition-colors focus-within:bg-primary/8 sm:p-5">
+        <article className="surface order-card group space-y-2.5 p-4 transition-colors focus-within:bg-primary/8 sm:p-5">
             <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 min-w-0 items-center break-all text-base font-bold tracking-tight text-slate-950 underline-offset-4 hover:text-primary hover:underline">{order.code}</Link>
@@ -26,7 +26,8 @@ function MobileOrder({ order }: { order: TeamOrder }) {
                 </div>
                 <p className="shrink-0 text-base font-bold tracking-tight tabular-nums text-primary sm:text-lg">{formatCurrency(order.grand_total_vnd)}</p>
             </div>
-            <p className="flex min-w-0 items-center gap-2.5 text-[15px] text-slate-800"><UserRound className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="break-words">{order.full_name || 'Chưa có tên khách hàng'}</span></p>
+            <p className="flex min-w-0 items-center gap-2.5 text-[15px] text-slate-800"><UserRound className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="line-clamp-2 min-w-0 break-words" title={order.full_name}>{order.full_name || 'Chưa có tên khách hàng'}</span></p>
+            <p className="flex min-w-0 items-start gap-2 text-sm text-slate-500"><span className="shrink-0">Người phụ trách:</span><span className="line-clamp-2 min-w-0 break-words font-medium text-slate-800" title={getOrderAssigneeName(order)}>{getOrderAssigneeName(order)}</span></p>
             <a href={`tel:${order.phone}`} className="-my-1 inline-flex min-h-11 items-center gap-2.5 text-[15px] text-slate-800 underline-offset-4 hover:text-primary hover:underline"><Phone className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />{order.phone}</a>
             {order.note && <p className="line-clamp-1 text-xs text-slate-500">Ghi chú: {order.note}</p>}
             <div className="flex items-center justify-between gap-2 pt-1">
@@ -112,18 +113,20 @@ export default function TeamOrdersPage() {
                     <>
                         <div className="grid gap-3.5 lg:hidden">{orders.map((order) => <MobileOrder key={order.code} order={order} />)}</div>
                         <div className="hidden overflow-x-auto lg:block">
-                            <table className="data-table w-full text-left text-sm">
+                            <table className="data-table order-table w-full min-w-[1200px] table-fixed text-left text-sm">
                                 <caption className="sr-only">Đơn hàng của đội, trạng thái thanh toán và thông tin nhận hàng</caption>
-                                <thead className="text-xs text-slate-600"><tr><th scope="col" className="px-5 py-3">Đơn hàng</th><th scope="col" className="px-4 py-3">Khách hàng</th><th scope="col" className="px-4 py-3">Thanh toán</th><th scope="col" className="px-4 py-3">Trạng thái đơn</th><th scope="col" className="px-4 py-3">Nhận hàng</th><th scope="col" className="table-money px-4 py-3 text-right">Tổng tiền</th><th scope="col" className="px-5 py-3"><span className="sr-only">Thao tác</span></th></tr></thead>
-                                <tbody className="divide-y divide-slate-100">{orders.map((order) => (
+                                <colgroup><col style={{ width: 176 }} /><col style={{ width: 192 }} /><col style={{ width: 160 }} /><col style={{ width: 160 }} /><col style={{ width: 152 }} /><col style={{ width: 156 }} /><col style={{ width: 144 }} /><col style={{ width: 60 }} /></colgroup>
+                                <thead className="text-xs text-slate-600"><tr><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Đơn hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Khách hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Người phụ trách</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Thanh toán</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Trạng thái đơn</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Nhận hàng</th><th scope="col" className="table-money whitespace-nowrap px-4 py-3 text-right align-middle">Tổng tiền</th><th scope="col" className="table-action whitespace-nowrap px-2 py-3 text-center align-middle"><span className="sr-only">Thao tác</span></th></tr></thead>
+                                <tbody>{orders.map((order) => (
                                     <tr key={order.code} className="transition-colors hover:bg-primary/5 focus-within:bg-primary/5">
-                                        <td className="px-5 py-3"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 items-center font-mono font-semibold text-primary hover:underline">{order.code}</Link><p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p></td>
-                                        <td className="max-w-60 px-4 py-3"><p className="font-medium text-slate-900">{order.full_name}</p><a href={`tel:${order.phone}`} className="inline-flex min-h-11 items-center text-slate-500 hover:text-primary">{order.phone}</a>{order.note && <p className="line-clamp-1 text-xs text-slate-500" title={order.note}>{order.note}</p>}</td>
-                                        <td className="px-4 py-3"><StatusBadge status={order.payment_status} kind="payment" /></td>
-                                        <td className="px-4 py-3"><StatusBadge status={order.order_status} kind="order" /></td>
-                                        <td className="px-4 py-3 text-slate-600">{order.fulfillment_type === 'DELIVERY' ? 'Giao tận nơi' : 'Nhận tại trường'}{order.shipment?.status && <div className="mt-2"><StatusBadge status={order.shipment.status} kind="shipment" label={statusLabel(order.shipment.status, order.fulfillment_type)} /></div>}</td>
-                                        <td className="table-money whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td>
-                                        <td className="px-5 py-3"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} aria-label={`Xem đơn ${order.code}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-primary/8 hover:text-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Link></td>
+                                        <td className="px-4 py-3 text-left align-middle"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 items-center break-all font-mono font-semibold text-primary hover:underline">{order.code}</Link><p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p></td>
+                                        <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-900" title={order.full_name}>{order.full_name}</p><a href={`tel:${order.phone}`} className="inline-flex min-h-11 items-center text-slate-500 hover:text-primary">{order.phone}</a>{order.note && <p className="line-clamp-1 text-xs text-slate-500" title={order.note}>{order.note}</p>}</td>
+                                        <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-800" title={getOrderAssigneeName(order)}>{getOrderAssigneeName(order)}</p></td>
+                                        <td className="px-4 py-3 text-left align-middle"><StatusBadge status={order.payment_status} kind="payment" /></td>
+                                        <td className="px-4 py-3 text-left align-middle"><StatusBadge status={order.order_status} kind="order" /></td>
+                                        <td className="px-4 py-3 text-left align-middle text-slate-600">{order.fulfillment_type === 'DELIVERY' ? 'Giao tận nơi' : 'Nhận tại trường'}{order.shipment?.status && <div className="mt-2"><StatusBadge status={order.shipment.status} kind="shipment" label={statusLabel(order.shipment.status, order.fulfillment_type)} /></div>}</td>
+                                        <td className="table-money whitespace-nowrap px-4 py-3 text-right align-middle font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td>
+                                        <td className="table-action px-2 py-3 text-center align-middle"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} aria-label={`Xem đơn ${order.code}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-primary/8 hover:text-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Link></td>
                                     </tr>
                                 ))}</tbody>
                             </table>
@@ -137,7 +140,7 @@ export default function TeamOrdersPage() {
                 <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-[24px] px-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5"><span className="rounded-2xl bg-primary/8 p-2.5 text-primary"><BarChart3 className="h-5 w-5" aria-hidden="true" /></span><span className="flex-1"><span className="block font-semibold text-slate-900">Hiệu suất của đội</span><span className="text-sm text-slate-500">Mở để xem thống kê theo thời gian</span></span><ChevronDown className="h-5 w-5 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
                 <div className="space-y-5 border-t border-slate-100 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center gap-2"><span className="mr-2 text-sm font-medium text-slate-600">Khoảng thống kê</span>{(['7d', '30d'] as const).map((value) => <Button key={value} variant={range === value ? 'default' : 'outline'} aria-pressed={range === value} className={`min-h-11 ${range === value ? 'bg-primary hover:bg-primary/90' : ''}`} onClick={() => setRange(value)}>{value === '7d' ? '7 ngày gần đây' : '30 ngày gần đây'}</Button>)}</div>
-                    {stats.isError ? <div role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">Không thể tải thống kê. <Button variant="ghost" className="min-h-11 text-rose-700" onClick={() => void stats.refetch()}>Thử lại</Button></div> : stats.isLoading ? <p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải thống kê…</p> : <>
+                    {stats.isError ? <div role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-700">Không thể tải thống kê. <Button variant="ghost" className="min-h-11 text-rose-700" onClick={() => void stats.refetch()} disabled={stats.isFetching}>{stats.isFetching ? 'Đang thử lại…' : 'Thử lại'}</Button></div> : stats.isLoading ? <p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải thống kê…</p> : <>
                         <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">{statsCards.map(([label, value]) => <div key={label} className="surface-inset p-4"><p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-2 break-words text-xl font-semibold tabular-nums text-primary">{value}</p></div>)}</div>
                         <p className="text-xs text-slate-500">Tỷ lệ hoàn tất = đơn hoàn tất / tổng số đơn trong kỳ. Doanh thu chỉ tính đơn đã thanh toán. Bộ lọc danh sách không áp dụng cho thống kê này.</p>
                         <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_1fr]">

@@ -1,10 +1,12 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { customInstance } from '@/lib/api/custom-instance';
 import { getTeamOverview } from '@/src/lib/utils/team-operations';
 import {
-    useTeamStatisticsControllerGetMyTeamStats,
-    useTeamStatisticsControllerGetTeamDailyStats,
+    getTeamStatisticsControllerGetMyTeamStatsQueryKey,
+    getTeamStatisticsControllerGetTeamDailyStatsQueryKey,
 } from '@/lib/api/generated/endpoints/orderITYouthAdminAPI';
 
 export type TeamStatsParams = {
@@ -43,8 +45,16 @@ export interface TeamDailyStatItem {
 }
 
 export function useTeamStats(params: TeamStatsParams) {
-    const statsQuery = useTeamStatisticsControllerGetMyTeamStats<TeamStatsResponse>(params);
-    const dailyQuery = useTeamStatisticsControllerGetTeamDailyStats<TeamDailyStatItem[]>(params);
+    const statsQuery = useQuery({
+        queryKey: getTeamStatisticsControllerGetMyTeamStatsQueryKey(params),
+        queryFn: ({ signal }) => customInstance<TeamStatsResponse>({ url: '/api/team/statistics', params, signal, timeout: 15_000 }),
+        retry: false,
+    });
+    const dailyQuery = useQuery({
+        queryKey: getTeamStatisticsControllerGetTeamDailyStatsQueryKey(params),
+        queryFn: ({ signal }) => customInstance<TeamDailyStatItem[]>({ url: '/api/team/statistics/daily', params, signal, timeout: 15_000 }),
+        retry: false,
+    });
 
     const teams = Array.isArray(statsQuery.data?.teams) ? statsQuery.data?.teams ?? [] : [];
 
