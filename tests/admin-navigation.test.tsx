@@ -64,7 +64,7 @@ describe("admin navigation", () => {
     const destinations = [
       ["Tổng quan", "/admin?tab=statistics"],
       ["Đơn hàng", "/admin?tab=orders"],
-      ["Ủng hộ", "/admin?tab=donations"],
+      ["Ủng hộ học sinh", "/admin?tab=donations"],
       ["Ủng hộ 2027", "/admin/campaigns/2027/donations"],
       ["Sản phẩm", "/admin?tab=products"],
       ["Đội bán hàng", "/admin/teams"],
@@ -146,7 +146,7 @@ describe("admin navigation", () => {
 
   it.each([
     ["/admin", "tab=statistics", "Tổng quan"],
-    ["/admin", "tab=donations", "Ủng hộ"],
+    ["/admin", "tab=donations", "Ủng hộ học sinh"],
     ["/admin", "tab=products", "Sản phẩm"],
     ["/admin/teams", "tab=orders", "Đội bán hàng"],
     ["/admin/teams/team-1", "", "Đội bán hàng"],

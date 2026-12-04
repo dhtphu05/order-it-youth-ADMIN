@@ -29,6 +29,8 @@ vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
 const intent: PaymentIntentResponseDto = {
   order_code: "IT-001",
   payment_status: "PENDING",
+  order_status: "CREATED",
+  is_public_sale: false,
   amount_vnd: 50000,
   transfer_content: "IT-001",
   bank: { bank_code: "VCB", account_no: "123456789", account_name: "IT Youth" },

@@ -18,6 +18,7 @@ import { AdminOrderDetailContent } from "./admin-order-detail-content";
 import { Input } from "@/components/ui/input";
 import { AdminOrderMobileList } from "./admin-order-mobile-list";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -346,26 +347,18 @@ export function AdminOrders() {
   );
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)] xl:items-start">
-      <div className="min-w-0 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-              Đơn hàng
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Theo dõi thanh toán và điều phối giao hàng.
-            </p>
-          </div>
+    <div className="min-w-0 space-y-5">
+      <PageHeader title="Đơn hàng" actions={
           <Button asChild>
             <Link href="/">
               <Plus aria-hidden="true" />
               Tạo đơn
             </Link>
           </Button>
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Lọc nhanh thanh toán">
+      } />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] xl:items-start">
+      <div className="min-w-0 space-y-3">
+        <div role="group" className="flex flex-wrap gap-2" aria-label="Lọc nhanh thanh toán">
           {(
             [
               { value: "all", label: "Tất cả" },
@@ -378,15 +371,15 @@ export function AdminOrders() {
               variant={statusFilter === option.value ? "secondary" : "outline"}
               aria-pressed={statusFilter === option.value}
               onClick={() => handleStatusChange(option.value)}
-              className="rounded-2xl px-5"
+              className="px-3 aria-pressed:bg-[var(--forest)] aria-pressed:text-white"
             >
               {option.label}
             </Button>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[200px] flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-44 flex-1">
             <Search
               aria-hidden="true"
               className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
@@ -440,10 +433,10 @@ export function AdminOrders() {
             onRetry={() => refetchOrders()}
             onOpen={openDetailModal}
           />
-          <div className="hidden overflow-x-auto p-2 md:block sm:p-3">
+          <div className="hidden overflow-x-auto p-2 md:block">
             <table
               aria-label="Danh sách đơn hàng"
-              className="data-table w-full min-w-[640px] table-fixed [&_th]:px-2 [&_td]:px-2 [&_td]:py-4"
+              className="data-table w-full min-w-[550px] table-fixed [&_th]:px-2 [&_td]:px-2 [&_td]:py-3"
             >
               <colgroup>
                 <col style={{ width: "18%" }} />
@@ -593,17 +586,18 @@ export function AdminOrders() {
         <aside
           role="region"
           aria-labelledby="order-inspector-title"
-          className="surface min-w-0 space-y-5 p-5 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7.5rem)] xl:overflow-y-auto 2xl:p-6"
+          className="surface work-card min-w-0 space-y-4 p-4 xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto"
         >
           <h2
             id="order-inspector-title"
-            className="text-xl font-semibold tracking-tight text-slate-900"
+            className="font-display text-2xl font-bold"
           >
             Chi tiết đơn hàng
           </h2>
           {detailContent}
         </aside>
       )}
+      </div>
 
       <Dialog
         open={!isWide && showDetailModal}

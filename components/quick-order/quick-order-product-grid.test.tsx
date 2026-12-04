@@ -36,11 +36,13 @@ const combo: StorefrontCombo = {
   components: [
     {
       quantity: 2,
-      variant: { id: "v1", sku: "AO_NHO", price_vnd: 25000, price_version: 3 },
+      unit_price_override_vnd: null,
+      variant: { id: "v1", sku: "AO_NHO", price_vnd: 25000, price_version: 3, stock: 5 },
     },
     {
       quantity: 1,
-      variant: { id: "other", sku: "Tặng kèm", price_vnd: 0, price_version: 1 },
+      unit_price_override_vnd: null,
+      variant: { id: "other", sku: "Tặng kèm", price_vnd: 0, price_version: 1, stock: 5 },
     },
   ],
 };

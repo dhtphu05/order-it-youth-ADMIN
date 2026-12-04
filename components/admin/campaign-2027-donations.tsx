@@ -80,6 +80,12 @@ export function AdminCampaign2027Donations() {
   const pending = records.filter((record) => record.status === "PENDING");
   const summaries = [
     {
+      label: "Tổng ghi nhận",
+      value: donationCurrency.format(records.reduce((sum, record) => sum + record.amount, 0)),
+      detail: "Theo bộ lọc đang áp dụng",
+      icon: HeartHandshake,
+    },
+    {
       label: "Đã đối soát · trang này",
       value: donationCurrency.format(
         confirmed.reduce((sum, record) => sum + record.amount, 0),
@@ -94,12 +100,6 @@ export function AdminCampaign2027Donations() {
       ),
       detail: `${pending.length} khoản cần kiểm tra sao kê`,
       icon: Clock3,
-    },
-    {
-      label: "Khoản ủng hộ · trang này",
-      value: String(records.length),
-      detail: "Theo bộ lọc đang áp dụng",
-      icon: HeartHandshake,
     },
   ];
   const reconcileAction = (donation: Campaign2027Donation) =>
@@ -153,12 +153,12 @@ export function AdminCampaign2027Donations() {
 
       <section
         aria-label="Chỉ số khoản ủng hộ trên trang hiện tại"
-        className="grid grid-cols-2 gap-3 [&>*:last-child]:col-span-2 sm:grid-cols-3 sm:gap-4 sm:[&>*:last-child]:col-span-1"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
       >
         {summaries.map(({ label, value, detail, icon: Icon }) => (
           <div
             key={label}
-            className="surface flex min-w-0 items-start gap-3 p-3 sm:p-5"
+            className="surface flex min-w-0 items-start gap-3 p-3 first:bg-secondary sm:p-5"
           >
             <span className="hidden size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary sm:flex">
               <Icon className="size-5" aria-hidden="true" />
@@ -176,8 +176,7 @@ export function AdminCampaign2027Donations() {
         ))}
       </section>
       <p className="-mt-2 text-xs leading-5 text-muted-foreground">
-        Chỉ tính các bản ghi trên trang danh sách hiện tại; không phải tổng của
-        toàn chiến dịch.
+        Các chỉ số tính trên trang kết quả hiện tại.
       </p>
 
       <div className="surface overflow-hidden">

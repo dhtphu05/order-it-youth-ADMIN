@@ -82,10 +82,10 @@
 .cartTotal > span { font-size: 14px; font-weight: 600; }
 .cartTotal strong { min-width: 0; color: var(--primary); font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.7px; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
 .checkoutBar { padding: 0 22px 22px; }
-.submitButton { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-width: 0; min-height: 52px; padding: 13px 16px; border: 0; border-radius: 8px; background: #ad3f2e; color: #fffdf8; font-size: 16px; font-weight: 650; line-height: 1.4; }
+.submitButton { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-width: 0; min-height: 52px; padding: 13px 16px; border: 0; border-radius: 8px; background: var(--brick); color: #fffdf8; font-size: 16px; font-weight: 650; line-height: 1.4; }
 .submitButton > svg { flex-shrink: 0; }
 .submitButton > span { min-width: 0; overflow-wrap: anywhere; }
-.submitButton:hover:not(:disabled) { background: #923323; }
+.submitButton:hover:not(:disabled) { background: var(--brick-hover); }
 .submitButton:disabled { color: #697064; background: #e8e5d8; }
 .totalHint { margin: 10px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; text-align: center; }
 .bottomNote { margin: 28px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.6; text-align: center; }

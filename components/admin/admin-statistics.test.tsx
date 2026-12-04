@@ -233,7 +233,7 @@ describe("admin statistics", () => {
     query.data = populated;
     render(<AdminStatistics />);
     expect(
-      screen.getByRole("heading", { name: "Tổng quan hoạt động" }),
+      screen.getByRole("heading", { name: "Tổng quan chiến dịch" }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "7 ngày" })).toHaveAttribute(
       "aria-pressed",

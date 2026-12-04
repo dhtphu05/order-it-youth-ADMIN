@@ -6,7 +6,6 @@ import { useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import {
   ArrowLeft,
-  ChevronRight,
   ChevronDown,
   CalendarDays,
   ShieldCheck,
@@ -22,6 +21,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { toast } from "@/components/ui/use-toast";
 import {
   Dialog,
@@ -182,9 +182,17 @@ export default function AdminTeamDetailPage() {
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-2 text-sm text-slate-500"><Link href="/admin/teams" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg hover:text-primary"><ArrowLeft className="size-4" aria-hidden="true" />Danh sách đội</Link><ChevronRight className="size-3.5 shrink-0" aria-hidden="true" /><span aria-current="page" className="truncate text-slate-700">{team.name}</span></nav>
       <section className="space-y-5" aria-label="Hồ sơ đội">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5"><span className="flex size-16 shrink-0 items-center justify-center rounded-[20px] bg-primary/10 text-2xl font-bold tracking-tight text-primary">{initials(team.name)}</span><div className="min-w-0 flex-1"><PageHeader title={team.name} eyebrow="Đội bán hàng" description={<span>Mã đội: <code className="font-semibold text-slate-700">{team.code}</code></span>} actions={<><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${team.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{team.isActive ? "Đang hoạt động" : "Ngừng hoạt động"}</span><Button variant="outline" size="icon" onClick={() => void teamQuery.refetch()} disabled={teamQuery.isFetching} aria-label="Làm mới thông tin đội"><RefreshCw className={teamQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" /></Button></>} /></div></div>
+        <PageHeader
+          title={team.name}
+          eyebrow="Đội bán hàng"
+          description={<>Mã đội <code className="font-semibold">{team.code}</code></>}
+          actions={<>
+            <Button asChild variant="outline"><Link href="/admin/teams"><ArrowLeft aria-hidden="true" />Danh sách đội</Link></Button>
+            <StatusBadge status={team.isActive ? "ACTIVE" : "INACTIVE"} label={team.isActive ? "Đang hoạt động" : "Ngừng hoạt động"} />
+            <Button variant="outline" size="icon" onClick={() => void teamQuery.refetch()} disabled={teamQuery.isFetching} aria-label="Làm mới thông tin đội"><RefreshCw className={teamQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" /></Button>
+          </>}
+        />
         <div className="grid grid-cols-3 gap-2 sm:gap-3"><p className="surface flex flex-col items-center justify-center gap-2 px-2 py-3 text-center text-xs font-semibold text-slate-700 sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:py-4 sm:text-left sm:text-sm"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/8 text-primary"><Users className="size-5" aria-hidden="true" /></span>{members.length} thành viên</p><p className="surface flex flex-col items-center justify-center gap-2 px-2 py-3 text-center text-xs font-semibold text-slate-700 sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:py-4 sm:text-left sm:text-sm"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/8 text-primary"><ShieldCheck className="size-5" aria-hidden="true" /></span>{managers} trưởng đội</p><p className="surface flex flex-col items-center justify-center gap-2 px-2 py-3 text-center text-xs font-semibold text-slate-700 sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:py-4 sm:text-left sm:text-sm"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/8 text-primary"><UserRound className="size-5" aria-hidden="true" /></span>{staff} nhân viên</p></div>
       </section>
       {successMessage && <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{successMessage}</p>}

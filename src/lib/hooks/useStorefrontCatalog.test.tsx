@@ -6,7 +6,7 @@ import { SaleCart } from "@/components/volunteer-sales/sale-cart";
 import type { CartItem } from "@/src/lib/quick-order";
 import { useStorefrontCatalog } from "./useStorefrontCatalog";
 
-type CatalogCombo = ComboResponseDto & { computed_price_vnd?: unknown };
+type CatalogCombo = Omit<ComboResponseDto, "computed_price_vnd"> & { computed_price_vnd?: unknown };
 const mocks = vi.hoisted(() => ({ combos: [] as CatalogCombo[] }));
 vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
   useProductsControllerListProducts: () => ({
@@ -28,6 +28,9 @@ vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
 const makeCombo = (overrides: Partial<CatalogCombo> = {}): CatalogCombo => ({
   id: "combo-1",
   name: "Combo sẻ chia",
+  image_url: null,
+  cover_image_url: null,
+  stock: 12,
   slug: "combo-se-chia",
   pricing_type: "SUM_MINUS_PERCENT",
   list_price_vnd: 0,
@@ -37,11 +40,13 @@ const makeCombo = (overrides: Partial<CatalogCombo> = {}): CatalogCombo => ({
   components: [
     {
       quantity: 2,
-      variant: { id: "v-1", sku: "TRA", price_vnd: 30000, price_version: 1 },
+      unit_price_override_vnd: null,
+      variant: { id: "v-1", sku: "TRA", price_vnd: 30000, price_version: 1, stock: 24 },
     },
     {
       quantity: 1,
-      variant: { id: "v-2", sku: "BANH", price_vnd: 10000, price_version: 1 },
+      unit_price_override_vnd: null,
+      variant: { id: "v-2", sku: "BANH", price_vnd: 10000, price_version: 1, stock: 24 },
     },
   ],
   ...overrides,
@@ -150,11 +155,13 @@ describe("storefront combo prices", () => {
         components: [
           {
             quantity: 1,
+            unit_price_override_vnd: null,
             variant: {
               id: "v-1",
               sku: "LE",
               price_vnd: 15005,
               price_version: 1,
+              stock: 24,
             },
           },
         ],

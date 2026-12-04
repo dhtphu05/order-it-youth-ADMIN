@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { isAxiosError } from 'axios';
-import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, HeartHandshake, Loader2, LockKeyhole, Mail } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, Loader2, LockKeyhole, Mail } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,21 +64,16 @@ export default function AdminLoginPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <PublicHeader actions={<span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-primary">Nội bộ</span>} />
-      <main className="flex flex-1 items-center px-4 py-5 sm:px-8 sm:py-12">
-        <div className="surface mx-auto grid w-full max-w-5xl overflow-hidden md:grid-cols-2">
-          <section aria-labelledby="login-story-title" className="relative isolate hidden min-w-0 flex-col justify-center overflow-hidden bg-[linear-gradient(145deg,#fffaf5_0%,#fff2e5_100%)] px-7 py-9 sm:px-10 md:flex md:min-h-[560px] md:py-14 lg:px-12">
-            <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -left-36 -z-10 h-72 w-[140%] rotate-12 rounded-[50%] bg-[#ffe3c9]" />
-            <div aria-hidden="true" className="pointer-events-none absolute -bottom-56 -right-40 -z-10 h-72 w-[150%] -rotate-12 rounded-[50%] bg-[#ffedda]" />
-            <HeartHandshake className="mb-6 size-16 text-primary sm:size-20 md:mb-9 md:size-28" strokeWidth={1.25} aria-hidden="true" />
-            <h2 id="login-story-title" className="max-w-sm text-3xl font-semibold leading-[1.15] tracking-tight text-slate-950 sm:text-4xl lg:text-5xl">Mỗi đơn hàng,<br />một điều tử tế.</h2>
-            <p className="mt-5 max-w-xs text-sm leading-7 text-slate-600 md:text-base">Cùng đội chăm chút từng đơn hàng, để những điều tốt đẹp được nối dài.</p>
-            <p className="mt-8 text-xs font-medium text-primary md:mt-14">Kết nối những điều tử tế</p>
-          </section>
-          <section aria-labelledby="login-title" className="min-w-0 bg-card px-5 py-6 sm:px-10 sm:py-8 md:flex md:flex-col md:justify-center md:py-12 lg:px-12">
-            <span className="mb-4 inline-flex w-fit items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-primary"><LockKeyhole className="size-3.5" aria-hidden="true" />Dành cho đội vận hành</span>
-            <h1 id="login-title" className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Chào mừng trở lại</h1>
-            <p className="mt-3 text-sm leading-6 text-slate-600">Đăng nhập để quản lý đơn hàng và hoạt động của đội.</p>
+      <PublicHeader />
+      <main className="px-4 py-5 sm:px-8 sm:py-8">
+        <div className="mx-auto grid w-full max-w-5xl items-stretch gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--sun)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/WebElement/BF.png" width={5000} height={3333} alt="Dệt Nắng Miền Quê – Xuân Tình Nguyện 2027" className="w-full object-contain max-md:max-h-52" />
+          </div>
+          <section aria-labelledby="login-title" className="surface min-w-0 px-5 py-6 sm:px-9 sm:py-8 md:flex md:flex-col md:justify-center">
+            <h1 id="login-title" className="font-display text-3xl font-bold sm:text-[42px]">Đăng nhập</h1>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">Dành cho quản trị viên và nhân viên đội.</p>
             <form method="post" noValidate onSubmit={form.handleSubmit(onSubmit)} className="mt-6 space-y-5 sm:mt-8" aria-label="Đăng nhập nội bộ" aria-busy={!ready || login.isPending}>
               {submitError && (
                 <div ref={errorRef} tabIndex={-1} role="alert" className="flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">
@@ -117,7 +112,6 @@ export default function AdminLoginPage() {
             <Link href="/" className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">
               <ArrowLeft className="size-4" aria-hidden="true" /> Quay lại đặt hàng
             </Link>
-            <p className="mt-5 border-t border-border/60 pt-5 text-center text-xs leading-5 text-slate-500">Dành cho quản trị viên và nhân viên đội.</p>
           </section>
         </div>
       </main>

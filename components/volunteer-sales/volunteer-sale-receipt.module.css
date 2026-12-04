@@ -128,7 +128,7 @@
 .messagePreview > svg { flex-shrink: 0; margin-top: 1px; color: var(--muted-foreground, #666369); }
 .messagePreview p { min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-line; font-size: 13px; line-height: 1.65; }
 .sendingActions { display: grid; gap: 12px; margin-top: 20px; }
-.shareButton { background: #ad3f2e; color: #fffdf8; font-size: 16px; min-height: 52px; }
+.shareButton { background: var(--brick); color: #fffdf8; font-size: 16px; min-height: 52px; }
 .shareButton:hover:not(:disabled) { background: var(--primary-deep, #b93600); }
 .feedback { min-width: 0; margin: 0; color: var(--receipt-ink); overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
 .feedback:not(:empty) { margin-top: 16px; }
