@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   FULFILLMENT_LABELS,
   formatCurrency,
+  getAssigneeName,
   getTeamName,
   type OrderListItem,
 } from "./admin-order-display";
@@ -18,7 +19,7 @@ type Props = {
 };
 export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }: Props) {
   return (
-    <div className="md:hidden">
+    <div className="xl:hidden">
       {loading ? (
         <p role="status" className="p-6 text-center text-sm text-slate-500">
           Đang tải đơn hàng…
@@ -35,12 +36,12 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
           Chưa có đơn hàng phù hợp với bộ lọc.
         </p>
       ) : (
-        <ul aria-label="Danh sách đơn hàng" className="divide-y divide-slate-100/70">
+        <ul aria-label="Danh sách đơn hàng" className="divide-y divide-border">
           {orders.map((order) => (
             <li key={order.code} className="space-y-4 p-5 even:bg-muted/30">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-slate-500">{order.code}</p>
+                  <p className="break-words text-xs font-medium text-slate-500">{order.code}</p>
                   <h3 className="mt-1 break-words font-semibold text-slate-900">
                     {order.full_name}
                   </h3>
@@ -49,18 +50,25 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                   {FULFILLMENT_LABELS[order.fulfillment_type]}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-                <a
-                  href={`tel:${order.phone}`}
-                  className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
-                >
-                  {order.phone}
-                </a>
-                <span className="break-words text-slate-500">
-                  {getTeamName(order) ?? "Chưa có đội"}
-                </span>
-              </div>
-              <dl className="grid grid-cols-2 gap-3">
+              <a
+                href={`tel:${order.phone}`}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+              >
+                {order.phone}
+              </a>
+              <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3">
+                <div>
+                  <dt className="mb-1 text-xs text-slate-500">Đội</dt>
+                  <dd className="break-words text-sm font-medium text-slate-700">
+                    {getTeamName(order) ?? "Chưa có đội"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-xs text-slate-500">Người phụ trách</dt>
+                  <dd className="break-words text-sm font-medium text-slate-700">
+                    {getAssigneeName(order) ?? "Chưa phân công"}
+                  </dd>
+                </div>
                 <div>
                   <dt className="mb-1 text-xs text-slate-500">Đơn hàng</dt>
                   <dd>
@@ -74,7 +82,7 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                   </dd>
                 </div>
               </dl>
-              <div className="flex items-center justify-between gap-3 border-t pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                 <div>
                   <p className="text-xs text-slate-500">Tổng tiền</p>
                   <p className="mt-1 text-xl font-semibold tabular-nums text-primary">

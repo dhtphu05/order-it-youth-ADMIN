@@ -7,6 +7,7 @@ import type {
   OrderResponseDtoPaymentMethod,
 } from "@/lib/api/generated/models";
 import { AdminOrdersControllerListPaymentStatus as PaymentStatusEnum } from "@/lib/api/generated/models/adminOrdersControllerListPaymentStatus";
+import type { AdminOrder } from "@/src/lib/hooks/useAdminOrders";
 
 export const FULFILLMENT_LABELS: Record<OrderResponseDtoFulfillmentType, string> = {
   DELIVERY: "Giao tận nơi",
@@ -37,12 +38,8 @@ const DELETABLE_STATUSES: OrderResponseDtoOrderStatus[] = [
   "DELIVERY_FAILED",
 ];
 
-export type OrderListItem = OrderResponseDto & {
-  email?: string;
-  address?: string;
-  note?: string;
+export type OrderListItem = AdminOrder & {
   team_note?: string;
-  referral_code?: string;
   team_name?: string;
   owner_team_name?: string;
   assigned_team_name?: string;
@@ -52,14 +49,12 @@ export type OrderListItem = OrderResponseDto & {
     name?: string;
     display_name?: string;
     code?: string;
-  };
+  } | null;
   owner_team?: {
     name?: string;
     display_name?: string;
     code?: string;
   };
-  created_at?: string;
-  createdAt?: string;
   shipperName?: string;
   shipper_name?: string;
 };
@@ -143,6 +138,9 @@ export const getTeamName = (order?: Partial<OrderListItem>) => {
 
 export const getOrderId = (order?: Partial<OrderListItem>) =>
   readStringField(order, "id") ?? readStringField(order, "_id") ?? order?.code;
+
+export const getAssigneeName = (order: OrderListItem) =>
+  order.shipment?.assigned_name?.trim() || undefined;
 
 export const canDeleteOrder = (status?: OrderResponseDtoOrderStatus) => {
   if (!status) return false;

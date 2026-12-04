@@ -22,8 +22,9 @@ export type AdminOrderItem = OrderItemResponseDto & {
   title_snapshot?: string;
 };
 
-export type AdminOrder = Omit<OrderResponseDto, "items"> & {
+export type AdminOrder = Omit<OrderResponseDto, "items" | "team"> & {
   items: AdminOrderItem[];
+  team?: OrderResponseDto["team"] | null;
   created_at?: string;
   createdAt?: string;
   email?: string;
@@ -33,11 +34,11 @@ export type AdminOrder = Omit<OrderResponseDto, "items"> & {
   payments?: PaymentRecordDto[];
   shipment?: {
     status?: string;
-    assigned_name?: string;
+    assigned_name?: string | null;
     assigned_phone?: string;
     pickup_eta?: string;
     delivered_at?: string;
-  };
+  } | null;
 };
 
 export type AdminOrdersListResponse = {

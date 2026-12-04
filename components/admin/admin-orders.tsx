@@ -5,11 +5,13 @@ import {
   getOrderId,
   formatCurrency,
   getErrorMessage,
+  getAssigneeName,
+  getTeamName,
   type OrderListItem,
 } from "./admin-order-display";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, RefreshCcw, Search, Plus } from "lucide-react";
+import { Loader2, RefreshCcw, Search, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
@@ -19,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { AdminOrderMobileList } from "./admin-order-mobile-list";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import {
   Dialog,
@@ -59,7 +62,6 @@ export function AdminOrders() {
     urlPaymentStatus,
   );
   const [page, setPage] = useState(1);
-  const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(null);
   const [selectedOrderSnapshot, setSelectedOrderSnapshot] = useState<OrderListItem | null>(null);
   const [pendingAction, setPendingAction] = useState<{
@@ -72,13 +74,14 @@ export function AdminOrders() {
   );
   const [actionError, setActionError] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
+  const detailTitle = useRef<HTMLHeadingElement | null>(null);
   const detailTrigger = useRef<HTMLElement | null>(null);
   const actionTrigger = useRef<HTMLElement | null>(null);
   const actionScope = useRef({ search: urlSearchQuery, paymentStatus: urlPaymentStatus });
   const [isWide, setIsWide] = useState(false);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(min-width: 1280px)");
+    const query = window.matchMedia("(min-width: 1536px)");
     const syncWidth = () => setIsWide(query.matches);
     syncWidth();
     query.addEventListener("change", syncWidth);
@@ -111,7 +114,7 @@ export function AdminOrders() {
     refetch: refetchOrders,
   } = useAdminOrdersList(listParams);
 
-  const orders = (ordersData?.data ?? []) as OrderListItem[];
+  const orders = ordersData?.data ?? [];
 
   const totalPages = useMemo(() => {
     if (!ordersData) {
@@ -188,7 +191,7 @@ export function AdminOrders() {
 
   useEffect(() => {
     if (
-      !isWide ||
+      !selectedOrderCode ||
       actionBusy ||
       pendingAction ||
       isFetching ||
@@ -198,12 +201,9 @@ export function AdminOrders() {
     )
       return;
     if (orders.some((order) => order.code === selectedOrderCode)) return;
-    const nextOrder = orders[0] ?? null;
-    if (!nextOrder && !selectedOrderCode) return;
-    setSelectedOrderCode(nextOrder?.code ?? null);
-    setSelectedOrderSnapshot(nextOrder);
+    setSelectedOrderCode(null);
+    setSelectedOrderSnapshot(null);
   }, [
-    isWide,
     actionBusy,
     pendingAction,
     isFetching,
@@ -294,7 +294,7 @@ export function AdminOrders() {
         description: `Đơn ${order.code}`,
       });
       setPendingAction(null);
-      if (type === "delete" && selectedOrderCode === order.code) closeDetailModal();
+      if (type === "delete" && selectedOrderCode === order.code) closeDetail();
       invalidateOrders();
     } catch (error) {
       setActionError(getErrorMessage(error));
@@ -313,24 +313,28 @@ export function AdminOrders() {
     setPage(1);
   };
 
-  const openDetailModal = (order: OrderListItem) => {
+  const openDetail = (order: OrderListItem) => {
+    if (actionBusy) return;
     detailTrigger.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedOrderSnapshot(order);
     setSelectedOrderCode(order.code);
-    setShowDetailModal(!isWide);
   };
 
-  const closeDetailModal = () => {
-    setShowDetailModal(false);
+  const closeDetail = () => {
     setSelectedOrderCode(null);
     setSelectedOrderSnapshot(null);
+    if (isWide && detailTrigger.current?.isConnected) detailTrigger.current.focus();
   };
 
   const basePage = ordersData?.page ?? page;
   const itemsPerPage = ordersData?.limit ?? PAGE_SIZE;
   const showingFrom = orders.length ? (basePage - 1) * itemsPerPage + 1 : 0;
   const showingTo = orders.length ? showingFrom + orders.length - 1 : 0;
+  const showDetailAside = isWide && Boolean(selectedOrderCode);
+  useEffect(() => {
+    if (showDetailAside) detailTitle.current?.focus({ preventScroll: true });
+  }, [showDetailAside, selectedOrderCode]);
   const detailContent = (
     <AdminOrderDetailContent
       order={detail}
@@ -346,7 +350,12 @@ export function AdminOrders() {
   );
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)] xl:items-start">
+    <div
+      className={cn(
+        "grid items-start gap-6",
+        showDetailAside && "grid-cols-[minmax(0,1fr)_360px]",
+      )}
+    >
       <div className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -365,7 +374,7 @@ export function AdminOrders() {
           </Button>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Lọc nhanh thanh toán">
+        <div className="flex flex-wrap gap-2 pb-1" aria-label="Lọc nhanh thanh toán">
           {(
             [
               { value: "all", label: "Tất cả" },
@@ -378,7 +387,7 @@ export function AdminOrders() {
               variant={statusFilter === option.value ? "secondary" : "outline"}
               aria-pressed={statusFilter === option.value}
               onClick={() => handleStatusChange(option.value)}
-              className="rounded-2xl px-5"
+              className="rounded-2xl px-3 sm:px-5"
             >
               {option.label}
             </Button>
@@ -432,30 +441,34 @@ export function AdminOrders() {
           </p>
         )}
 
-        <div className="surface overflow-hidden">
+        <div className="surface overflow-hidden border border-border">
           <AdminOrderMobileList
             orders={orders}
             loading={isLoading}
             error={isError}
             onRetry={() => refetchOrders()}
-            onOpen={openDetailModal}
+            onOpen={openDetail}
           />
-          <div className="hidden overflow-x-auto p-2 md:block sm:p-3">
+          <div className="hidden overflow-x-auto p-3 xl:block">
             <table
               aria-label="Danh sách đơn hàng"
-              className="data-table w-full min-w-[640px] table-fixed [&_th]:px-2 [&_td]:px-2 [&_td]:py-4"
+              className="data-table w-full min-w-[800px] table-fixed [&_th]:border-b [&_th]:border-border [&_th]:px-2 [&_td]:border-b [&_td]:border-border/70 [&_td]:px-2 [&_td]:py-3 [&_tr:last-child_td]:border-b-0"
             >
               <colgroup>
+                <col style={{ width: "14%" }} />
                 <col style={{ width: "18%" }} />
-                <col style={{ width: "23%" }} />
-                <col style={{ width: "22%" }} />
-                <col style={{ width: "20%" }} />
-                <col style={{ width: "17%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "11%" }} />
               </colgroup>
               <thead>
                 <tr>
                   <th>Mã đơn</th>
                   <th>Khách hàng</th>
+                  <th>Đội</th>
+                  <th>Người phụ trách</th>
                   <th>Thanh toán</th>
                   <th>Trạng thái</th>
                   <th className="text-right">Tổng tiền</th>
@@ -464,7 +477,7 @@ export function AdminOrders() {
               <tbody>
                 {isLoading && (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-sm text-slate-500">
+                    <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
                       <span className="inline-flex items-center gap-2">
                         <Loader2 aria-hidden="true" className="size-4 animate-spin text-primary" />
                         Đang tải danh sách đơn hàng…
@@ -474,7 +487,7 @@ export function AdminOrders() {
                 )}
                 {isError && !isLoading && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-sm text-red-700">
+                    <td colSpan={7} className="py-8 text-center text-sm text-red-700">
                       Không thể tải danh sách đơn hàng: {getErrorMessage(ordersError)}
                       <Button variant="link" onClick={() => refetchOrders()}>
                         Thử lại
@@ -484,7 +497,7 @@ export function AdminOrders() {
                 )}
                 {!isLoading && !isError && !orders.length && (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-sm text-slate-500">
+                    <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
                       Chưa có đơn hàng nào phù hợp với bộ lọc.
                     </td>
                   </tr>
@@ -498,9 +511,7 @@ export function AdminOrders() {
                       aria-current={selectedOrderCode === order.code ? "true" : undefined}
                       data-selected={selectedOrderCode === order.code}
                       className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/40"
-                      onClick={() => {
-                        if (!actionBusy) openDetailModal(order);
-                      }}
+                      onClick={() => openDetail(order)}
                       onKeyDown={(event) => {
                         if (
                           event.target === event.currentTarget &&
@@ -508,7 +519,7 @@ export function AdminOrders() {
                           (event.key === "Enter" || event.key === " ")
                         ) {
                           event.preventDefault();
-                          openDetailModal(order);
+                          openDetail(order);
                         }
                       }}
                     >
@@ -516,11 +527,12 @@ export function AdminOrders() {
                         <Button
                           variant="link"
                           aria-label="Xem chi tiết đơn hàng"
+                          aria-expanded={isWide ? selectedOrderCode === order.code : undefined}
                           title={order.code}
                           disabled={actionBusy}
                           onClick={(event) => {
                             event.stopPropagation();
-                            openDetailModal(order);
+                            openDetail(order);
                           }}
                           className="h-auto min-h-11 max-w-full justify-start p-0 text-left text-xs leading-5 font-semibold break-all whitespace-normal"
                         >
@@ -538,18 +550,24 @@ export function AdminOrders() {
                           {order.phone}
                         </span>
                       </td>
+                      <td className="break-words text-slate-600">
+                        {getTeamName(order) ?? "Chưa có đội"}
+                      </td>
+                      <td className="break-words text-slate-600">
+                        {getAssigneeName(order) ?? "Chưa phân công"}
+                      </td>
                       <td>
                         <StatusBadge
                           status={order.payment_status}
                           kind="payment"
-                          className="w-max whitespace-nowrap text-[11px]"
+                          className="text-[11px]"
                         />
                       </td>
                       <td>
                         <StatusBadge
                           status={order.order_status}
                           kind="order"
-                          className="w-max whitespace-nowrap text-[11px]"
+                          className="text-[11px]"
                         />
                       </td>
                       <td className="table-money whitespace-nowrap">
@@ -561,7 +579,7 @@ export function AdminOrders() {
             </table>
           </div>
           {ordersData && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-xs text-slate-500">
               <p>
                 Hiển thị {showingFrom || 0}-{showingTo || 0} trong {ordersData.total} đơn hàng
               </p>
@@ -589,26 +607,39 @@ export function AdminOrders() {
         </div>
       </div>
 
-      {isWide && (
+      {showDetailAside && (
         <aside
           role="region"
           aria-labelledby="order-inspector-title"
-          className="surface min-w-0 space-y-5 p-5 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7.5rem)] xl:overflow-y-auto 2xl:p-6"
+          className="surface sticky top-24 max-h-[calc(100dvh-7.5rem)] min-w-0 space-y-4 overflow-y-auto border border-border p-5"
         >
-          <h2
-            id="order-inspector-title"
-            className="text-xl font-semibold tracking-tight text-slate-900"
-          >
-            Chi tiết đơn hàng
-          </h2>
+          <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+            <h2
+              ref={detailTitle}
+              id="order-inspector-title"
+              tabIndex={-1}
+              className="text-xl font-semibold tracking-tight text-slate-900 outline-none"
+            >
+              Chi tiết đơn hàng
+            </h2>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Đóng chi tiết đơn hàng"
+              onClick={closeDetail}
+              disabled={actionBusy}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
           {detailContent}
         </aside>
       )}
 
       <Dialog
-        open={!isWide && showDetailModal}
+        open={!isWide && Boolean(selectedOrderCode)}
         onOpenChange={(open) => {
-          if (!open && !actionBusy) closeDetailModal();
+          if (!open && !actionBusy) closeDetail();
         }}
       >
         <DialogContent

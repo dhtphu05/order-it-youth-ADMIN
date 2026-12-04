@@ -53,6 +53,7 @@ function makeOrder(): OrderListItem {
     note: "Gọi trước khi giao",
     created_at: "2026-12-01T08:00:00Z",
     team: { id: "team-id", code: "A", name: "Đội A" },
+    shipment: { assigned_name: "Nguyễn Lan" },
     items: [{ title: "Áo gây quỹ", quantity: 2, unit_price_vnd: 15000, line_total_vnd: 30000 }],
   };
 }
@@ -64,7 +65,10 @@ vi.mock("@/src/lib/hooks/useAdminOrders", () => ({
         data: state.empty
           ? []
           : state.includeSecond
-            ? [makeOrder(), { ...makeOrder(), code: "IT002", full_name: "Khách B" }]
+            ? [
+                makeOrder(),
+                { ...makeOrder(), code: "IT002", full_name: "Khách B", team: null, shipment: null },
+              ]
             : [makeOrder()],
         total: state.total,
         page: params.page,
@@ -316,6 +320,9 @@ describe("admin order lists", () => {
     );
     expect(within(list).getByText("30.000đ")).toBeInTheDocument();
     expect(within(list).getByText("Thanh toán")).toBeInTheDocument();
+    expect(within(list).getByText("Đội A")).toBeInTheDocument();
+    expect(within(list).getByText("Nguyễn Lan")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết IT001" }));
     const detail = screen.getByRole("dialog", { name: "Chi tiết đơn hàng" });
     expect(within(detail).getByText("Áo gây quỹ")).toBeInTheDocument();
@@ -500,7 +507,7 @@ describe("pending volunteer sale cancellation", () => {
 });
 
 describe("orders master-detail workspace", () => {
-  it("keeps the desktop inspector visible without a modal and selects rows by keyboard", async () => {
+  it("shows the assignment columns and only opens desktop details for a selected row", () => {
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -512,16 +519,35 @@ describe("orders master-detail workspace", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["Mã đơn", "Khách hàng", "Thanh toán", "Trạng thái", "Tổng tiền"]);
-    const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
-    await waitFor(() => expect(within(inspector).getByText("Khách A")).toBeInTheDocument());
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    ).toEqual([
+      "Mã đơn",
+      "Khách hàng",
+      "Đội",
+      "Người phụ trách",
+      "Thanh toán",
+      "Trạng thái",
+      "Tổng tiền",
+    ]);
+    expect(screen.queryByRole("region", { name: "Chi tiết đơn hàng" })).not.toBeInTheDocument();
+    const firstRow = within(table).getByRole("row", { name: /IT001 Khách A/ });
+    expect(within(firstRow).getByRole("cell", { name: "Đội A" })).toBeInTheDocument();
+    expect(within(firstRow).getByRole("cell", { name: "Nguyễn Lan" })).toBeInTheDocument();
     const secondRow = within(table).getByRole("row", { name: /IT002 Khách B/ });
+    expect(within(secondRow).getByRole("cell", { name: "Chưa có đội" })).toBeInTheDocument();
+    expect(within(secondRow).getByRole("cell", { name: "Chưa phân công" })).toBeInTheDocument();
     fireEvent.keyDown(secondRow, { key: "Enter" });
-    await waitFor(() => expect(within(inspector).getByText("Khách B")).toBeInTheDocument());
+    const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
+    expect(within(inspector).getByText("Khách B")).toBeInTheDocument();
+    expect(within(inspector).getByRole("heading", { name: "Chi tiết đơn hàng" })).toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(secondRow).toHaveAttribute("aria-current", "true");
-    fireEvent.click(within(table).getByRole("row", { name: /IT001 Khách A/ }));
+    firstRow.focus();
+    fireEvent.click(firstRow);
     expect(within(inspector).getByText("Khách A")).toBeInTheDocument();
+    fireEvent.click(within(inspector).getByRole("button", { name: "Đóng chi tiết đơn hàng" }));
+    expect(inspector).not.toBeInTheDocument();
+    expect(firstRow).not.toHaveAttribute("aria-current");
+    expect(firstRow).toHaveFocus();
   });
 
   it("synchronizes global navigation searches and only valid payment filters", async () => {
@@ -547,7 +573,7 @@ describe("orders master-detail workspace", () => {
   });
 });
 
-it("reconciles the inspector only after new search results settle, and clears it for no results", async () => {
+it("closes the inspector when the selected order leaves the settled results", async () => {
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -555,8 +581,8 @@ it("reconciles the inspector only after new search results settle, and clears it
   state.includeSecond = true;
   const view = render(<AdminOrders />);
   const table = screen.getByRole("table", { name: "Danh sách đơn hàng" });
-  const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
   fireEvent.click(within(table).getByRole("row", { name: /IT002 Khách B/ }));
+  const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
   expect(within(inspector).getByText("Khách B")).toBeInTheDocument();
   navigation.query = "q=Khach+A";
   state.includeSecond = false;
@@ -576,14 +602,7 @@ it("reconciles the inspector only after new search results settle, and clears it
   expect(within(inspector).getByRole("button", { name: "Bắt đầu giao" })).toBeDisabled();
   state.busy = false;
   view.rerender(<AdminOrders />);
-  await waitFor(() => expect(within(inspector).getByText("Khách A")).toBeInTheDocument());
-  expect(within(inspector).getByRole("button", { name: "Bắt đầu giao" })).toBeEnabled();
-  state.empty = true;
-  state.total = 0;
-  view.rerender(<AdminOrders />);
-  await waitFor(() =>
-    expect(within(inspector).getByText("Chọn một đơn hàng để xem chi tiết.")).toBeInTheDocument(),
-  );
+  await waitFor(() => expect(inspector).not.toBeInTheDocument());
 });
 
 it("dismisses an unsubmitted confirmation when global search navigates to a new scope", async () => {
@@ -592,6 +611,7 @@ it("dismisses an unsubmitted confirmation when global search navigates to a new 
     vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
   );
   const view = render(<AdminOrders />);
+  fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn hàng" }));
   const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
   fireEvent.click(within(inspector).getByRole("button", { name: "Bắt đầu giao" }));
   expect(screen.getByRole("dialog", { name: "Bắt đầu giao" })).toBeInTheDocument();
@@ -608,6 +628,7 @@ it("keeps an in-flight action visible until navigation can safely reconcile", as
     vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
   );
   const view = render(<AdminOrders />);
+  fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn hàng" }));
   const inspector = screen.getByRole("region", { name: "Chi tiết đơn hàng" });
   fireEvent.click(within(inspector).getByRole("button", { name: "Bắt đầu giao" }));
   state.busy = true;
