@@ -39,7 +39,7 @@ beforeEach(() => {
     if (url === "/api/admin/warehouse/batches/legacy-1") {
       return { id: "legacy-1", name: "Đợt bàn giao cũ", orders: [{
         id: "legacy-order", code: "ORD-V1", customer_name: "Khách cũ", recipient_name: "TNV cũ",
-        team_name: team.name, status: "WAITING", payment_status: "SUCCESS", items: [],
+        team_name: team.name, status: "WAITING", payment_status: "SUCCESS", paymentMethod: "CASH", items: [],
       }] };
     }
     if (url?.endsWith("/options")) return { teams: [team] };
@@ -65,7 +65,10 @@ describe("warehouse team workflow for admins", () => {
     setup();
     fireEvent.click((await screen.findAllByRole("button", { name: /Mở đợt Đợt sáng/ }))[0]);
     const dialog = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
-    expect(await dialog.findAllByRole("button", { name: "Xem mã QR", hidden: true })).toHaveLength(3);
+    for (const code of ["ORD-001", "ORD-002", "ORD-003"]) {
+      fireEvent.click((await dialog.findAllByRole("button", { name: code }))[0]);
+      expect(dialog.getAllByRole("button", { name: "Xem mã QR" }).length).toBeGreaterThan(0);
+    }
     expect(request.mock.calls.some(([config]) => config.url.endsWith("/payment-intent"))).toBe(false);
   });
 
@@ -167,6 +170,8 @@ describe("warehouse team workflow for admins", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Đợt bàn giao cũ 0/1 đã giao" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Đợt bàn giao cũ" }));
     expect(await dialog.findByText("ORD-V1")).toBeInTheDocument();
+    expect(dialog.getByText("Tiền mặt")).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
     expect(dialog.queryByRole("button", { name: /giao|bổ sung/ })).not.toBeInTheDocument();
   });
 
