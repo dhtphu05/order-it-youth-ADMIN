@@ -13,11 +13,12 @@ describe('staff team navigation', () => {
         state.logout.mockClear();
     });
 
-    it('uses two real workspace routes with the responsible queue marked current', () => {
+    it('links each workspace route with the responsible queue marked current', () => {
         render(<TeamHeader />);
         const nav = screen.getByRole('navigation', { name: 'Không gian đội' });
         expect(within(nav).getByRole('link', { name: 'Đơn của đội' })).toHaveAttribute('href', '/team/orders');
         expect(within(nav).getByRole('link', { name: 'Tôi phụ trách' })).toHaveAttribute('href', '/team/deliveries');
+        expect(within(nav).getByRole('link', { name: 'Bảng vàng' })).toHaveAttribute('href', '/team/leaderboard');
         expect(within(nav).getByRole('link', { name: 'Tôi phụ trách' })).toHaveAttribute('aria-current', 'page');
         expect(screen.queryByText(/Shipper/)).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
@@ -35,5 +36,18 @@ describe('staff team navigation', () => {
         state.user = null;
         render(<TeamHeader />);
         expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    });
+
+    it('marks the campaign leaderboard as current without marking either order queue', () => {
+        state.pathname = '/team/leaderboard';
+        render(<TeamHeader />);
+        expect(screen.getByRole('link', { name: 'Bảng vàng' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getAllByRole('link', { current: 'page' })).toHaveLength(1);
+    });
+
+    it('opens the full campaign leaderboard in the admin workspace for ADMIN accounts', () => {
+        state.user = { id: 'admin', full_name: 'Quản trị viên', role: 'ADMIN' };
+        render(<TeamHeader />);
+        expect(screen.getByRole('link', { name: 'Bảng vàng' })).toHaveAttribute('href', '/admin/leaderboard');
     });
 });

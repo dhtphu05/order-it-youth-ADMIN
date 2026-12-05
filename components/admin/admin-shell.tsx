@@ -13,6 +13,7 @@ import {
   PiggyBank,
   Search,
   ShoppingBag,
+  Trophy,
   Users,
   UsersRound,
   Warehouse,
@@ -41,6 +42,12 @@ const navigation = [
     href: "/admin?tab=statistics",
     tab: "statistics",
     icon: Home,
+  },
+  {
+    label: "Bảng vàng",
+    href: "/admin/leaderboard",
+    tab: "leaderboard",
+    icon: Trophy,
   },
   {
     label: "Đơn hàng",
