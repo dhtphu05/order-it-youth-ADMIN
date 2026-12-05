@@ -1,0 +1,197 @@
+.tableScroll {
+  overflow-x: auto;
+}
+.rankTable {
+  width: 100%;
+  min-width: 880px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  text-align: left;
+}
+.rankTable th {
+  height: 40px;
+  padding: 8px 12px;
+  background: #f5f3f0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #34312d;
+}
+.rankTable th:first-child {
+  border-radius: 11px 0 0 11px;
+}
+.rankTable th:last-child {
+  border-radius: 0 11px 11px 0;
+}
+.rankTable td {
+  height: 72px;
+  padding: 9px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--lb-line);
+}
+.rankTable tr:last-child td {
+  border-bottom: 0;
+}
+.rankTable tbody tr {
+  transition: background-color 150ms;
+}
+.rankTable tbody tr:hover {
+  background: #fffaf2;
+}
+.rankTable .numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rankTable .revenue {
+  color: #251d17;
+  font-weight: 750;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.personName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  font-size: 13px;
+}
+.memberships {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.teamButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 7px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: #524b43;
+  transition:
+    color 150ms,
+    background 150ms;
+}
+.teamButton:hover {
+  color: var(--primary);
+  background: #fff6e8;
+}
+.teamButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.teamButton svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.barTrack {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #f0edeb;
+  overflow: hidden;
+}
+.barTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff9a28, #ee6206);
+}
+.mobileRanks {
+  display: none;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid var(--lb-line);
+  padding: 14px 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+@media (max-width: 767px) {
+  .tableScroll {
+    display: none;
+  }
+  .mobileRanks {
+    display: grid;
+    gap: 9px;
+    padding: 0 12px 12px;
+    list-style: none;
+  }
+  .mobileRank {
+    display: grid;
+    grid-template-columns: 28px 31px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 9px;
+    min-height: 76px;
+    border: 1px solid #eee7df;
+    border-radius: 14px;
+    background: #fffefd;
+    box-shadow: 0 3px 8px rgb(87 52 26 / 5%);
+  }
+  .mobileRank > span:first-child {
+    width: 26px;
+  }
+  .mobileRank > span:first-child img {
+    width: 25px;
+    height: 32px;
+  }
+  .mobileRank > span:nth-child(2) {
+    width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+  .mobilePerson {
+    min-width: 0;
+  }
+  .mobilePerson > p {
+    font-size: 13px;
+    line-height: 1.5;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .mobilePerson .teamButton {
+    min-height: 44px;
+    font-size: 11px;
+  }
+  .mobileMoney {
+    min-width: 0;
+    max-width: 108px;
+    color: var(--primary);
+    font-size: 13px;
+    line-height: 1.5;
+    font-weight: 750;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mobileMoney small {
+    display: block;
+    color: #81776e;
+    font-size: 10px;
+    font-weight: 400;
+  }
+  .pagination {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rankTable tbody tr,
+  .teamButton {
+    transition: none;
+  }
+}
