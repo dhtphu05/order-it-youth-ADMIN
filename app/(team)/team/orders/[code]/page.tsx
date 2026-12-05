@@ -8,6 +8,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Check, GitBranch, Loader2, MapPin, Package, Phone, RefreshCw, Truck, UserRound, Wallet } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
+import { OrderItems } from '@/components/orders/order-items';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTeamOrderDetail } from '@/src/lib/hooks/useTeamOrders';
@@ -122,11 +123,19 @@ export default function TeamOrderDetailPage() {
                         {order.note && <section className="py-4"><div className="rounded-xl bg-amber-50 px-3 py-3"><p className="mb-1 text-xs font-medium text-amber-800">Ghi chú đơn hàng</p><p className="whitespace-pre-wrap break-words text-sm text-amber-900">{order.note}</p></div></section>}
 
                         <section className="py-5" aria-labelledby="items-heading">
-                            <h2 id="items-heading" className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-950"><Package className="h-5 w-5 text-slate-600" aria-hidden="true" />Sản phẩm trong đơn <span className="text-sm font-medium text-slate-500">({order.items.length})</span></h2>
-                            {order.items.length === 0 ? <p className="py-4 text-sm text-slate-500">Chưa có thông tin sản phẩm.</p> : <ul className="divide-y divide-slate-100">{order.items.map((item, index) => <li key={`${item.variant_id ?? item.combo_id ?? item.title}-${index}`} className="flex items-center gap-3 py-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-slate-950">{campaignLabel(item.title)}</p><p className="mt-1 text-xs text-slate-500">{item.quantity} × {formatCurrency(item.unit_price_vnd)}</p></div><p className="shrink-0 text-sm font-bold tabular-nums text-primary">{formatCurrency(item.line_total_vnd)}</p></li>)}</ul>}
-                            <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 ${order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? 'bg-amber-50' : 'bg-primary/8'}`}><p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-amber-700" aria-hidden="true" />Cần thu tiền mặt</> : 'Tổng thanh toán'}</p><p className="text-xl font-bold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p></div>
-                            <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><span className="text-xs text-slate-500">{statusLabel(order.payment_method)}</span></div>
-                            <p className="mt-2 text-xs leading-5 text-slate-500">{order.payment_status === 'SUCCESS' ? 'Đơn hàng đã thanh toán.' : order.payment_status === 'PENDING' ? `Chờ thanh toán ${formatCurrency(order.grand_total_vnd)}.` : statusLabel(order.payment_status)}</p>
+                            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                                <h2 id="items-heading" className="text-base font-semibold text-slate-950">Sản phẩm trong đơn</h2>
+                                <p className="text-xs text-slate-500">{order.items.length} mặt hàng</p>
+                            </div>
+                            {order.items.length === 0 ? <p className="py-4 text-sm text-slate-500">Chưa có thông tin sản phẩm.</p> : <OrderItems items={order.items} />}
+                            <div className="mt-4 rounded-2xl bg-orange-50/80 p-4">
+                                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-orange-800" aria-hidden="true" />Cần thu tiền mặt</> : 'Tổng thanh toán'}</p>
+                                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p>
+                                </div>
+                                <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><span className="text-xs text-slate-600">{statusLabel(order.payment_method)}</span></div>
+                                <p className="mt-2 text-xs leading-5 text-slate-600">{order.payment_status === 'SUCCESS' ? 'Đơn hàng đã thanh toán.' : order.payment_status === 'PENDING' ? `Chờ thanh toán ${formatCurrency(order.grand_total_vnd)}.` : statusLabel(order.payment_status)}</p>
+                            </div>
                         </section>
                         <DeliveryProgress shipmentStatus={shipment?.status} orderStatus={order.order_status} fulfillmentType={order.fulfillment_type} />
                     </div>

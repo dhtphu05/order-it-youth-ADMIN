@@ -1,4 +1,4 @@
-import { campaignLabel } from "@/src/lib/campaign-brand";
+import { cleanProductTitle } from "@/src/lib/order-item-presentation";
 import { z } from "zod";
 import customInstance from "@/lib/api/custom-instance";
 import type {
@@ -39,6 +39,8 @@ const receiptSchema = z.object({
   items: z.array(
     z.object({
       title: z.string(),
+      variant_id: z.string().nullable().optional(),
+      combo_id: z.string().nullable().optional(),
       quantity: z.number().int().positive(),
       unit_price_vnd: z.number().nonnegative(),
       line_total_vnd: z.number().nonnegative(),
@@ -68,8 +70,17 @@ export function savePublicSaleReceipt(result: PublicSaleCheckoutResult): void {
       customer_name: result.order.full_name,
       amount_vnd: result.order.grand_total_vnd,
       items: result.order.items.map(
-        ({ title, quantity, unit_price_vnd, line_total_vnd }) => ({
+        ({
           title,
+          variant_id,
+          combo_id,
+          quantity,
+          unit_price_vnd,
+          line_total_vnd,
+        }) => ({
+          title,
+          ...(typeof variant_id === "string" ? { variant_id } : {}),
+          ...(typeof combo_id === "string" ? { combo_id } : {}),
           quantity,
           unit_price_vnd,
           line_total_vnd,
@@ -102,7 +113,7 @@ export function getPublicSaleMessage(
 ): string {
   const amount = new Intl.NumberFormat("vi-VN").format(payment.amount_vnd);
   const items = receipt?.items
-    .map((item) => `${item.quantity} × ${campaignLabel(item.title)}`)
+    .map((item) => `${item.quantity} × ${cleanProductTitle(item.title)}`)
     .join(", ");
   return [
     `Đơn ${payment.order_code}${items ? `: ${items}` : ""}.`,

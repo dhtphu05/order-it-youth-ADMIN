@@ -107,13 +107,9 @@
 .orderCode > span { min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 14px; }
 .iconButton { width: 44px; min-height: 44px; padding: 10px; flex-shrink: 0; color: var(--receipt-ink); background: transparent; }
 .iconButton:hover { background: var(--secondary, #fff0e6); }
-.items { display: grid; gap: 14px; margin: 0 0 20px; padding: 20px 0; border-bottom: 0; list-style: none; }
-.items li { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.items li > svg { flex-shrink: 0; margin-top: 2px; }
-.items li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.items strong { display: block; font-size: 14px; line-height: 1.5; font-weight: 600; }
-.items small { display: block; margin-top: 3px; color: var(--muted-foreground, #666369); font-size: 12px; }
-.items li > span { max-width: 40%; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.orderItems { min-width: 0; margin: 22px 0 20px; }
+.itemsHeading { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 14px; line-height: 1.5; font-weight: 650; }
+.itemsHeading svg { flex-shrink: 0; color: var(--primary, #c44000); }
 .memo { margin-top: 20px; padding: 12px 16px 16px; border-radius: 14px; background: var(--secondary, #fff0e6); }
 .memoHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .memo h3 { margin: 0; color: var(--receipt-ink); font-size: 14px; font-weight: 650; }
@@ -190,7 +186,6 @@
   .memo { padding-inline: 13px; }
   .memo p { font-size: 14px; }
   .messagePreview { padding: 13px; gap: 8px; }
-  .items li { gap: 8px; }
 
   /* Keep the QR and sending action together when the desktop cards stack. */
   .payableLayout {
@@ -246,7 +241,7 @@
   .payableLayout .paymentActions { grid-area: payment; margin-top: 10px; }
   .payableLayout .feedback { grid-area: feedback; }
   .payableLayout .bankHint { grid-area: hint; }
-  .payableLayout .items { grid-area: items; margin: 14px 0 0; border-top: 0; border-bottom: 0; padding-bottom: 0; }
+  .payableLayout .orderItems { grid-area: items; margin: 20px 0 0; }
   .payableLayout .messagePreview { grid-area: message; margin-top: 14px; }
   .payableLayout .refreshButton { grid-area: refresh; }
   .payableLayout .seller { grid-area: seller; }

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { OrderItems } from "@/components/orders/order-items";
 import {
   canRunOrderAction,
   getOrderCreatedAt,
@@ -271,16 +272,16 @@ export function AdminOrderDetailContent({
 
       <section
         aria-label="Thông tin khách hàng"
-        className="space-y-3 border-t border-border/70 pt-4"
+        className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-2"
       >
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 sm:col-span-2">
           <UserRound aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <p className="min-w-0 break-words font-semibold">
             {order.full_name || "Chưa có tên khách hàng"}
           </p>
         </div>
         {order.phone && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 rounded-2xl bg-muted/45 px-3 py-2">
             <Phone aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 break-all text-sm text-muted-foreground">
               {order.phone}
@@ -293,7 +294,7 @@ export function AdminOrderDetailContent({
           </div>
         )}
         {address && (
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3 rounded-2xl bg-muted/45 px-3 py-2">
             <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
             <p className="min-w-0 flex-1 break-words text-sm leading-6">{address}</p>
             <Button asChild size="icon" variant="secondary">
@@ -310,39 +311,26 @@ export function AdminOrderDetailContent({
         )}
       </section>
 
-      <section className="space-y-3 border-t border-border/70 pt-4">
-        <h3 className="flex items-center gap-2 text-base font-semibold">
-          <Package aria-hidden="true" className="size-4 text-primary" />
-          Sản phẩm ({order.items.length})
-        </h3>
+      <section aria-label="Sản phẩm trong đơn" className="space-y-4 border-t border-border/70 pt-5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-base font-semibold tracking-tight">Sản phẩm</h3>
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+            {order.items.length} mặt hàng
+          </span>
+        </div>
         {order.items.length ? (
-          <ul aria-label="Sản phẩm trong đơn" className="divide-y divide-border/60">
-            {order.items.map((item, index) => (
-              <li
-                key={`${item.variant_id ?? item.combo_id ?? "item"}-${index}`}
-                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold">{getItemTitle(item)}</p>
-                  <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                    {item.quantity} × {formatCurrency(item.unit_price_vnd)}
-                  </p>
-                </div>
-                <p className="text-right text-sm font-semibold tabular-nums text-primary">
-                  {formatCurrency(item.line_total_vnd)}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <OrderItems items={order.items.map((item) => ({ ...item, title: getItemTitle(item) }))} compact />
         ) : (
           <p className="py-3 text-sm text-muted-foreground">Chưa có thông tin sản phẩm.</p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-secondary/70 p-4">
-          <p className="font-semibold">Tổng thanh toán</p>
-          <p className="text-2xl font-bold tracking-tight text-secondary-foreground tabular-nums">
-            {formatCurrency(order.grand_total_vnd)}
-          </p>
-        </div>
+        <dl className="rounded-2xl bg-secondary/70 p-4">
+          <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
+            <dt className="text-sm font-medium text-secondary-foreground">Tổng thanh toán</dt>
+            <dd className="ml-auto max-w-full break-words text-right text-2xl font-bold tracking-tight tabular-nums text-primary sm:text-3xl">
+              {formatCurrency(order.grand_total_vnd)}
+            </dd>
+          </div>
+        </dl>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <StatusBadge status={order.payment_status} kind="payment" />
           <p className="flex items-center gap-2 text-sm text-muted-foreground">

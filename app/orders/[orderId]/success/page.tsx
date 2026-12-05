@@ -1,7 +1,5 @@
 "use client";
 
-import { campaignLabel } from "@/src/lib/campaign-brand";
-
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -21,6 +19,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OrderItems } from "@/components/orders/order-items";
 import { PageState } from "@/components/ui/page-state";
 import { PublicHeader } from "@/components/ui/public-header";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -28,7 +27,6 @@ import { useOrdersControllerGetPaymentIntent } from "@/lib/api/generated/endpoin
 import {
   checkoutReceiptKey,
   formatVnd,
-  type CheckoutReceipt,
 } from "@/src/lib/quick-order";
 import {
   loadPublicSaleReceipt,
@@ -47,6 +45,8 @@ const receiptSchema = z.object({
     items: z.array(
       z.object({
         title: z.string(),
+        variant_id: z.string().nullable().optional(),
+        combo_id: z.string().nullable().optional(),
         quantity: z.number(),
         unit_price_vnd: z.number(),
         line_total_vnd: z.number(),
@@ -64,7 +64,7 @@ const methodLabels = {
 export default function OrderSuccessPage() {
   const params = useParams<{ orderId: string }>();
   const code = params.orderId;
-  const [receipt, setReceipt] = useState<CheckoutReceipt | null>(null);
+  const [receipt, setReceipt] = useState<z.infer<typeof receiptSchema> | null>(null);
   const [publicReceipt, setPublicReceipt] = useState<PublicSaleReceipt | null>(
     null,
   );
@@ -249,7 +249,7 @@ export default function OrderSuccessPage() {
             {!verifiedPaid && !cancelled && !(payable && method) && <p className="text-sm leading-6 text-muted-foreground">{query.error ? "Chưa xác minh được trạng thái hiện tại. Hãy cập nhật trạng thái trước khi thanh toán." : payment?.payment_status === "REFUNDED" ? "Hệ thống đã ghi nhận hoàn tiền cho đơn hàng." : payment?.payment_status === "FAILED" ? "Thanh toán chưa thành công. Liên hệ đội phụ trách để được hỗ trợ." : "Kiểm tra phương thức thanh toán của đơn với đội phụ trách trước khi thanh toán."}</p>}
           </section>
           <section aria-labelledby="receipt-summary-title" className="surface min-w-0 overflow-hidden">
-            <div className="border-b border-border/60 px-5 py-5 sm:px-7"><h2 id="receipt-summary-title" className="flex items-center gap-2.5 text-lg font-semibold"><ClipboardList className="size-5 text-primary" aria-hidden="true" />Thông tin đơn hàng</h2></div>
+            <div className="border-b border-border/60 bg-linear-to-br from-secondary/70 to-card px-5 py-5 sm:px-7"><h2 id="receipt-summary-title" className="flex items-center gap-2.5 text-lg font-semibold"><ClipboardList className="size-5 text-primary" aria-hidden="true" />Thông tin đơn hàng</h2></div>
             <div className="space-y-5 p-5 sm:p-7">
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <div className="min-w-0"><p className="text-xs text-muted-foreground">Mã đơn hàng</p><p className="mt-1 select-all break-all font-mono text-lg font-semibold text-primary">{payment?.order_code ?? code}</p></div>
@@ -263,17 +263,10 @@ export default function OrderSuccessPage() {
               {receipt && receipt.order.items.length > 0 && (
                 <div>
                   <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold"><ShoppingBag className="size-4 text-primary" aria-hidden="true" />Sản phẩm trong đơn</h3>
-                  <ul className="divide-y divide-border/60">
-                    {receipt.order.items.map((item, index) => (
-                      <li key={`${item.title}-${index}`} className="flex min-w-0 items-start justify-between gap-3 py-4 first:pt-0">
-                        <div className="min-w-0"><p className="break-words text-sm font-medium">{campaignLabel(item.title)}</p><p className="mt-1 text-xs text-muted-foreground">Số lượng: {item.quantity}</p></div>
-                        <p className="shrink-0 text-sm font-semibold tabular-nums">{formatVnd(item.line_total_vnd)}</p>
-                      </li>
-                    ))}
-                  </ul>
+                  <OrderItems items={receipt.order.items} />
                 </div>
               )}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5"><p className="text-sm font-semibold">Tổng cộng</p><p className="text-xl font-semibold text-primary tabular-nums">{formatVnd(amount)}</p></div>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary/70 p-4"><p className="text-sm font-semibold">Tổng cộng</p><p className="text-xl font-semibold text-primary tabular-nums">{formatVnd(amount)}</p></div>
             </div>
           </section>
         </div>

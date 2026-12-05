@@ -30,6 +30,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { OrderItems } from "@/components/orders/order-items";
 import {
   fetchPublicSaleQr,
   getPublicSaleMessage,
@@ -368,18 +369,13 @@ export function VolunteerSaleReceipt({
               </div>
             </dl>
             {receipt?.items && (
-              <ul className={styles.items}>
-                {receipt.items.map((item, index) => (
-                  <li key={index}>
-                    <ShoppingBag size={21} aria-hidden="true" />
-                    <div>
-                      <strong>{campaignLabel(item.title)} × {item.quantity}</strong>
-                      <small>{item.quantity} × {formatVnd(item.unit_price_vnd)}</small>
-                    </div>
-                    <span>{formatVnd(item.line_total_vnd)}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className={styles.orderItems}>
+                <h3 className={styles.itemsHeading}>
+                  <ShoppingBag size={18} aria-hidden="true" />
+                  Sản phẩm trong đơn
+                </h3>
+                <OrderItems items={receipt.items} />
+              </div>
             )}
             {payable && (
               <>

@@ -643,20 +643,20 @@ export function AdminOrders() {
         }}
       >
         <DialogContent
-          className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
+          className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl sm:p-0"
           showCloseButton={!actionBusy}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (!isWide && detailTrigger.current?.isConnected) detailTrigger.current.focus();
           }}
         >
-          <DialogHeader>
+          <DialogHeader className="shrink-0 border-b border-border/50 px-5 py-5 pr-12 sm:px-6 sm:pr-12">
             <DialogTitle>Chi tiết đơn hàng</DialogTitle>
             <DialogDescription>
               Kiểm tra thông tin và chọn thao tác phù hợp với trạng thái hiện tại.
             </DialogDescription>
           </DialogHeader>
-          {detailContent}
+          <div className="min-h-0 overflow-y-auto px-5 pb-6 pt-5 sm:px-6">{detailContent}</div>
         </DialogContent>
       </Dialog>
       <AdminOrderActionDialog

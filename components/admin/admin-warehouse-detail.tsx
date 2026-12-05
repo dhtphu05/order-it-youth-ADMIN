@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { OrderItems as OrderProductItems } from "@/components/orders/order-items";
 import {
   warehouseRequest, type WarehouseBatchDetail, type WarehouseOrder, type WarehouseOrderPhase,
 } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -125,14 +126,14 @@ function OrderItems({ order }: { order: WarehouseOrder }) {
   return (
     <div className="space-y-3 rounded-lg bg-muted/60 p-3">
       {order.cancelledReason && <p className="break-words rounded-lg bg-rose-50 p-2 text-sm text-rose-800"><strong>Lý do hủy</strong> · {order.cancelledReason}</p>}
-      <ul className="divide-y divide-border text-sm" aria-label={`Món của đơn ${order.code}`}>
-        {order.items.map((item) => (
-          <li className="flex min-w-0 items-start justify-between gap-3 py-2" key={item.variantId}>
-            <div className="min-w-0 break-words">{item.name}{item.sku && <span className="block break-all font-mono text-xs text-muted-foreground">{item.sku}</span>}</div>
-            <span className="shrink-0 font-semibold tabular-nums">{warehouseQuantity(item.quantity)}</span>
-          </li>
-        ))}
-      </ul>
+      <section aria-label={`Món của đơn ${order.code}`}>
+        <OrderProductItems compact items={order.items.map((item) => ({
+          title: item.name,
+          variant_id: item.variantId,
+          sku: item.sku,
+          quantity: item.quantity,
+        }))} />
+      </section>
       <Button asChild variant="link" className="min-h-11 px-0">
         <Link href={`/admin?tab=orders&q=${encodeURIComponent(order.code)}`}>Mở trong Đơn hàng <ArrowRight aria-hidden="true" /></Link>
       </Button>

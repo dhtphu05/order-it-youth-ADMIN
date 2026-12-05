@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ChevronRight, History } from "lucide-react";
+import { OrderItems } from "@/components/orders/order-items";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -73,12 +74,7 @@ export function AdminWarehouseLegacy() {
                   {!!order.items.length && (
                     <details className="w-full min-w-0 rounded-lg bg-muted/50 px-3">
                       <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Món trong đơn</summary>
-                      <ul className="divide-y divide-border pb-2">
-                        {order.items.map((item) => <li key={item.key} className="flex min-w-0 justify-between gap-2 py-2 text-sm">
-                          <span className="min-w-0 break-words">{item.name}{item.sku && <span className="block break-all font-mono text-xs text-muted-foreground">{item.sku}</span>}</span>
-                          <span className="shrink-0 tabular-nums">{warehouseQuantity(item.quantity)}</span>
-                        </li>)}
-                      </ul>
+                      <OrderItems compact className="pb-2" items={order.items.map((item) => ({ title: item.name, sku: item.sku, quantity: item.quantity }))} />
                     </details>
                   )}
                 </li>

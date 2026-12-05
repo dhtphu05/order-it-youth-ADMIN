@@ -4,6 +4,7 @@ import { isAxiosError } from "axios";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { OrderItems } from "@/components/orders/order-items";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder, WarehouseTeamAccess } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -182,17 +183,12 @@ export function WarehouseItemList({ items }: { items: WarehouseOrder["items"] })
     if (!items.length) return <p className="text-sm text-muted-foreground">Đơn chưa có chi tiết món.</p>;
 
     return (
-        <ul className="min-w-0 divide-y divide-border rounded-xl border border-border">
-            {items.map(item => (
-                <li className="flex min-w-0 items-center justify-between gap-3 px-3 py-2.5" key={item.variantId ?? item.name}>
-                    <div className="min-w-0">
-                        <p className="break-words font-medium">{item.name}</p>
-                        {item.sku && <p className="break-all text-xs text-muted-foreground">{item.sku}</p>}
-                    </div>
-                    <span className="shrink-0 tabular-nums">{item.quantity.toLocaleString("vi-VN")}</span>
-                </li>
-            ))}
-        </ul>
+        <OrderItems compact items={items.map(item => ({
+            title: item.name,
+            variant_id: item.variantId,
+            sku: item.sku,
+            quantity: item.quantity,
+        }))} />
     );
 }
 
