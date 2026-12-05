@@ -2,15 +2,16 @@
 
 import { Fragment, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ChevronDown, ClipboardList, PackageCheck, Truck } from "lucide-react";
+import { ArrowRight, ChevronDown, ClipboardList, PackageCheck, Truck, UserRound, UsersRound, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderItems as OrderProductItems } from "@/components/orders/order-items";
+import { cn } from "@/lib/utils";
 import {
   warehouseRequest, type WarehouseBatchDetail, type WarehouseOrder, type WarehouseOrderPhase,
 } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -19,6 +20,8 @@ import { adminWarehouseKey, adminWarehousePath } from "./admin-warehouse-picker"
 
 export const warehouseTableClass = "w-full table-fixed border-collapse text-left text-sm [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2.5 [&_th]:font-semibold [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top";
 export const warehousePeerDialog = "inset-0 top-0 left-0 h-[100dvh] max-h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 rounded-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:max-w-5xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl";
+
+const detailTable = "w-full table-fixed border-collapse text-left text-sm [&_th]:px-3 [&_th]:py-2.5 [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_tr>*+*]:border-l [&_tr>*+*]:border-border/70 [&_thead]:bg-muted/55 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70";
 
 const number = new Intl.NumberFormat("vi-VN");
 export const warehouseQuantity = (value: number) => number.format(value);
@@ -48,17 +51,32 @@ export function WarehouseLoadError({ children, onRetry }: { children: string; on
 }
 
 function PickList({ batch }: { batch: WarehouseBatchDetail }) {
+  const remaining = batch.pickList.reduce((sum, item) => sum + item.centralRemaining, 0);
+
   return (
-    <section className="min-w-0 space-y-3" aria-labelledby="warehouse-v2-pick-list">
-      <h3 id="warehouse-v2-pick-list" className="flex items-center gap-2 font-bold">
-        <ClipboardList aria-hidden="true" className="size-5 shrink-0 text-primary" /> Số lượng cần soạn
-      </h3>
-      {batch.pickList.length === 0 ? <p className="text-sm text-muted-foreground">Đợt này chưa có dữ liệu món.</p> : (
+    <details open={remaining > 0} className="group/pick min-w-0 overflow-hidden rounded-2xl border border-border">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-4 [&::-webkit-details-marker]:hidden">
+        <h3 id="warehouse-v2-pick-list" className="flex min-w-0 items-center gap-2 text-sm font-semibold sm:text-base">
+          <ClipboardList aria-hidden="true" className="size-5 shrink-0 text-primary" />
+          Số lượng cần soạn
+        </h3>
+        <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums sm:gap-2">
+          {batch.pickList.length > 0 && (
+            <span className={remaining > 0 ? "text-primary" : "text-muted-foreground"}>
+              {remaining > 0 ? `Còn ${warehouseQuantity(remaining)} món` : "Đã soạn đủ"}
+            </span>
+          )}
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open/pick:rotate-180" />
+        </span>
+      </summary>
+      {batch.pickList.length === 0 ? (
+        <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">Đợt này chưa có dữ liệu món.</p>
+      ) : (
         <>
-          <table aria-labelledby="warehouse-v2-pick-list" className={`hidden sm:table ${warehouseTableClass}`}>
+          <table aria-labelledby="warehouse-v2-pick-list" className={`hidden border-t border-border sm:table ${detailTable}`}>
             <colgroup><col /><col span={4} className="w-[15%]" /></colgroup>
             <thead>
-              <tr>
+              <tr className="text-xs text-muted-foreground">
                 <th scope="col">Món / SKU</th>
                 <th scope="col" className="text-right">Cần</th>
                 <th scope="col" className="text-right">Đội có</th>
@@ -69,35 +87,46 @@ function PickList({ batch }: { batch: WarehouseBatchDetail }) {
             <tbody>
               {batch.pickList.map((item) => (
                 <tr key={item.variantId}>
-                  <th scope="row" className="break-words">
+                  <th scope="row" className="break-words font-medium">
                     {item.name}
                     {item.sku && <span className="block break-all font-mono text-xs font-normal text-muted-foreground">{item.sku}</span>}
                   </th>
                   <td className="text-right tabular-nums">{warehouseQuantity(item.quantity)}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{warehouseQuantity(item.teamSupply)}</td>
                   <td className="text-right tabular-nums">{warehouseQuantity(item.centralRequired)}</td>
-                  <td className="bg-primary/5 text-right font-bold tabular-nums text-primary">{warehouseQuantity(item.centralRemaining)}</td>
+                  <td className={cn("text-right font-semibold tabular-nums", item.centralRemaining > 0 ? "bg-primary/5 text-primary" : "text-muted-foreground")}>
+                    {warehouseQuantity(item.centralRemaining)}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <ul className="space-y-2 sm:hidden">
+          <ul className="divide-y divide-border border-t border-border sm:hidden">
             {batch.pickList.map((item) => (
-              <li key={item.variantId} className="min-w-0 rounded-xl border border-border p-3">
-                <p className="break-words text-sm font-semibold">{item.name}</p>
-                {item.sku && <p className="break-all font-mono text-xs text-muted-foreground">{item.sku}</p>}
-                <dl className="mt-2 grid grid-cols-2 gap-2 text-sm tabular-nums">
-                  <div className="rounded-lg bg-muted p-2"><dt className="text-xs text-muted-foreground">Cần</dt><dd>{warehouseQuantity(item.quantity)}</dd></div>
-                  <div className="rounded-lg bg-muted p-2"><dt className="text-xs text-muted-foreground">Đội có</dt><dd>{warehouseQuantity(item.teamSupply)}</dd></div>
-                  <div className="rounded-lg bg-muted p-2"><dt className="text-xs text-muted-foreground">Kho xuất</dt><dd>{warehouseQuantity(item.centralRequired)}</dd></div>
-                  <div className="rounded-lg bg-primary/10 p-2"><dt className="text-xs text-primary">Còn soạn</dt><dd className="font-bold text-primary">{warehouseQuantity(item.centralRemaining)}</dd></div>
+              <li key={item.variantId} className="min-w-0 space-y-2 p-3">
+                <div>
+                  <p className="break-words text-sm font-semibold">{item.name}</p>
+                  {item.sku && <p className="break-all font-mono text-xs text-muted-foreground">{item.sku}</p>}
+                </div>
+                <dl className="grid grid-cols-4 gap-2 text-sm tabular-nums">
+                  {([
+                    ["Cần", item.quantity],
+                    ["Đội có", item.teamSupply],
+                    ["Kho xuất", item.centralRequired],
+                    ["Còn soạn", item.centralRemaining],
+                  ] as const).map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="break-words font-semibold">{warehouseQuantity(value)}</dd>
+                    </div>
+                  ))}
                 </dl>
               </li>
             ))}
           </ul>
         </>
       )}
-    </section>
+    </details>
   );
 }
 
@@ -113,7 +142,7 @@ function OrderActions({ order, controls }: { order: WarehouseOrder; controls: Or
   if (order.phase === "NEEDS_STOCK") {
     return <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={controls.disabled} aria-label={`Đã bổ sung ${order.code}`} onClick={() => controls.onStatus({ orderIds: [order.id], action: "READY" })}>Đã bổ sung</Button>;
   }
-  if (order.phase !== "AT_CENTRAL") return <span className="text-sm text-muted-foreground">—</span>;
+  if (order.phase !== "AT_CENTRAL") return null;
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="button" size="sm" className="min-h-11" disabled={controls.disabled} aria-label={`Bàn giao ${order.code}`} onClick={(event) => controls.onDispatch([order.id], event.currentTarget)}>Bàn giao</Button>
@@ -141,13 +170,40 @@ function OrderItems({ order }: { order: WarehouseOrder }) {
   );
 }
 
+function OrderVolunteer({ order }: { order: WarehouseOrder }) {
+  const recipient = order.volunteerName?.trim();
+  const linkedVolunteer = order.suggestedVolunteerName?.trim();
+  const name = recipient || linkedVolunteer;
+  const awaitingRecipient = needsWarehouseAction(order) || order.phase === "AT_LEADER";
+  if (!name) return <p className="text-sm text-muted-foreground">Chưa xác định TNV</p>;
+
+  return (
+    <div className="flex min-w-0 items-start gap-2.5">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/60 text-muted-foreground">
+        <UserRound aria-hidden="true" className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="break-words text-sm font-medium">{name}</p>
+        <p className="text-xs text-muted-foreground">
+          {recipient ? "Đã nhận bàn giao" : awaitingRecipient ? "Theo đơn · Chưa nhận hàng" : "Theo đơn"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function needsWarehouseAction(order: WarehouseOrder) {
+  return order.phase === "AT_CENTRAL" || order.phase === "NEEDS_STOCK";
+}
+
 function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: OrderControls }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   if (!orders.length) return <p className="text-sm text-muted-foreground">Đợt này chưa có đơn.</p>;
+  const hasActions = orders.some(needsWarehouseAction);
   const orderButton = (order: WarehouseOrder) => (
     <button
       type="button"
-      className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-md text-left font-mono text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-md text-left font-mono text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       aria-expanded={expanded === order.id}
       onClick={() => setExpanded((id) => id === order.id ? null : order.id)}
     >
@@ -157,33 +213,50 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
   );
   return (
     <>
-      <table aria-label="Đơn trong đợt" className={`hidden lg:table ${warehouseTableClass}`}>
-        <colgroup><col className="w-[22%]" /><col className="w-[19%]" /><col className="w-[17%]" /><col className="w-[18%]" /><col /></colgroup>
-        <thead><tr><th scope="col">Đơn / Khách</th><th scope="col">TNV</th><th scope="col">Thanh toán</th><th scope="col">Bàn giao</th><th scope="col">Thao tác</th></tr></thead>
-        <tbody>
-          {orders.map((order) => (
-            <Fragment key={order.id}>
-              <tr>
-                <td>{orderButton(order)}<p className="break-words text-xs text-muted-foreground">{order.customerName}</p></td>
-                <td className="break-words">{order.volunteerName || "—"}</td>
-                <td><StatusBadge status={order.paymentStatus} kind="payment" /></td>
-                <td><AdminWarehousePhase phase={order.phase} /></td>
-                <td><OrderActions order={order} controls={controls} /></td>
-              </tr>
-              {expanded === order.id && <tr><td colSpan={5}><OrderItems order={order} /></td></tr>}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
-      <ul className="space-y-2 lg:hidden">
+      <div className="hidden overflow-hidden rounded-2xl border border-border lg:block">
+        <table aria-label="Đơn trong đợt" className={detailTable}>
+          <colgroup>
+            <col className={hasActions ? "w-[24%]" : "w-[29%]"} />
+            <col className={hasActions ? "w-[22%]" : "w-[29%]"} />
+            <col className={hasActions ? "w-[17%]" : "w-[20%]"} />
+            <col className={hasActions ? "w-[18%]" : "w-[22%]"} />
+            {hasActions && <col />}
+          </colgroup>
+          <thead>
+            <tr className="text-xs text-muted-foreground">
+              <th scope="col">Đơn / Khách</th><th scope="col">TNV</th><th scope="col">Thanh toán</th><th scope="col">Bàn giao</th>
+              {hasActions && <th scope="col">Thao tác</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map((order) => (
+              <Fragment key={order.id}>
+                <tr className="hover:bg-muted/20">
+                  <td>{orderButton(order)}<p className="break-words text-xs text-muted-foreground">{order.customerName}</p></td>
+                  <td><OrderVolunteer order={order} /></td>
+                  <td><StatusBadge status={order.paymentStatus} kind="payment" /></td>
+                  <td><AdminWarehousePhase phase={order.phase} /></td>
+                  {hasActions && <td><OrderActions order={order} controls={controls} /></td>}
+                </tr>
+                {expanded === order.id && <tr><td colSpan={hasActions ? 5 : 4}><OrderItems order={order} /></td></tr>}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="space-y-2.5 lg:hidden">
         {orders.map((order) => (
-          <li key={order.id} className="min-w-0 space-y-3 rounded-xl border border-border p-3">
+          <li key={order.id} className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
             <div>
               {orderButton(order)}
-              <p className="break-words text-sm text-muted-foreground">{order.customerName}{order.volunteerName && ` · TNV ${order.volunteerName}`}</p>
+              <p className="break-words text-sm text-muted-foreground">{order.customerName}</p>
             </div>
-            <div className="flex flex-wrap gap-2"><AdminWarehousePhase phase={order.phase} /><StatusBadge status={order.paymentStatus} kind="payment" /></div>
-            {(order.phase === "AT_CENTRAL" || order.phase === "NEEDS_STOCK") && <OrderActions order={order} controls={controls} />}
+            <div className="flex flex-wrap gap-1.5">
+              <AdminWarehousePhase phase={order.phase} />
+              <StatusBadge status={order.paymentStatus} kind="payment" />
+            </div>
+            <div className="border-t border-border/70 pt-3"><OrderVolunteer order={order} /></div>
+            {needsWarehouseAction(order) && <OrderActions order={order} controls={controls} />}
             {expanded === order.id && <OrderItems order={order} />}
           </li>
         ))}
@@ -212,16 +285,19 @@ function BatchBody({ batch }: { batch: WarehouseBatchDetail }) {
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-5 sm:space-y-6">
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Tiến độ đợt">
           {[
-            ["Chờ kho", batch.atCentral],
-            ["Trưởng nhóm giữ", batch.atLeader],
-            ["TNV đang giữ", batch.atVolunteer],
-            ["Đã giao khách", batch.delivered],
-          ].map(([label, count]) => (
-            <div key={label} className="min-w-0 rounded-xl border border-border bg-muted/40 p-3">
-              <dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 text-lg font-bold tabular-nums">{count}</dd>
+            { label: "Chờ kho", count: batch.atCentral, Icon: Warehouse },
+            { label: "Trưởng nhóm giữ", count: batch.atLeader, Icon: UsersRound },
+            { label: "TNV đang giữ", count: batch.atVolunteer, Icon: Truck },
+            { label: "Đã giao khách", count: batch.delivered, Icon: PackageCheck },
+          ].map(({ label, count, Icon }) => (
+            <div key={label} className={cn("min-w-0 rounded-xl border px-3 py-2.5", count > 0 ? "border-primary/20 bg-primary/5" : "border-border bg-muted/25")}>
+              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <Icon aria-hidden="true" className={cn("size-4 shrink-0", count > 0 && "text-primary")} />{label}
+              </dt>
+              <dd className={cn("mt-1 text-xl font-semibold tabular-nums", count === 0 && "text-muted-foreground")}>{warehouseQuantity(count)}</dd>
             </div>
           ))}
         </dl>
@@ -229,7 +305,7 @@ function BatchBody({ batch }: { batch: WarehouseBatchDetail }) {
         <section className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold">Đơn trong đợt</h3>
+              <h3 className="flex flex-wrap items-center gap-2 font-semibold">Đơn trong đợt <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{warehouseQuantity(batch.totalOrders)}</span></h3>
               {shortCount > 0 && <p className="text-sm text-amber-900">{warehouseQuantity(shortCount)} đơn chờ bổ sung</p>}
             </div>
             {readyIds.length > 0 && <Button className="min-h-11 max-w-full whitespace-normal" disabled={dispatch.isPending}
@@ -279,18 +355,29 @@ export function WarehouseBatchDialog({ batchId, onClose, trigger }: {
   });
   return (
     <Dialog open={batchId !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={warehousePeerDialog} onCloseAutoFocus={(event) => {
-        if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus(); }
-      }}>
-        <DialogHeader>
+      <DialogContent
+        showCloseButton={false}
+        className={cn(warehousePeerDialog, "flex flex-col gap-0 p-0 sm:max-w-6xl sm:p-0")}
+        onCloseAutoFocus={(event) => {
+          if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus(); }
+        }}
+      >
+        <DialogHeader className="sticky top-0 z-10 shrink-0 gap-1 border-b border-border bg-card px-4 py-4 pr-16 sm:px-7 sm:py-5 sm:pr-16">
           <DialogTitle className="break-words text-xl sm:text-2xl">{query.data?.name ?? "Chi tiết đợt kho"}</DialogTitle>
           <DialogDescription className="break-words">
             {query.data ? <>{query.data.teamName} · Trưởng nhóm {query.data.leaderName}</> : "Đợt bàn giao cho trưởng nhóm"}
           </DialogDescription>
+          <DialogClose asChild>
+            <Button type="button" variant="ghost" size="icon" className="absolute right-3 top-3 size-11 rounded-xl sm:right-5 sm:top-4" aria-label="Đóng chi tiết đợt">
+              <X aria-hidden="true" />
+            </Button>
+          </DialogClose>
         </DialogHeader>
-        {query.isPending && <p role="status" className="text-sm text-muted-foreground">Đang tải chi tiết đợt…</p>}
-        {query.isError && <WarehouseLoadError onRetry={() => void query.refetch()}>Không tải được chi tiết đợt.</WarehouseLoadError>}
-        {query.data && <BatchBody key={query.data.id} batch={query.data} />}
+        <div className="min-w-0 space-y-4 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-7 sm:pt-5">
+          {query.isPending && <p role="status" className="text-sm text-muted-foreground">Đang tải chi tiết đợt…</p>}
+          {query.isError && <WarehouseLoadError onRetry={() => void query.refetch()}>Không tải được chi tiết đợt.</WarehouseLoadError>}
+          {query.data && <BatchBody key={query.data.id} batch={query.data} />}
+        </div>
       </DialogContent>
     </Dialog>
   );

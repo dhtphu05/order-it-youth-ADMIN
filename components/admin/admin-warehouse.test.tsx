@@ -100,6 +100,34 @@ describe("warehouse team workflow for admins", () => {
     } })));
   });
 
+  it("shows the linked TNV before receipt and omits the action column once the batch is handed over", async () => {
+    const fetch = request.getMockImplementation()!;
+    request.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (!config.url?.endsWith("/batches/batch-1")) return fetch(config);
+      return {
+        ...summary, atCentral: 0, atLeader: 2, atVolunteer: 1,
+        pickList: [{ ...pick, centralRemaining: 0 }],
+        orders: [
+          { ...detail.orders[0], phase: "AT_LEADER", volunteerName: null, suggestedVolunteerName: "TNV gắn với đơn" },
+          { ...detail.orders[1], phase: "AT_VOLUNTEER", volunteerName: "Người đã nhận", suggestedVolunteerName: "Người bán khác" },
+          { ...detail.orders[2], phase: "AT_LEADER", volunteerName: null, suggestedVolunteerName: null },
+        ],
+      };
+    });
+    setup();
+    fireEvent.click((await screen.findAllByRole("button", { name: /Mở đợt Đợt sáng/ }))[0]);
+    const dialog = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
+    const orders = within(await dialog.findByRole("table", { name: "Đơn trong đợt" }));
+    const waiting = within(orders.getByRole("row", { name: /ORD-001/ }));
+    expect(waiting.getByText("TNV gắn với đơn")).toBeInTheDocument();
+    expect(waiting.getByText("Theo đơn · Chưa nhận hàng")).toBeInTheDocument();
+    const received = within(orders.getByRole("row", { name: /ORD-002/ }));
+    expect(received.getByText("Người đã nhận")).toBeInTheDocument();
+    expect(received.queryByText("Người bán khác")).not.toBeInTheDocument();
+    expect(orders.getByText("Chưa xác định TNV")).toBeInTheDocument();
+    expect(orders.queryByRole("columnheader", { name: "Thao tác" })).not.toBeInTheDocument();
+  });
+
   it("filters batch results by warehouse team and leader", async () => {
     setup();
     await screen.findByRole("option", { name: team.name });
