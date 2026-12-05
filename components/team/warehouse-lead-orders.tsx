@@ -2,6 +2,7 @@
 
 import { ChevronRight, HandCoins, PackageCheck, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import type { LeadAction } from "./warehouse-lead-actions";
@@ -107,6 +108,7 @@ export function LeadOrderDetails({ order, onClose, returnFocus, onAction }: {
                 {order.cancelledReason && <p className="break-words text-muted-foreground">Lý do hủy · {order.cancelledReason}</p>}
             </div>
             <WarehouseItemList items={order.items} />
+            <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
             {!!timeline.length && (
                 <ol className="flex min-w-0 flex-col gap-3 border-l border-border pl-3">
                     {timeline.map(event => (

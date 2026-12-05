@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderItems as OrderProductItems } from "@/components/orders/order-items";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { CASH_ORDER_REMINDER, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import { cn } from "@/lib/utils";
 import {
   warehouseRequest, type WarehouseBatchDetail, type WarehouseOrder, type WarehouseOrderPhase,
@@ -154,6 +157,7 @@ function OrderActions({ order, controls }: { order: WarehouseOrder; controls: Or
 function OrderItems({ order }: { order: WarehouseOrder }) {
   return (
     <div className="space-y-3 rounded-lg bg-muted/60 p-3">
+      <CashOrderBadge method={order.paymentMethod} />
       {order.cancelledReason && <p className="break-words rounded-lg bg-rose-50 p-2 text-sm text-rose-800"><strong>Lý do hủy</strong> · {order.cancelledReason}</p>}
       <section aria-label={`Món của đơn ${order.code}`}>
         <OrderProductItems compact items={order.items.map((item) => ({
@@ -163,6 +167,8 @@ function OrderItems({ order }: { order: WarehouseOrder }) {
           quantity: item.quantity,
         }))} />
       </section>
+      {shouldShowCashReminder(order.paymentMethod, order.paymentStatus, order.phase) && <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">{CASH_ORDER_REMINDER}</p>}
+      <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
       <Button asChild variant="link" className="min-h-11 px-0">
         <Link href={`/admin?tab=orders&q=${encodeURIComponent(order.code)}`}>Mở trong Đơn hàng <ArrowRight aria-hidden="true" /></Link>
       </Button>
@@ -234,7 +240,7 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
                 <tr className="hover:bg-muted/20">
                   <td>{orderButton(order)}<p className="break-words text-xs text-muted-foreground">{order.customerName}</p></td>
                   <td><OrderVolunteer order={order} /></td>
-                  <td><StatusBadge status={order.paymentStatus} kind="payment" /></td>
+                  <td><div className="flex flex-wrap gap-1.5"><StatusBadge status={order.paymentStatus} kind="payment" /><CashOrderBadge method={order.paymentMethod} /></div></td>
                   <td><AdminWarehousePhase phase={order.phase} /></td>
                   {hasActions && <td><OrderActions order={order} controls={controls} /></td>}
                 </tr>
@@ -254,6 +260,7 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
             <div className="flex flex-wrap gap-1.5">
               <AdminWarehousePhase phase={order.phase} />
               <StatusBadge status={order.paymentStatus} kind="payment" />
+              <CashOrderBadge method={order.paymentMethod} />
             </div>
             <div className="border-t border-border/70 pt-3"><OrderVolunteer order={order} /></div>
             {needsWarehouseAction(order) && <OrderActions order={order} controls={controls} />}

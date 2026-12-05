@@ -3,6 +3,8 @@
 import { ArrowRight, CircleCheck, CreditCard, ShoppingBag } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { CASH_ORDER_REMINDER, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { formatCurrency } from "@/src/lib/utils/team-operations";
@@ -145,6 +147,8 @@ function MyOrderAction({ active, teamId, returnFocus, onClose, onSuccess }: {
             <WarehouseDialog title={order.code} description={order.customerName} onClose={onClose} returnFocus={returnFocus}>
                 <div className="flex flex-wrap gap-2"><WarehousePhase phase={order.phase} /><WarehousePayment order={order} /></div>
                 <WarehouseItemList items={order.items} />
+                {shouldShowCashReminder(order.paymentMethod, order.paymentStatus, order.phase) && <p className="rounded-2xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">{CASH_ORDER_REMINDER}</p>}
+                <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
             </WarehouseDialog>
         );
     }

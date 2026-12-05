@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { OrderItems } from "@/components/orders/order-items";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder, WarehouseTeamAccess } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -38,10 +39,11 @@ export function WarehousePhase({ phase }: { phase: WarehouseOrder["phase"] }) {
     return <WarehouseBadge label={phaseLabels[phase]} />;
 }
 
-export function WarehousePayment({ order }: { order: Pick<WarehouseOrder, "paymentStatus" | "paymentSource"> }) {
+export function WarehousePayment({ order }: { order: Pick<WarehouseOrder, "paymentStatus" | "paymentSource" | "paymentMethod"> }) {
     return (
         <div className="flex flex-wrap items-center gap-1.5">
             <WarehouseBadge label={paymentLabels[order.paymentStatus] ?? paymentLabels.PENDING} />
+            <CashOrderBadge method={order.paymentMethod} />
             {order.paymentSource === "VOLUNTEER_CONFIRMATION" && <span className="text-xs text-muted-foreground">TNV xác nhận</span>}
         </div>
     );

@@ -23,6 +23,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderItems } from "@/components/orders/order-items";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { CASH_ORDER_REMINDER, getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import {
   canRunOrderAction,
   getOrderCreatedAt,
@@ -30,7 +33,6 @@ import {
   type OrderAction,
 } from "@/src/lib/utils/admin-ux";
 import {
-  FULFILLMENT_LABELS,
   PAYMENT_METHOD_LABELS,
   formatCurrency,
   formatDateTime,
@@ -153,7 +155,7 @@ function Progress({ order }: { order: OrderListItem }) {
       <dl className="surface-inset grid grid-cols-2 gap-3 p-3 text-sm">
         <div>
           <dt className="text-xs text-muted-foreground">Hình thức nhận hàng</dt>
-          <dd className="mt-1 font-medium">{FULFILLMENT_LABELS[order.fulfillment_type]}</dd>
+          <dd className="mt-1 font-medium">{getFulfillmentLabel(order.fulfillment_type)}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Số lần giao</dt>
@@ -231,7 +233,7 @@ export function AdminOrderDetailContent({
       </div>
     );
   }
-  const address = order.address?.trim();
+  const address = getDeliveryAddress(order.address);
   const teamName = getTeamName(order);
   const referral = getReferralCode(order);
   const note = getTeamNote(order);
@@ -333,11 +335,12 @@ export function AdminOrderDetailContent({
         </dl>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <StatusBadge status={order.payment_status} kind="payment" />
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          {order.payment_method === "CASH" ? <CashOrderBadge method={order.payment_method} /> : <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <CreditCard aria-hidden="true" className="size-4" />
             {PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method}
-          </p>
+          </p>}
         </div>
+        <OrderPaymentQr code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} />
         {payment && (
           <div className="space-y-1 rounded-xl border border-border p-3 text-sm">
             <p className="font-semibold">TNV xác nhận thanh toán</p>
@@ -347,11 +350,8 @@ export function AdminOrderDetailContent({
             {payment.provider_payload?.note && <p className="break-words text-muted-foreground">{payment.provider_payload.note}</p>}
           </div>
         )}
-        {order.payment_method === "CASH" && order.payment_status === "PENDING" && (
-          <p className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900">
-            <CreditCard aria-hidden="true" className="size-3.5" />
-            Cần thu tiền mặt
-          </p>
+        {shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && (
+          <p className="rounded-2xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">{CASH_ORDER_REMINDER}</p>
         )}
       </section>
 

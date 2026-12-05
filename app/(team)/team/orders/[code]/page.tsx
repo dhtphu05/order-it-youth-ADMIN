@@ -9,6 +9,9 @@ import { ArrowLeft, Check, GitBranch, Loader2, MapPin, Package, Phone, RefreshCw
 import { toast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { OrderItems } from '@/components/orders/order-items';
+import { OrderPaymentQr } from '@/components/orders/order-payment-qr';
+import { CashOrderBadge } from '@/components/orders/cash-order-badge';
+import { CASH_ORDER_REMINDER, getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from '@/src/lib/order-payment-copy';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTeamOrderDetail } from '@/src/lib/hooks/useTeamOrders';
@@ -69,6 +72,7 @@ export default function TeamOrderDetailPage() {
     const selectedMember = assignableMembers.find((member) => member.id === selectedMemberId && (member.userId ?? member.id) !== shipment?.assigned_user_id);
     const canTransfer = canReassignOrder(order, user, membersQuery.members);
     const isDelivery = order.fulfillment_type === 'DELIVERY';
+    const deliveryAddress = getDeliveryAddress(order.address);
     const teamWarehouse = order.warehouse_workflow_version === 2;
     const canAssign = !teamWarehouse && !['FULFILLED', 'CANCELLED'].includes(order.order_status) && shipment?.status !== 'DELIVERED';
     const currentName = shipment?.assigned_name || currentMember?.fullName || 'Đã phân công người phụ trách';
@@ -115,11 +119,11 @@ export default function TeamOrderDetailPage() {
                             <div className="flex items-start gap-2.5">
                                 <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
                                 <div className="min-w-0 flex-1"><h2 id="customer-heading" className="text-xs text-slate-500">Người nhận</h2><p className="mt-0.5 break-words text-[15px] font-semibold text-slate-950 sm:text-base">{order.full_name || 'Chưa có tên khách hàng'}</p><p className="mt-1 text-sm text-slate-600">{order.phone}</p></div>
-                                <div className="flex shrink-0 gap-1.5">{order.phone && <Button variant="secondary" className="min-h-11 min-w-11 gap-1.5 rounded-xl px-2.5" asChild><a href={`tel:${order.phone}`} aria-label={order.phone}><Phone className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Gọi</span></a></Button>}{isDelivery && order.address && <Button variant="secondary" className="min-h-11 min-w-11 gap-1.5 rounded-xl px-2.5" asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.address)}`} target="_blank" rel="noopener noreferrer" aria-label="Mở bản đồ (tab mới)"><MapPin className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Bản đồ</span></a></Button>}</div>
+                                <div className="flex shrink-0 gap-1.5">{order.phone && <Button variant="secondary" className="min-h-11 min-w-11 gap-1.5 rounded-xl px-2.5" asChild><a href={`tel:${order.phone}`} aria-label={order.phone}><Phone className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Gọi</span></a></Button>}{isDelivery && deliveryAddress && <Button variant="secondary" className="min-h-11 min-w-11 gap-1.5 rounded-xl px-2.5" asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(deliveryAddress!)}`} target="_blank" rel="noopener noreferrer" aria-label="Mở bản đồ (tab mới)"><MapPin className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Bản đồ</span></a></Button>}</div>
                             </div>
                         </section>
 
-                        <section className="flex gap-2.5 py-5" aria-labelledby="address-heading"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" /><div className="min-w-0"><h2 id="address-heading" className="text-xs text-slate-500">{isDelivery ? 'Địa chỉ giao hàng' : 'Điểm nhận hàng'}</h2><p className="mt-1 break-words text-sm leading-6 text-slate-800">{isDelivery ? order.address || 'Chưa có địa chỉ. Liên hệ khách hàng trước khi giao.' : 'Nhận trực tiếp tại trường'}</p></div></section>
+                        <section className="flex gap-2.5 py-5" aria-labelledby="address-heading"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" /><div className="min-w-0"><h2 id="address-heading" className="text-xs text-slate-500">{isDelivery ? 'Địa chỉ giao hàng' : 'Điểm nhận hàng'}</h2><p className="mt-1 break-words text-sm leading-6 text-slate-800">{isDelivery ? deliveryAddress || 'Chưa có địa chỉ. Liên hệ khách hàng trước khi giao.' : order.fulfillment_type === 'PICKUP_SCHOOL' ? 'Nhận trực tiếp tại trường' : getFulfillmentLabel(order.fulfillment_type)}</p></div></section>
                         {order.note && <section className="py-4"><div className="rounded-xl bg-amber-50 px-3 py-3"><p className="mb-1 text-xs font-medium text-amber-800">Ghi chú đơn hàng</p><p className="whitespace-pre-wrap break-words text-sm text-amber-900">{order.note}</p></div></section>}
 
                         <section className="py-5" aria-labelledby="items-heading">
@@ -130,11 +134,13 @@ export default function TeamOrderDetailPage() {
                             {order.items.length === 0 ? <p className="py-4 text-sm text-slate-500">Chưa có thông tin sản phẩm.</p> : <OrderItems items={order.items} />}
                             <div className="mt-4 rounded-2xl bg-orange-50/80 p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-orange-800" aria-hidden="true" />Cần thu tiền mặt</> : 'Tổng thanh toán'}</p>
+                                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-orange-800" aria-hidden="true" />Cần thu tiền mặt</> : 'Tổng thanh toán'}</p>
                                     <p className="text-2xl font-semibold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p>
                                 </div>
-                                <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><span className="text-xs text-slate-600">{statusLabel(order.payment_method)}</span></div>
+                                <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" />{order.payment_method === 'CASH' ? <CashOrderBadge method={order.payment_method} /> : <span className="text-xs text-slate-600">{statusLabel(order.payment_method)}</span>}</div>
                                 <p className="mt-2 text-xs leading-5 text-slate-600">{order.payment_status === 'SUCCESS' ? 'Đơn hàng đã thanh toán.' : order.payment_status === 'PENDING' ? `Chờ thanh toán ${formatCurrency(order.grand_total_vnd)}.` : statusLabel(order.payment_status)}</p>
+                                {shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">{CASH_ORDER_REMINDER}</p>}
+                                <OrderPaymentQr code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} className="mt-3 w-full" />
                             </div>
                         </section>
                         <DeliveryProgress shipmentStatus={shipment?.status} orderStatus={order.order_status} fulfillmentType={order.fulfillment_type} />

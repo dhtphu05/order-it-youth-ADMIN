@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useWarehouseBatch, useWarehouseBatches, type WarehouseHandoverStatus } from "@/src/lib/hooks/useAdminWarehouse";
 import { WarehouseLoadError, warehousePeerDialog, warehouseQuantity } from "./admin-warehouse-detail";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { WarehousePagination } from "./admin-warehouse-picker";
 
 const legacyStatus: Record<WarehouseHandoverStatus, string> = {
@@ -70,6 +72,10 @@ export function AdminWarehouseLegacy() {
                   <div className="flex flex-wrap gap-1.5">
                     <StatusBadge label={order.moved_to_batch_id ? "Đã chuyển đợt" : order.unavailable && order.status !== "HANDED_OVER" ? "Không còn xử lý" : legacyStatus[order.status]} status={order.status === "HANDED_OVER" ? "DELIVERED" : "PENDING"} />
                     <StatusBadge status={order.payment_status} kind="payment" />
+                    <CashOrderBadge method={order.paymentMethod} />
+                  </div>
+                  <div className="w-full space-y-3">
+                    <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.payment_status} />
                   </div>
                   {!!order.items.length && (
                     <details className="w-full min-w-0 rounded-lg bg-muted/50 px-3">
