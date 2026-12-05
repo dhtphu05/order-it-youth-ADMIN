@@ -25,6 +25,7 @@ export type StorefrontProduct = {
   id: string;
   name: string;
   imageUrl?: string;
+  imageUrls?: string[];
   description?: string;
   variants: StorefrontProductVariant[];
 };
@@ -96,11 +97,15 @@ export function useStorefrontCatalog() {
       (productsQuery.data ?? [])
         .map((product: ProductResponseDto) => {
           const description: unknown = product.description;
+          const imageUrls: unknown = "image_urls" in product ? product.image_urls : undefined;
           return {
             id: product.id,
             name: product.name,
             imageUrl: "image_url" in product && typeof product.image_url === "string"
               ? product.image_url : undefined,
+            imageUrls: Array.isArray(imageUrls)
+              ? imageUrls.filter((url): url is string => typeof url === "string" && Boolean(url.trim())).map((url) => url.trim())
+              : undefined,
             description:
               typeof description === "string"
                 ? description

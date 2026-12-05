@@ -14,6 +14,8 @@ import { customInstance } from "../api/custom-instance";
 export interface AdminProduct {
   id: string;
   name: string;
+  image_url?: string | null;
+  image_urls?: string[] | null;
   description: string | null;
   is_donation_item: boolean;
   updated_at?: string;

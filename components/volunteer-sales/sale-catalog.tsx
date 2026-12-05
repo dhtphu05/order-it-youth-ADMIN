@@ -5,7 +5,6 @@ import {
   Check,
   Gift,
   Minus,
-  Package,
   Plus,
   RefreshCw,
   Search,
@@ -16,6 +15,7 @@ import type {
   StorefrontProduct,
 } from "@/src/lib/hooks/useStorefrontCatalog";
 import { formatVnd, type CartItem } from "@/src/lib/quick-order";
+import { ProductPhoto } from "@/components/ui/product-photo";
 import shared from "./volunteer-sales.module.css";
 import styles from "./sale-catalog.module.css";
 
@@ -37,6 +37,7 @@ type CatalogOption = { item: CartItem; label: string; stock?: number };
 function CatalogCard({
   name,
   imageUrl,
+  imageUrls,
   description,
   options,
   items,
@@ -46,6 +47,7 @@ function CatalogCard({
 }: {
   name: string;
   imageUrl?: string;
+  imageUrls?: string[];
   description?: string;
   options: CatalogOption[];
   items: CartItem[];
@@ -54,9 +56,6 @@ function CatalogCard({
   onQuantity?: (item: CartItem, quantity: number) => void;
 }) {
   const [selectedId, setSelectedId] = useState("");
-  const [failedImage, setFailedImage] = useState("");
-  const visibleImageUrl =
-    imageUrl && imageUrl !== failedImage ? imageUrl : undefined;
   const selected =
     options.find(
       (option) =>
@@ -84,19 +83,14 @@ function CatalogCard({
     <article
       className={`${styles.product} ${quantity ? styles.productSelected : ""} ${soldOut ? styles.soldOut : ""}`}
     >
-      <div
+      <ProductPhoto
+        name={name}
+        imageUrl={imageUrl}
+        imageUrls={imageUrls}
         className={styles.productMedia}
-        role={visibleImageUrl ? undefined : "img"}
-        aria-label={visibleImageUrl ? undefined : `Chưa có ảnh ${name}`}
-      >
-        {visibleImageUrl ? (
-          <img src={visibleImageUrl} alt={name} loading="lazy" className={styles.productImage} onError={() => setFailedImage(visibleImageUrl)} />
-        ) : combo ? (
-          <Gift size={26} strokeWidth={1.5} aria-hidden="true" />
-        ) : (
-          <Package size={26} strokeWidth={1.5} aria-hidden="true" />
-        )}
-      </div>
+        imageClassName={styles.productImage}
+        fallbackIcon={combo ? Gift : undefined}
+      />
       <div className={styles.productInfo}>
         <h3 className={styles.productName}>{name}</h3>
         {description && <p className={styles.description}>{description}</p>}
@@ -310,6 +304,7 @@ export function SaleCatalog({
               key={product.id}
               name={product.name}
               imageUrl={product.imageUrl}
+              imageUrls={product.imageUrls}
               description={product.description}
               items={items}
               disabled={disabled}

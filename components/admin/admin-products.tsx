@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/ui/page-header";
+import { ProductPhoto } from "@/components/ui/product-photo";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -512,11 +513,6 @@ function ProductCard({
   const trigger = useRef<HTMLButtonElement>(null);
   const openingDialog = useRef(false);
   const presentation = getProductPresentation(product);
-  const imageUrl =
-    "image_url" in product && typeof product.image_url === "string" && product.image_url.trim()
-      ? product.image_url
-      : null;
-  const [failedImage, setFailedImage] = useState<string | null>(null);
   const skus = product.variants
     .map((variant) => variant.sku)
     .filter(Boolean)
@@ -576,26 +572,7 @@ function ProductCard({
     >
       <div className="absolute right-2 top-2">{menu}</div>
       <div className="grid min-w-0 flex-1 grid-cols-[76px_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[84px_minmax(0,1fr)]">
-        <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl bg-secondary text-primary">
-          {imageUrl && failedImage !== imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={product.name}
-              width={84}
-              height={84}
-              loading="lazy"
-              className="size-full rounded-2xl object-contain"
-              onError={() => setFailedImage(imageUrl)}
-            />
-          ) : (
-            <>
-              <Package aria-hidden="true" className="size-7" />
-              <span className="text-[10px] font-medium text-secondary-foreground">
-                {imageUrl ? "Ảnh chưa sẵn sàng" : "Chưa có ảnh"}
-              </span>
-            </>
-          )}
-        </div>
+        <ProductPhoto name={product.name} imageUrl={product.image_url} imageUrls={product.image_urls} className="aspect-square" showFallbackLabel />
         <div className="min-w-0">
           <h2>
             <Button
