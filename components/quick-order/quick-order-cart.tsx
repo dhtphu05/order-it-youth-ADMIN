@@ -1,5 +1,7 @@
 "use client";
 
+import { cleanProductTitle } from "@/src/lib/order-item-presentation";
+
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,7 +65,7 @@ export function QuickOrderCart({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="break-words font-medium text-foreground">
-                      {item.productName}
+                      {cleanProductTitle(item.productName)}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {item.type === "COMBO" ? "Combo · " : ""}
@@ -76,14 +78,14 @@ export function QuickOrderCart({
                     variant="ghost"
                     className="h-11 w-11 shrink-0 p-0 text-muted-foreground hover:bg-red-50 hover:text-red-700"
                     disabled={disabled}
-                    aria-label={`Xóa ${item.productName} khỏi giỏ hàng`}
+                    aria-label={`Xóa ${cleanProductTitle(item.productName)} khỏi giỏ hàng`}
                     onClick={() => {
                       onItemsChange(
                         items.filter((_, current) => current !== index),
                       );
                       toast({
                         title: "Đã bỏ sản phẩm khỏi giỏ",
-                        description: item.productName,
+                        description: cleanProductTitle(item.productName),
                       });
                     }}
                   >
@@ -97,7 +99,7 @@ export function QuickOrderCart({
                       variant="ghost"
                       className="h-11 w-11 p-0"
                       disabled={disabled || item.quantity <= 1}
-                      aria-label={`Giảm số lượng ${item.productName}`}
+                      aria-label={`Giảm số lượng ${cleanProductTitle(item.productName)}`}
                       onClick={() => updateQuantity(index, item.quantity - 1)}
                     >
                       <Minus className="h-4 w-4" aria-hidden="true" />
@@ -113,7 +115,7 @@ export function QuickOrderCart({
                       variant="ghost"
                       className="h-11 w-11 p-0"
                       disabled={disabled}
-                      aria-label={`Tăng số lượng ${item.productName}`}
+                      aria-label={`Tăng số lượng ${cleanProductTitle(item.productName)}`}
                       onClick={() => updateQuantity(index, item.quantity + 1)}
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />

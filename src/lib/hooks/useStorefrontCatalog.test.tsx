@@ -104,8 +104,8 @@ describe("storefront product images", () => {
       expect(result.current.products).toEqual([{
         id: "tea", name: "Trà đào", description: undefined, imageUrl: imageUrl ?? undefined,
         variants: [
-          { id: "small", label: "Trà đào – TRA-SMALL", sku: "TRA-SMALL", priceVnd: 20000, priceVersion: 2, stock: 4 },
-          { id: "gift", label: "Trà đào – TRA-GIFT", sku: "TRA-GIFT", priceVnd: 0, priceVersion: 3, stock: 0 },
+          { id: "small", label: "Trà đào", sku: "TRA-SMALL", priceVnd: 20000, priceVersion: 2, stock: 4 },
+          { id: "gift", label: "Trà đào", sku: "TRA-GIFT", priceVnd: 0, priceVersion: 3, stock: 0 },
         ],
       }]);
     },

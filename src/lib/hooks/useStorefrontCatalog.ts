@@ -56,7 +56,7 @@ const getVariantLabel = (productName: string, variant: ProductVariantDto) => {
     getOptionText(variant.option1),
     getOptionText(variant.option2),
   ].filter(Boolean);
-  const suffix = options.length ? options.join(" / ") : variant.sku;
+  const suffix = options.join(" / ");
   return suffix ? `${productName} – ${suffix}` : productName;
 };
 

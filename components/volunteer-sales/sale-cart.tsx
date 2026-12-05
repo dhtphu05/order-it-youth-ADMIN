@@ -1,6 +1,6 @@
 "use client";
 
-import { campaignLabel } from "@/src/lib/campaign-brand";
+import { cleanProductTitle } from "@/src/lib/order-item-presentation";
 
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { formatVnd, type CartItem } from "@/src/lib/quick-order";
@@ -49,7 +49,8 @@ export function SaleCart({
                     ),
                   )
                 : undefined;
-            const itemName = campaignLabel(item.productName);
+            const variant = product?.variants.find((candidate) => candidate.id === item.variant_id);
+            const itemName = cleanProductTitle(item.productName, variant?.sku);
             const name = product?.name ?? itemName;
             const detail =
               product && itemName.startsWith(`${product.name} – `)
