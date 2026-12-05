@@ -12,7 +12,7 @@ import type { PublicSalePayment } from "@/src/lib/public-sales";
 import { checkoutReceiptKey } from "@/src/lib/quick-order";
 import OrderSuccessPage from "./page";
 
-type ReceiptIntent = PaymentIntentResponseDto &
+type ReceiptIntent = Omit<PaymentIntentResponseDto, "payment_method" | "fulfillment_type"> &
   Pick<PublicSalePayment, "order_status" | "is_public_sale" | "payment_method" | "fulfillment_type">;
 
 vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({

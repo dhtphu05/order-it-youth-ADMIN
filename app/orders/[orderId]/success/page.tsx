@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OrderItems } from "@/components/orders/order-items";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { PageState } from "@/components/ui/page-state";
 import { PublicHeader } from "@/components/ui/public-header";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -35,6 +37,7 @@ import {
 } from "@/src/lib/public-sales";
 import { VolunteerSaleReceipt } from "@/components/volunteer-sales/volunteer-sale-receipt";
 import { FUNDRAISER_NAME } from "@/src/lib/campaign-brand";
+import { getFulfillmentLabel } from "@/src/lib/order-payment-copy";
 
 const receiptSchema = z.object({
   order: z.object({
@@ -112,7 +115,8 @@ export default function OrderSuccessPage() {
   const notFound =
     isAxiosError(query.error) && query.error.response?.status === 404;
   const payment = query.data;
-  const method = receipt?.order.payment_method;
+  const method = payment?.payment_method ?? receipt?.order.payment_method;
+  const fulfillment = payment?.fulfillment_type ?? receipt?.order.fulfillment_type;
   const paid = !query.error && payment?.payment_status === "SUCCESS";
 
   if (!receiptReady || query.isLoading)
@@ -173,6 +177,7 @@ export default function OrderSuccessPage() {
     (isAxiosError(query.error) && query.error.response?.data?.error_code === "ORDER_CANCELLED");
   const verifiedPaid = paid && !cancelled;
   const payable = !query.error && !cancelled && payment?.payment_status === "PENDING";
+  const qrAvailable = payable || verifiedPaid;
   const amount = payment?.amount_vnd ?? receipt?.order.grand_total_vnd ?? 0;
 
   return (
@@ -213,7 +218,7 @@ export default function OrderSuccessPage() {
             <dl>
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <dt className="text-muted-foreground">Trạng thái thanh toán hiện tại</dt>
-                <dd>{cancelled ? <span className="rounded-full bg-muted px-3 py-1 font-medium text-slate-600">Đơn đã hủy</span> : payment && !query.error ? <StatusBadge status={payment.payment_status} kind="payment" /> : "Chưa cập nhật được"}</dd>
+                <dd className="flex flex-wrap items-center gap-2">{cancelled ? <span className="rounded-full bg-muted px-3 py-1 font-medium text-slate-600">Đơn đã hủy</span> : payment && !query.error ? <StatusBadge status={payment.payment_status} kind="payment" /> : "Chưa cập nhật được"}<CashOrderBadge method={method} /></dd>
               </div>
             </dl>
             <div className="rounded-2xl bg-linear-to-br from-secondary to-[#fffaf6] p-5 sm:p-6">
@@ -223,7 +228,7 @@ export default function OrderSuccessPage() {
             {payable && method === "CASH" && (
               <div className="space-y-2 text-sm leading-7">
                 <h3 className="font-semibold text-foreground">Thanh toán tiền mặt khi nhận hàng</h3>
-                <p className="text-muted-foreground">Chuẩn bị đúng số tiền và cung cấp mã đơn cho {receipt?.order.fulfillment_type === "DELIVERY" ? "người giao hàng" : "đội phụ trách khi đến nhận tại trường"}. Bạn không cần chuyển khoản cho đơn thanh toán tiền mặt.</p>
+                <p className="text-muted-foreground">Khách thanh toán tiền mặt và cung cấp mã đơn cho {fulfillment === "DELIVERY" ? "người giao hàng" : "đội phụ trách"}. TNV có thể mở QR của đơn để chuyển lại vào quỹ sau khi thu tiền khách.</p>
               </div>
             )}
             {payable && method && method !== "CASH" && payment && (
@@ -244,7 +249,8 @@ export default function OrderSuccessPage() {
                 </dl>
               </div>
             )}
-            {verifiedPaid && <p className="rounded-2xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">Bạn không cần thanh toán thêm cho đơn này. Đội phụ trách sẽ tiếp tục xử lý đơn hàng.</p>}
+            {verifiedPaid && <p className="rounded-2xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">Đơn đã thanh toán. Nếu đã chuyển rồi, không chuyển thêm. Đội phụ trách sẽ tiếp tục xử lý đơn hàng.</p>}
+            {qrAvailable && <OrderPaymentQr code={code} method={method} paymentStatus={payment?.payment_status} orderStatus={payment?.order_status} />}
             {cancelled && <p className="text-sm leading-6 text-muted-foreground">Vui lòng liên hệ đội phụ trách nếu cần kiểm tra thông tin hủy đơn.</p>}
             {!verifiedPaid && !cancelled && !(payable && method) && <p className="text-sm leading-6 text-muted-foreground">{query.error ? "Chưa xác minh được trạng thái hiện tại. Hãy cập nhật trạng thái trước khi thanh toán." : payment?.payment_status === "REFUNDED" ? "Hệ thống đã ghi nhận hoàn tiền cho đơn hàng." : payment?.payment_status === "FAILED" ? "Thanh toán chưa thành công. Liên hệ đội phụ trách để được hỗ trợ." : "Kiểm tra phương thức thanh toán của đơn với đội phụ trách trước khi thanh toán."}</p>}
           </section>
@@ -257,8 +263,8 @@ export default function OrderSuccessPage() {
               </div>
               <dl className="grid gap-4 rounded-2xl bg-muted/60 p-4 text-sm sm:grid-cols-2">
                 {method && <div><dt className="text-xs text-muted-foreground">Phương thức thanh toán</dt><dd className="mt-1 font-medium">{methodLabels[method]}</dd></div>}
-                {receipt && <div><dt className="text-xs text-muted-foreground">Cách nhận hàng</dt><dd className="mt-1 font-medium">{receipt.order.fulfillment_type === "DELIVERY" ? "Giao đến địa chỉ" : "Nhận tại trường"}</dd></div>}
-                {!receipt && <div className="sm:col-span-2"><dt className="font-medium">Thông tin tại lúc tạo đơn</dt><dd className="mt-2 leading-6 text-muted-foreground">Phiên này chưa có thông tin về phương thức thanh toán và cách nhận hàng. Mã đơn, số tiền và trạng thái thanh toán phía trên được tải từ hệ thống.</dd></div>}
+                {fulfillment && <div><dt className="text-xs text-muted-foreground">Cách nhận hàng</dt><dd className="mt-1 font-medium">{getFulfillmentLabel(fulfillment)}</dd></div>}
+                {!receipt && (!method || !fulfillment) && <div className="sm:col-span-2"><dt className="font-medium">Thông tin tại lúc tạo đơn</dt><dd className="mt-2 leading-6 text-muted-foreground">Phiên này chưa có thông tin về phương thức thanh toán và cách nhận hàng. Mã đơn, số tiền và trạng thái thanh toán phía trên được tải từ hệ thống.</dd></div>}
               </dl>
               {receipt && receipt.order.items.length > 0 && (
                 <div>

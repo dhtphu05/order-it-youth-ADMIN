@@ -9,6 +9,7 @@ import type {
 export interface PublicSaleCheckoutInput {
   customer_name: string;
   customer_phone?: string;
+  payment_method?: "CASH" | "VIETQR";
   seller_code: string;
   idem_key: string;
   items: CheckoutItemDto[];
@@ -17,6 +18,8 @@ export interface PublicSaleCheckoutInput {
 export interface PublicSalePayment {
   order_code: string;
   payment_status: "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED";
+  payment_method?: "CASH" | "VIETQR" | "MANUAL_TRANSFER";
+  fulfillment_type?: "DELIVERY" | "PICKUP_SCHOOL";
   amount_vnd: number;
   transfer_content: string;
   bank: { bank_code: string; account_no: string; account_name: string };
@@ -118,8 +121,15 @@ export function getPublicSaleMessage(
   return [
     `Đơn ${payment.order_code}${items ? `: ${items}` : ""}.`,
     `Tổng thanh toán: ${amount}đ.`,
-    `Nội dung chuyển khoản: ${payment.transfer_content}.`,
-    "Bạn quét mã QR và kiểm tra đúng số tiền, nội dung trước khi chuyển nhé. Cảm ơn bạn đã ủng hộ Dệt Nắng Miền Quế · Xuân Tình Nguyện 2027!",
+    ...(payment.payment_method === "CASH"
+      ? ["Thanh toán tiền mặt khi nhận hàng."]
+      : payment.payment_status === "SUCCESS"
+        ? ["Đơn đã thanh toán. Bạn không cần chuyển khoản thêm."]
+        : [
+            `Nội dung chuyển khoản: ${payment.transfer_content}.`,
+            "Bạn quét mã QR và kiểm tra đúng số tiền, nội dung trước khi chuyển nhé.",
+          ]),
+    "Cảm ơn bạn đã ủng hộ Dệt Nắng Miền Quế · Xuân Tình Nguyện 2027!",
   ].join("\n");
 }
 

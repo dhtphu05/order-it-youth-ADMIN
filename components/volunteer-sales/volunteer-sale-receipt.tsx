@@ -31,6 +31,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { OrderItems } from "@/components/orders/order-items";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { CASH_ORDER_REMINDER } from "@/src/lib/order-payment-copy";
 import {
   fetchPublicSaleQr,
   getPublicSaleMessage,
@@ -88,6 +90,10 @@ export function VolunteerSaleReceipt({
     payment && !error && payment.payment_status === "PENDING" && !cancelled,
   );
   const paid = !cancelled && !error && payment?.payment_status === "SUCCESS";
+  const qrAvailable = payable || paid;
+  const cash = payment?.payment_method === "CASH";
+  const customerMessageAvailable = qrAvailable && (cash || payable);
+  const customerQr = payable && !cash;
   const usesVietQrTemplate = Boolean(
     payment &&
       payment.transfer_content.length <= 40 &&
@@ -98,11 +104,11 @@ export function VolunteerSaleReceipt({
     : error || !payment
       ? "Chưa cập nhật trạng thái"
       : {
-          PENDING: "Chờ khách thanh toán",
+          PENDING: cash ? "Chờ thanh toán tiền mặt" : "Chờ khách thanh toán",
           SUCCESS: "Đã thanh toán",
           FAILED: "Thanh toán thất bại",
           REFUNDED: "Đã hoàn tiền",
-        }[payment.payment_status];
+        }[payment.payment_status] ?? "Chưa cập nhật trạng thái";
 
   useEffect(() => {
     let active = true;
@@ -110,7 +116,7 @@ export function VolunteerSaleReceipt({
     setQrError(false);
     setLargeQrOpen(false);
     qrRequest.current = null;
-    if (payable) {
+    if (qrAvailable) {
       const request = fetchPublicSaleQr(code);
       qrRequest.current = request;
       void request
@@ -124,7 +130,7 @@ export function VolunteerSaleReceipt({
     return () => {
       active = false;
     };
-  }, [code, payable, qrAttempt]);
+  }, [code, qrAvailable, qrAttempt]);
 
   useEffect(() => {
     if (!blob) {
@@ -172,7 +178,7 @@ export function VolunteerSaleReceipt({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const shareOrSave = async (intent: "share" | "save") => {
-    if (action || !payable || !payment) return;
+    if (action || !qrAvailable || !payment || (intent === "share" && !customerQr)) return;
     setAction(intent);
     try {
       const image =
@@ -216,7 +222,7 @@ export function VolunteerSaleReceipt({
   };
 
   return (
-    <Dialog open={largeQrOpen && payable && Boolean(imageUrl)} onOpenChange={setLargeQrOpen}>
+    <Dialog open={largeQrOpen && qrAvailable && Boolean(imageUrl)} onOpenChange={setLargeQrOpen}>
     <div className={`${shared.page} ${styles.page}`}>
       <header className={styles.siteHeader}>
         <Link href="/" className={styles.brand} aria-label={`${FUNDRAISER_NAME} — Trang tạo đơn`}>
@@ -243,7 +249,7 @@ export function VolunteerSaleReceipt({
             {cancelled
               ? "Đơn hàng đã được hủy"
               : paid
-                ? "Khách đã thanh toán"
+                ? "Đơn đã thanh toán"
                 : payable && imageUrl
                   ? "QR đã sẵn sàng"
                   : "Đơn đã được ghi nhận"}
@@ -254,25 +260,29 @@ export function VolunteerSaleReceipt({
               : paid
                 ? "Hệ thống đã ghi nhận tiền. Cảm ơn bạn đã đồng hành cùng chương trình."
                 : payable
-                  ? "Gửi mã QR cho khách để hoàn tất thanh toán."
+                  ? cash ? "Khách thanh toán tiền mặt khi nhận hàng. QR của đơn luôn có sẵn để TNV chuyển lại vào quỹ." : "Gửi mã QR cho khách để hoàn tất thanh toán."
                   : "Giữ mã đơn và cập nhật trạng thái để kiểm tra giao dịch."}
           </p>
+          <div className={styles.statuses}>
           <span className={`${styles.status} ${paid ? styles.paid : cancelled ? styles.cancelled : ""}`}>
             {paid ? <CheckCircle2 size={19} aria-hidden="true" /> : cancelled ? <CircleAlert size={19} aria-hidden="true" /> : <Clock3 size={19} aria-hidden="true" />}
             {label}
           </span>
+          <CashOrderBadge method={payment?.payment_method} />
+          </div>
         </header>
 
-        <div className={`${styles.layout} ${payable ? styles.payableLayout : ""}`}>
+        <div className={`${styles.layout} ${qrAvailable ? styles.payableLayout : ""}`}>
           <section className={styles.paymentCard} aria-labelledby="payment-heading">
             <h2 id="payment-heading" className={styles.cardHeading}>
               <QrCode size={25} aria-hidden="true" />
-              Chuyển khoản VietQR
+              {cash ? "QR chuyển vào quỹ" : "Chuyển khoản VietQR"}
             </h2>
             <p className={styles.amountLabel}>Tổng thanh toán{!payment ? " khi tạo đơn" : ""}</p>
             <p className={styles.amount}>{formatVnd(payment?.amount_vnd ?? receipt?.amount_vnd ?? 0)}</p>
-            {payable ? (
+            {qrAvailable ? (
               <>
+                {(cash || paid) && <p className={styles.paymentNotice}>{cash ? CASH_ORDER_REMINDER : "Đơn đã thanh toán. Không chuyển thêm; QR được giữ lại để xem và tải khi cần."}</p>}
                 <div className={`${styles.qrFrame} ${!imageUrl ? styles.qrFrameLoading : ""}`}>
                   {imageUrl ? (
                     <img
@@ -327,7 +337,7 @@ export function VolunteerSaleReceipt({
                     Sao chép nội dung
                   </button>
                 </div>
-                <p className={styles.bankHint}>Nhắc khách kiểm tra đúng người nhận, số tiền và nội dung trước khi chuyển.</p>
+                <p className={styles.bankHint}>{cash ? "Kiểm tra đúng người nhận, số tiền và nội dung của đơn trước khi chuyển vào quỹ." : paid ? "QR lấy đúng số tiền và nội dung của đơn đã lưu trên hệ thống." : "Nhắc khách kiểm tra đúng người nhận, số tiền và nội dung trước khi chuyển."}</p>
               </>
             ) : (
               <div className={styles.paymentUnavailable}>
@@ -349,7 +359,7 @@ export function VolunteerSaleReceipt({
           <section className={styles.sendingCard} aria-labelledby="sending-heading">
             <h2 id="sending-heading" className={styles.cardHeading}>
               <Send size={25} aria-hidden="true" />
-              {payable ? "Gửi khách ngay" : "Chi tiết đơn hàng"}
+              {customerMessageAvailable ? "Gửi khách ngay" : "Chi tiết đơn hàng"}
             </h2>
             <dl className={styles.orderDetails}>
               {receipt && (
@@ -377,7 +387,7 @@ export function VolunteerSaleReceipt({
                 <OrderItems items={receipt.items} />
               </div>
             )}
-            {payable && (
+            {qrAvailable && (
               <>
                 <div className={styles.memo}>
                   <div className={styles.memoHeading}>
@@ -393,12 +403,12 @@ export function VolunteerSaleReceipt({
                   </div>
                   <p>{payment!.transfer_content}</p>
                 </div>
-                <div className={styles.messagePreview}>
+                {customerMessageAvailable && <div className={styles.messagePreview}>
                   <MessageSquare size={21} aria-hidden="true" />
                   <p>{getPublicSaleMessage(payment!, receipt)}</p>
-                </div>
-                <div className={styles.sendingActions}>
-                  <button
+                </div>}
+                {customerMessageAvailable && <div className={styles.sendingActions}>
+                  {customerQr && <button
                     type="button"
                     className={styles.outlineButton}
                     disabled={Boolean(action) || !blob}
@@ -406,7 +416,7 @@ export function VolunteerSaleReceipt({
                   >
                     <Send size={20} aria-hidden="true" />
                     {action === "share" ? "Đang chia sẻ…" : "Chia sẻ QR cho khách"}
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     className={styles.shareButton}
@@ -415,7 +425,7 @@ export function VolunteerSaleReceipt({
                     <Copy size={20} aria-hidden="true" />
                     Sao chép lời nhắn
                   </button>
-                </div>
+                </div>}
               </>
             )}
             <p role={feedbackError ? "alert" : "status"} aria-live="polite" className={`${styles.feedback} ${feedbackError ? styles.feedbackError : ""}`}>
@@ -436,13 +446,13 @@ export function VolunteerSaleReceipt({
         </div>
       </main>
     </div>
-    {payable && payment && imageUrl && (
+    {qrAvailable && payment && imageUrl && (
       <DialogContent className={styles.largeDialog} showCloseButton={false}>
         <div className={styles.dialogToolbar}>
           <div>
-            <DialogTitle className={styles.dialogTitle}>QR lớn để gửi khách</DialogTitle>
+            <DialogTitle className={styles.dialogTitle}>{customerQr ? "QR lớn để gửi khách" : "QR lớn của đơn"}</DialogTitle>
             <DialogDescription className={styles.dialogDescription}>
-              Chụp màn hình thẻ trắng bên dưới để gửi cho khách.
+              {customerQr ? "Chụp màn hình thẻ trắng bên dưới để gửi cho khách." : cash ? "QR dành cho TNV chuyển vào quỹ sau khi thu tiền mặt. Nếu đã chuyển rồi, không chuyển thêm." : "Đơn đã thanh toán. QR chỉ để xem lại; không chuyển thêm."}
             </DialogDescription>
           </div>
           <DialogClose asChild>

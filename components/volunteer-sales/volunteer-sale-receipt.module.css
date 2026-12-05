@@ -67,6 +67,8 @@
 .heading > p { margin: 10px 0 16px; color: var(--muted-foreground, #666369); font-size: 16px; line-height: 1.6; }
 .status { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 9px 15px; border-radius: 99px; background: #ffedc9; color: #92400e; font-size: 14px; line-height: 1.4; font-weight: 650; }
 .status svg { flex-shrink: 0; }
+.statuses { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.paymentNotice { margin: 18px 0 0; padding: 14px 16px; border-radius: 14px; background: var(--secondary, #fff0e6); color: var(--receipt-ink); font-size: 13px; line-height: 1.65; }
 .paid { color: #166534; background: #dcfce7; }
 .cancelled { color: #52525b; background: #e4e4e7; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: start; gap: 24px; }
@@ -191,6 +193,7 @@
   .payableLayout {
     grid-template-areas:
       "order"
+      "notice"
       "amount"
       "qr"
       "zoom"
@@ -227,6 +230,7 @@
     white-space: nowrap;
   }
   .payableLayout .orderDetails { grid-area: order; text-align: center; }
+  .payableLayout .paymentNotice { grid-area: notice; margin-top: 14px; }
   .payableLayout .orderDetails > div { display: block; border: 0; padding: 0; }
   .payableLayout .orderDetails dd { font-size: 16px; }
   .payableLayout .orderCode { justify-content: center; gap: 2px; }

@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Banknote,
   Eye,
   EyeOff,
   LoaderCircle,
   QrCode,
-  School,
+  Truck,
   UserRound,
   Zap,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import {
 import { SaleCatalog } from "./sale-catalog";
 import { SaleCart } from "./sale-cart";
 import styles from "./volunteer-sales.module.css";
+import entryStyles from "./volunteer-sale-entry.module.css";
 
 type CheckoutError = {
   response?: {
@@ -228,6 +230,7 @@ export function VolunteerSaleEntry() {
       const result = await submitPublicSale({
         customer_name: draft.customerName.trim(),
         ...(phone && { customer_phone: phone }),
+        payment_method: draft.paymentMethod,
         seller_code: code,
         idem_key: draft.idemKey,
         items: draft.items.map((item) => ({
@@ -424,9 +427,24 @@ export function VolunteerSaleEntry() {
                 <section className={styles.confirmation} aria-labelledby="sale-confirm-title">
                   <h2 id="sale-confirm-title" className="sr-only">Thông tin xác nhận đơn</h2>
                   <div className={styles.fulfillmentInfo}>
-                    <span className={styles.fulfillmentItem}><School size={19} aria-hidden="true" /> Nhận tại trường</span>
-                    <span className={styles.fulfillmentItem}><QrCode size={19} aria-hidden="true" /> Chuyển khoản VietQR</span>
+                    <span className={styles.fulfillmentItem}><Truck size={19} aria-hidden="true" /> Giao cho khách</span>
                   </div>
+                  <fieldset className={entryStyles.paymentMethods} disabled={locked}>
+                    <legend>Phương thức thanh toán</legend>
+                    <div className={entryStyles.paymentOptions}>
+                      <label className={entryStyles.paymentOption}>
+                        <input type="radio" name="payment_method" value="VIETQR" checked={draft.paymentMethod === "VIETQR"} onChange={() => setDraft({ ...draft, paymentMethod: "VIETQR" })} />
+                        <QrCode size={20} aria-hidden="true" />
+                        <span>Chuyển khoản</span>
+                      </label>
+                      <label className={entryStyles.paymentOption}>
+                        <input type="radio" name="payment_method" value="CASH" checked={draft.paymentMethod === "CASH"} onChange={() => setDraft({ ...draft, paymentMethod: "CASH" })} />
+                        <Banknote size={20} aria-hidden="true" />
+                        <span>Tiền mặt</span>
+                      </label>
+                    </div>
+                    <p>Cả hai phương thức đều có QR của đơn. {draft.paymentMethod === "CASH" ? "TNV dùng QR để chuyển lại vào quỹ sau khi thu tiền khách." : "Gửi QR cho khách để chuyển khoản."}</p>
+                  </fieldset>
                   <label className={styles.label} htmlFor="sale-seller-code">
                     Mã tình nguyện viên <span aria-hidden="true">*</span>
                   </label>
