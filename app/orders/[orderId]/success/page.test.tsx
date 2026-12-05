@@ -13,13 +13,14 @@ import { checkoutReceiptKey } from "@/src/lib/quick-order";
 import OrderSuccessPage from "./page";
 
 type ReceiptIntent = PaymentIntentResponseDto &
-  Pick<PublicSalePayment, "order_status" | "is_public_sale">;
+  Pick<PublicSalePayment, "order_status" | "is_public_sale" | "payment_method" | "fulfillment_type">;
 
 vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
   useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
 }));
 
 const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
   query: {
     data: undefined as ReceiptIntent | undefined,
     error: null as unknown,
@@ -28,6 +29,7 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
 }));
+vi.mock("@/lib/api/custom-instance", () => ({ default: mocks.request, customInstance: mocks.request }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ orderId: "IT-001" }),
 }));
@@ -73,9 +75,48 @@ beforeEach(() => {
   mocks.query.isLoading = false;
   mocks.query.isFetching = false;
   mocks.query.refetch.mockClear();
+  mocks.request.mockReset().mockImplementation(async (config) =>
+    config.responseType === "blob" ? new Blob(["qr"], { type: "image/png" }) : mocks.query.data,
+  );
+  Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:legacy-qr") });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
 });
 
 describe("order confirmation", () => {
+  it("opens the server QR for a legacy pending cash receipt with the volunteer reminder", async () => {
+    storeReceipt("CASH");
+    render(<OrderSuccessPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Xem mã QR" }));
+    expect(await screen.findByAltText("Mã QR đơn IT-001")).toHaveAttribute("src", "blob:legacy-qr");
+    const dialog = screen.getByRole("dialog", { name: "Mã QR đơn IT-001" });
+    expect(within(dialog).getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ url: "/api/orders/IT-001/payment-intent" }));
+    expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ url: "/api/orders/IT-001/payment-qr.png" }));
+  });
+
+  it("restores a fulfilled paid cash order's method, fulfillment and QR from the server on another device", async () => {
+    mocks.query.data = { ...intent, payment_method: "CASH", fulfillment_type: "DELIVERY", order_status: "FULFILLED", payment_status: "SUCCESS" };
+    render(<OrderSuccessPage />);
+    const summary = await screen.findByRole("region", { name: "Thông tin đơn hàng" });
+    expect(within(summary).getByText("Tiền mặt")).toBeVisible();
+    expect(within(summary).getByText("Giao cho khách")).toBeVisible();
+    expect(screen.queryByText(/Phiên này chưa có thông tin về phương thức/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xem mã QR" }));
+    expect(await screen.findByAltText("Mã QR đơn IT-001")).toBeVisible();
+    expect(screen.getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
+  });
+
+  it("uses server payment and receiving metadata ahead of an older browser receipt", async () => {
+    storeReceipt("VIETQR");
+    mocks.query.data = { ...intent, payment_method: "CASH", fulfillment_type: "PICKUP_SCHOOL" };
+    render(<OrderSuccessPage />);
+    expect(await screen.findByText("Thanh toán tiền mặt khi nhận hàng")).toBeVisible();
+    const summary = screen.getByRole("region", { name: "Thông tin đơn hàng" });
+    expect(within(summary).getByText("Tiền mặt")).toBeVisible();
+    expect(within(summary).getByText("Nhận tại trường")).toBeVisible();
+    expect(screen.queryByText("Thông tin chuyển khoản")).not.toBeInTheDocument();
+  });
+
   it("groups payment guidance and the real order summary under the public brand", async () => {
     storeReceipt();
     render(<OrderSuccessPage />);
