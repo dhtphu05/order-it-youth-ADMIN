@@ -46,6 +46,26 @@ function mockOrder(order: TeamOrder) {
     list.mockReturnValue({ data: { data: [order], total: 1, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0 });
 }
 
+describe('team list payment and delivery identity', () => {
+    it('keeps the cash label on desktop and mobile after payment succeeds', () => {
+        mockOrder({ ...responsibilityOrder(null), payment_status: 'SUCCESS', fulfillment_type: 'DELIVERY' });
+        render(<TeamOrdersPage />);
+        for (const container of [screen.getByRole('table'), screen.getByRole('article')]) {
+            expect(within(container).getByText('Tiền mặt')).toBeVisible();
+            expect(within(container).getByText('Giao cho khách')).toBeVisible();
+        }
+    });
+
+    it('does not invent pickup for a missing fulfillment value', () => {
+        mockOrder({ ...responsibilityOrder(null), fulfillment_type: undefined } as unknown as TeamOrder);
+        render(<TeamOrdersPage />);
+        for (const container of [screen.getByRole('table'), screen.getByRole('article')]) {
+            expect(within(container).getByText('Chưa rõ hình thức nhận')).toBeVisible();
+            expect(within(container).queryByText('Nhận tại trường')).not.toBeInTheDocument();
+        }
+    });
+});
+
 describe('team list current responsibility', () => {
     it('keeps the responsible person between customer and payment with matching table columns', () => {
         mockOrder(responsibilityOrder({ assigned_user_id: 'staff-2', assigned_name: 'Nguyễn Minh Anh' }));
