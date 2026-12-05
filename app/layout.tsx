@@ -1,6 +1,7 @@
 import type React from "react"
 import type { Metadata } from "next"
 import localFont from "next/font/local"
+import { CAMPAIGN_NAME, FUNDRAISER_NAME } from "@/src/lib/campaign-brand"
 import "./globals.css"
 import Providers from './providers';
 
@@ -16,8 +17,10 @@ const beVietnam = localFont({
 })
 
 export const metadata: Metadata = {
-  title: "Order IT Youth · Quản lý đơn hàng",
-  description: "Đặt hàng và quản lý hoạt động thiện nguyện Order IT Youth",
+  applicationName: FUNDRAISER_NAME,
+  title: `${FUNDRAISER_NAME} · Quản lý đơn hàng`,
+  description: `Đặt hàng gây quỹ cho chiến dịch Xuân Tình Nguyện 2027 – ${CAMPAIGN_NAME}.`,
+  openGraph: { siteName: FUNDRAISER_NAME },
 }
 
 export default function RootLayout({

@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { HeartHandshake, LogOut, Package, ShoppingBag, Trophy, UserRound, UsersRound } from 'lucide-react';
+import { LogOut, Package, ShoppingBag, Trophy, UserRound, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CampaignLogo } from '@/components/ui/campaign-logo';
 import { useCurrentUser } from '@/src/lib/useCurrentUser';
+import { FUNDRAISER_NAME } from '@/src/lib/campaign-brand';
 import { useTeamWarehouseAccess } from './warehouse-data';
 
 export function TeamHeader() {
@@ -26,8 +28,8 @@ export function TeamHeader() {
         <header className="sticky top-0 z-40 bg-white/80 shadow-[0_1px_12px_rgb(15_23_42/0.025)] backdrop-blur-xl">
             <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-6 lg:px-8">
                 <Link href="/team/orders" className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center text-primary"><HeartHandshake className="h-8 w-8" aria-hidden="true" /></span>
-                    <span className="min-w-0"><span className="block truncate text-[17px] font-semibold tracking-tight text-primary sm:text-lg">Order IT Youth</span><span className="block text-xs text-slate-500">Không gian đội bán hàng</span></span>
+                    <CampaignLogo className="size-10" />
+                    <span className="min-w-0"><span className="block truncate text-[17px] font-semibold tracking-tight text-primary sm:text-lg">{FUNDRAISER_NAME}</span><span className="block text-xs text-slate-500">Không gian đội bán hàng</span></span>
                 </Link>
                 <nav aria-label="Không gian đội" className="order-last grid w-full grid-cols-3 gap-1 pb-3 sm:flex sm:gap-2 xl:order-none xl:mr-auto xl:w-auto xl:pb-0">
                     {links.map(({ href, label, icon: Icon }) => {

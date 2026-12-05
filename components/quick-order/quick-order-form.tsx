@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -304,7 +306,7 @@ export function QuickOrderForm({
                 </option>
                 {teams.map((team) => (
                   <option key={team.id} value={team.id}>
-                    {team.name} ({team.code})
+                    {campaignLabel(team.name)} ({team.code})
                   </option>
                 ))}
               </select>

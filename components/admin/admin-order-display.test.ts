@@ -84,7 +84,7 @@ describe("order display fallbacks", () => {
     "productTitle",
     "title",
   ])("keeps the purchased item name from %s", (key) => {
-    expect(getItemTitle(item({ [key]: "Áo IT Youth" }))).toBe("Áo IT Youth");
+    expect(getItemTitle(item({ [key]: "Áo IT Youth" }))).toBe("Áo Gây quỹ XTN 2027");
   });
 
   it("prefers the saved item title over a current catalog name", () => {

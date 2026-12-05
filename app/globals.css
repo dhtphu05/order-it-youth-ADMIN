@@ -178,15 +178,6 @@
 }
 
 @layer components {
-  .brand-mark {
-    background: linear-gradient(
-      145deg,
-      var(--primary-bright),
-      var(--primary-deep)
-    );
-    box-shadow: 0 4px 12px rgba(206, 71, 0, 0.14);
-  }
-
   .surface {
     min-width: 0;
     border: 0;

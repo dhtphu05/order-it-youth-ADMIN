@@ -6,13 +6,14 @@ import Link from "next/link";
 import {
   Eye,
   EyeOff,
-  HeartHandshake,
   LoaderCircle,
   QrCode,
   School,
   UserRound,
   Zap,
 } from "lucide-react";
+import { CampaignLogo } from "@/components/ui/campaign-logo";
+import { CAMPAIGN_NAME, FUNDRAISER_NAME } from "@/src/lib/campaign-brand";
 import { useStorefrontCatalog } from "@/src/lib/hooks/useStorefrontCatalog";
 import {
   formatVnd,
@@ -301,13 +302,11 @@ export function VolunteerSaleEntry() {
   return (
     <div className={`${styles.page} ${styles.entry}`} ref={page} data-reviewing={reviewing}>
       <header className={styles.header}>
-        <Link href="/" className={styles.brand} aria-label="Order IT Youth — Trang tạo đơn">
-          <span className={styles.brandIcon}>
-            <HeartHandshake size={34} strokeWidth={1.6} aria-hidden="true" />
-          </span>
+        <Link href="/" className={styles.brand} aria-label={`${FUNDRAISER_NAME} — Trang tạo đơn`}>
+          <CampaignLogo className="size-10 sm:size-12" />
           <span>
-            <strong>Order IT Youth</strong>
-            <small>Dệt Nắng Miền Quế · XTN 2027</small>
+            <strong>{FUNDRAISER_NAME}</strong>
+            <small>{CAMPAIGN_NAME} · XTN 2027</small>
           </span>
         </Link>
         <div className={styles.headerActions}>

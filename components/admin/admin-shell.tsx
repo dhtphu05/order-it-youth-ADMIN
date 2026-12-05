@@ -19,6 +19,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CampaignLogo } from "@/components/ui/campaign-logo";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useCurrentUser } from "@/src/lib/useCurrentUser";
+import { FUNDRAISER_NAME } from "@/src/lib/campaign-brand";
 import { cn } from "@/lib/utils";
 import {
   Popover,
@@ -130,12 +132,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
       </a>
       <aside className="glass-bar fixed bottom-3 left-3 top-3 z-40 hidden w-60 flex-col rounded-3xl shadow-[var(--shadow-surface)] lg:flex">
         <Link href="/admin" className="flex h-24 items-center gap-2.5 px-5">
-          <span className="brand-mark flex size-11 shrink-0 items-center justify-center rounded-[14px] text-primary-foreground">
-            <HeartHandshake className="size-6" aria-hidden="true" />
-          </span>
+          <CampaignLogo className="size-11" />
           <div>
             <p className="text-lg font-extrabold tracking-tight">
-              Order IT Youth
+              {FUNDRAISER_NAME}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               Mỗi đơn hàng, một điều tử tế.
@@ -241,7 +241,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   </nav>
                 </DialogContent>
               </Dialog>
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-2 lg:gap-3">
+                <CampaignLogo className="size-8 rounded-lg lg:hidden" />
                 <Home
                   className="hidden size-5 text-muted-foreground lg:block"
                   aria-hidden="true"
@@ -250,8 +251,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   /
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-primary lg:hidden">
-                    Order IT Youth
+                  <p className="text-xs font-bold leading-tight text-primary sm:text-sm lg:hidden">
+                    {FUNDRAISER_NAME}
                   </p>
                   <p className="truncate text-sm font-medium text-muted-foreground lg:text-base">
                     {activeSection.label}

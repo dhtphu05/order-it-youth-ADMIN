@@ -1,5 +1,7 @@
 "use client"
 
+import { FUNDRAISER_NAME } from "@/src/lib/campaign-brand"
+import { CampaignLogo } from "@/components/ui/campaign-logo"
 import type React from "react"
 
 import { useState } from "react"
@@ -41,10 +43,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
         {/* Logo & Header */}
         <div className="mb-8 text-center">
           <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
-              <span className="text-white font-bold text-lg">IT</span>
-            </div>
-            <h1 className="text-2xl font-bold text-gray-900">Order IT Youth</h1>
+            <CampaignLogo className="size-10" />
+            <h1 className="text-2xl font-bold text-gray-900">{FUNDRAISER_NAME}</h1>
           </div>
           <p className="text-gray-600 text-sm">Hệ thống quản lý đơn hàng thiện nguyện</p>
         </div>
@@ -108,7 +108,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           </div>
         </form>
 
-        <p className="text-center text-xs text-gray-500 mt-6">© 2025 Order IT Youth. Khoa CNTT</p>
+        <p className="text-center text-xs text-gray-500 mt-6">{FUNDRAISER_NAME} · Khoa CNTT</p>
       </div>
     </div>
   )

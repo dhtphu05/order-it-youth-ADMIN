@@ -1,5 +1,7 @@
 'use client';
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -104,7 +106,7 @@ export default function TeamOrderDetailPage() {
                     <div className="flex min-w-0 items-center gap-2.5"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><p className="min-w-0 break-all text-lg font-bold tracking-tight text-slate-950 sm:text-xl">{order.code}</p></div>
                     <StatusBadge status={shipment?.status ?? order.order_status} label={statusLabel(shipment?.status ?? order.order_status, order.fulfillment_type)} kind={shipment?.status ? 'shipment' : 'order'} className="shrink-0" />
                 </div>
-                {order.created_at && <p className="mt-2.5 text-xs text-slate-500">Tạo lúc <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time>{order.team?.name ? ` · ${order.team.name}` : ''}</p>}
+                {order.created_at && <p className="mt-2.5 text-xs text-slate-500">Tạo lúc <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time>{order.team?.name ? ` · ${campaignLabel(order.team.name)}` : ''}</p>}
 
                 <div className="grid items-start gap-0 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-8">
                     <div className="min-w-0 divide-y divide-slate-100">
@@ -121,7 +123,7 @@ export default function TeamOrderDetailPage() {
 
                         <section className="py-5" aria-labelledby="items-heading">
                             <h2 id="items-heading" className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-950"><Package className="h-5 w-5 text-slate-600" aria-hidden="true" />Sản phẩm trong đơn <span className="text-sm font-medium text-slate-500">({order.items.length})</span></h2>
-                            {order.items.length === 0 ? <p className="py-4 text-sm text-slate-500">Chưa có thông tin sản phẩm.</p> : <ul className="divide-y divide-slate-100">{order.items.map((item, index) => <li key={`${item.variant_id ?? item.combo_id ?? item.title}-${index}`} className="flex items-center gap-3 py-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-slate-950">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.quantity} × {formatCurrency(item.unit_price_vnd)}</p></div><p className="shrink-0 text-sm font-bold tabular-nums text-primary">{formatCurrency(item.line_total_vnd)}</p></li>)}</ul>}
+                            {order.items.length === 0 ? <p className="py-4 text-sm text-slate-500">Chưa có thông tin sản phẩm.</p> : <ul className="divide-y divide-slate-100">{order.items.map((item, index) => <li key={`${item.variant_id ?? item.combo_id ?? item.title}-${index}`} className="flex items-center gap-3 py-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-slate-950">{campaignLabel(item.title)}</p><p className="mt-1 text-xs text-slate-500">{item.quantity} × {formatCurrency(item.unit_price_vnd)}</p></div><p className="shrink-0 text-sm font-bold tabular-nums text-primary">{formatCurrency(item.line_total_vnd)}</p></li>)}</ul>}
                             <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 ${order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? 'bg-amber-50' : 'bg-primary/8'}`}><p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{order.payment_method === 'CASH' && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-amber-700" aria-hidden="true" />Cần thu tiền mặt</> : 'Tổng thanh toán'}</p><p className="text-xl font-bold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p></div>
                             <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><span className="text-xs text-slate-500">{statusLabel(order.payment_method)}</span></div>
                             <p className="mt-2 text-xs leading-5 text-slate-500">{order.payment_status === 'SUCCESS' ? 'Đơn hàng đã thanh toán.' : order.payment_status === 'PENDING' ? `Chờ thanh toán ${formatCurrency(order.grand_total_vnd)}.` : statusLabel(order.payment_status)}</p>

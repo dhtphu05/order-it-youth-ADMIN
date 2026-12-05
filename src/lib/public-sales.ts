@@ -1,3 +1,4 @@
+import { campaignLabel } from "@/src/lib/campaign-brand";
 import { z } from "zod";
 import customInstance from "@/lib/api/custom-instance";
 import type {
@@ -101,7 +102,7 @@ export function getPublicSaleMessage(
 ): string {
   const amount = new Intl.NumberFormat("vi-VN").format(payment.amount_vnd);
   const items = receipt?.items
-    .map((item) => `${item.quantity} × ${item.title}`)
+    .map((item) => `${item.quantity} × ${campaignLabel(item.title)}`)
     .join(", ");
   return [
     `Đơn ${payment.order_code}${items ? `: ${items}` : ""}.`,

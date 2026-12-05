@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -34,6 +36,7 @@ import {
   type PublicSaleReceipt,
 } from "@/src/lib/public-sales";
 import { VolunteerSaleReceipt } from "@/components/volunteer-sales/volunteer-sale-receipt";
+import { FUNDRAISER_NAME } from "@/src/lib/campaign-brand";
 
 const receiptSchema = z.object({
   order: z.object({
@@ -188,7 +191,7 @@ export default function OrderSuccessPage() {
               {cancelled ? "Đơn hàng đã hủy" : receipt ? "Đơn hàng đã được tạo" : "Thông tin đơn hàng"}
             </h1>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              {cancelled ? "Đơn này đã ngừng xử lý. Bạn không cần thanh toán cho đơn đã hủy." : verifiedPaid ? "Hệ thống đã ghi nhận thanh toán của đơn hàng." : "Lưu mã đơn để đối chiếu với đội phụ trách. Cảm ơn bạn đã đồng hành cùng Order IT Youth."}
+              {cancelled ? "Đơn này đã ngừng xử lý. Bạn không cần thanh toán cho đơn đã hủy." : verifiedPaid ? "Hệ thống đã ghi nhận thanh toán của đơn hàng." : `Lưu mã đơn để đối chiếu với đội phụ trách. Cảm ơn bạn đã đồng hành cùng ${FUNDRAISER_NAME}.`}
             </p>
           </div>
         </div>
@@ -263,7 +266,7 @@ export default function OrderSuccessPage() {
                   <ul className="divide-y divide-border/60">
                     {receipt.order.items.map((item, index) => (
                       <li key={`${item.title}-${index}`} className="flex min-w-0 items-start justify-between gap-3 py-4 first:pt-0">
-                        <div className="min-w-0"><p className="break-words text-sm font-medium">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">Số lượng: {item.quantity}</p></div>
+                        <div className="min-w-0"><p className="break-words text-sm font-medium">{campaignLabel(item.title)}</p><p className="mt-1 text-xs text-muted-foreground">Số lượng: {item.quantity}</p></div>
                         <p className="shrink-0 text-sm font-semibold tabular-nums">{formatVnd(item.line_total_vnd)}</p>
                       </li>
                     ))}

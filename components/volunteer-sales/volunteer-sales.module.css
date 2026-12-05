@@ -31,15 +31,6 @@
   color: var(--foreground);
   text-decoration: none;
 }
-.brandIcon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 48px;
-  min-height: 48px;
-  padding-right: 13px;
-  border-right: 0;
-  color: var(--primary);
-}
 .brand strong { display: block; font-size: 24px; line-height: 1.2; letter-spacing: -.8px; }
 .brand small { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: 13px; line-height: 1.4; }
 .headerActions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
@@ -200,8 +191,6 @@
 @media (max-width: 599px) {
   .header { padding: 14px 16px; gap: 8px; }
   .brand { gap: 10px; }
-  .brandIcon { flex-basis: 40px; padding-right: 10px; }
-  .brandIcon svg { width: 30px; }
   .brand strong { font-size: 19px; letter-spacing: -.5px; }
   .brand small { font-size: 11px; }
   .quickBadge { display: none; }

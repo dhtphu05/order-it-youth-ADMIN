@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
@@ -12,7 +14,6 @@ import {
   Download,
   Expand,
   Clock3,
-  HeartHandshake,
   MessageSquare,
   ShoppingBag,
   Plus,
@@ -36,6 +37,8 @@ import {
   type PublicSaleReceipt,
 } from "@/src/lib/public-sales";
 import { formatVnd } from "@/src/lib/quick-order";
+import { CampaignLogo } from "@/components/ui/campaign-logo";
+import { CAMPAIGN_NAME, FUNDRAISER_NAME } from "@/src/lib/campaign-brand";
 import styles from "./volunteer-sale-receipt.module.css";
 import shared from "./volunteer-sales.module.css";
 
@@ -215,10 +218,10 @@ export function VolunteerSaleReceipt({
     <Dialog open={largeQrOpen && payable && Boolean(imageUrl)} onOpenChange={setLargeQrOpen}>
     <div className={`${shared.page} ${styles.page}`}>
       <header className={styles.siteHeader}>
-        <Link href="/" className={styles.brand} aria-label="Order IT Youth — Trang tạo đơn">
-          <HeartHandshake size={38} strokeWidth={1.6} aria-hidden="true" />
+        <Link href="/" className={styles.brand} aria-label={`${FUNDRAISER_NAME} — Trang tạo đơn`}>
+          <CampaignLogo className="size-10 sm:size-12" />
           <span>
-            <strong>Order IT Youth</strong>
+            <strong>{FUNDRAISER_NAME}</strong>
             <small>Xuân tình nguyện 2027</small>
           </span>
         </Link>
@@ -230,7 +233,7 @@ export function VolunteerSaleReceipt({
           Tạo đơn mới
         </Link>
         <header className={styles.heading}>
-          <span className={styles.campaignLabel}>Dệt Nắng Miền Quế · XTN 2027</span>
+          <span className={styles.campaignLabel}>{CAMPAIGN_NAME} · XTN 2027</span>
           <div className={styles.campaignArt} aria-hidden="true">
             <img src="/campaign/decoration-7.webp" width={640} height={427} alt="" className={styles.landscape} />
             <img src="/campaign/decoration-10.webp" width={640} height={427} alt="" className={styles.ribbon} />
@@ -370,7 +373,7 @@ export function VolunteerSaleReceipt({
                   <li key={index}>
                     <ShoppingBag size={21} aria-hidden="true" />
                     <div>
-                      <strong>{item.title} × {item.quantity}</strong>
+                      <strong>{campaignLabel(item.title)} × {item.quantity}</strong>
                       <small>{item.quantity} × {formatVnd(item.unit_price_vnd)}</small>
                     </div>
                     <span>{formatVnd(item.line_total_vnd)}</span>
@@ -427,7 +430,7 @@ export function VolunteerSaleReceipt({
               {isFetching ? "Đang cập nhật…" : "Cập nhật trạng thái"}
             </button>
             {receipt?.seller && (
-              <p className={styles.seller}>TNV phụ trách: {receipt.seller.name} · {receipt.seller.team_name}</p>
+              <p className={styles.seller}>TNV phụ trách: {receipt.seller.name} · {campaignLabel(receipt.seller.team_name)}</p>
             )}
             <Link href="/" className={styles.newOrderLink}>
               <Plus size={18} aria-hidden="true" />
@@ -454,8 +457,8 @@ export function VolunteerSaleReceipt({
         </div>
         <section className={`${styles.captureCard} ${usesVietQrTemplate ? styles.captureTemplate : ""}`} aria-label="Thẻ VietQR để chụp màn hình">
           <div className={styles.captureBrand}>
-            <HeartHandshake size={25} aria-hidden="true" />
-            Order IT Youth · Dệt Nắng Miền Quế
+            <CampaignLogo className="size-8 rounded-md" />
+            {FUNDRAISER_NAME} · {CAMPAIGN_NAME}
           </div>
           <p className={styles.captureOrder}>Đơn #{code}{receipt ? ` · ${receipt.customer_name}` : ""}</p>
           {!usesVietQrTemplate && <p className={styles.captureAmount}>{formatVnd(payment.amount_vnd)}</p>}

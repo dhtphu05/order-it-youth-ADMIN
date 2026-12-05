@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import Link from "next/link";
 
 import {
@@ -386,7 +388,7 @@ export function AdminOrderDetailContent({
             {sellerTeam && (
               <div>
                 <dt className="text-xs text-muted-foreground">Đội bán tại thời điểm đặt</dt>
-                <dd className="mt-1 break-words font-medium">{sellerTeam}</dd>
+                <dd className="mt-1 break-words font-medium">{campaignLabel(sellerTeam)}</dd>
               </div>
             )}
             {teamName && (

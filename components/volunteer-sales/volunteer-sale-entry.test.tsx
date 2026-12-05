@@ -109,6 +109,9 @@ describe("public volunteer sale", () => {
 
   it("shows the approved order layout and keeps the public sale modes explicit", () => {
     render(<VolunteerSaleEntry />);
+    const brand = screen.getByRole("link", { name: "Gây quỹ XTN 2027 — Trang tạo đơn" });
+    expect(brand).toHaveTextContent("Gây quỹ XTN 2027");
+    expect(within(brand).getByAltText("")).toHaveAttribute("src", "/campaign/xtn-2027-logo.webp");
     expect(
       screen.getByRole("heading", {
         level: 1,

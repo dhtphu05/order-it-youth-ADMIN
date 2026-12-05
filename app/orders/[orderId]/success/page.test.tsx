@@ -80,7 +80,7 @@ describe("order confirmation", () => {
     expect(within(payment).getByText("Thanh toán tiền mặt khi nhận hàng")).toBeVisible();
     expect(within(summary).getByText("Áo – Nhỏ")).toBeVisible();
     expect(within(summary).getByText("Số lượng: 2")).toBeVisible();
-    expect(screen.getByRole("banner")).toHaveTextContent("Order IT Youth");
+    expect(screen.getByRole("banner")).toHaveTextContent("Gây quỹ XTN 2027");
     expect(screen.queryByText("Khách hàng")).not.toBeInTheDocument();
     expect(screen.queryByText("Địa chỉ giao hàng")).not.toBeInTheDocument();
   });

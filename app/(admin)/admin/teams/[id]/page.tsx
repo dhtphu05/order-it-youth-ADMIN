@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRef, useState } from "react";
@@ -192,6 +194,7 @@ export default function AdminTeamDetailPage() {
       </div>
     );
   const team = teamQuery.data;
+  const teamName = campaignLabel(team.name);
   const members = team.members ?? [];
   const managers = members.filter((member) => member.role === "MANAGER").length;
   const staff = members.filter((member) => member.role === "STAFF").length;
@@ -222,9 +225,9 @@ export default function AdminTeamDetailPage() {
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-2 text-sm text-slate-500"><Link href="/admin/teams" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg hover:text-primary"><ArrowLeft className="size-4" aria-hidden="true" />Danh sách đội</Link><ChevronRight className="size-3.5 shrink-0" aria-hidden="true" /><span aria-current="page" className="truncate text-slate-700">{team.name}</span></nav>
+      <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-2 text-sm text-slate-500"><Link href="/admin/teams" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg hover:text-primary"><ArrowLeft className="size-4" aria-hidden="true" />Danh sách đội</Link><ChevronRight className="size-3.5 shrink-0" aria-hidden="true" /><span aria-current="page" className="truncate text-slate-700">{teamName}</span></nav>
       <section className="space-y-5" aria-label="Hồ sơ đội">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5"><span className="flex size-16 shrink-0 items-center justify-center rounded-[20px] bg-primary/10 text-2xl font-bold tracking-tight text-primary">{initials(team.name)}</span><div className="min-w-0 flex-1"><PageHeader title={team.name} eyebrow="Đội bán hàng" description={<span>Mã đội: <code className="font-semibold text-slate-700">{team.code}</code></span>} actions={<><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${team.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{team.isActive ? "Đang hoạt động" : "Ngừng hoạt động"}</span><Button variant="outline" size="icon" onClick={() => void teamQuery.refetch()} disabled={teamQuery.isFetching} aria-label="Làm mới thông tin đội"><RefreshCw className={teamQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" /></Button></>} /></div></div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5"><span className="flex size-16 shrink-0 items-center justify-center rounded-[20px] bg-primary/10 text-2xl font-bold tracking-tight text-primary">{initials(teamName)}</span><div className="min-w-0 flex-1"><PageHeader title={teamName} eyebrow="Đội bán hàng" description={<span>Mã đội: <code className="font-semibold text-slate-700">{team.code}</code></span>} actions={<><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${team.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{team.isActive ? "Đang hoạt động" : "Ngừng hoạt động"}</span><Button variant="outline" size="icon" onClick={() => void teamQuery.refetch()} disabled={teamQuery.isFetching} aria-label="Làm mới thông tin đội"><RefreshCw className={teamQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" /></Button></>} /></div></div>
         <div className="grid grid-cols-3 gap-2 sm:gap-3"><p className="surface flex flex-col items-center justify-center gap-2 px-2 py-3 text-center text-xs font-semibold text-slate-700 sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:py-4 sm:text-left sm:text-sm"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/8 text-primary"><Users className="size-5" aria-hidden="true" /></span>{members.length} thành viên</p><p className="surface flex flex-col items-center justify-center gap-2 px-2 py-3 text-center text-xs font-semibold text-slate-700 sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:py-4 sm:text-left sm:text-sm"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/8 text-primary"><ShieldCheck className="size-5" aria-hidden="true" /></span>{managers} trưởng nhóm</p><p className="surface flex flex-col items-center justify-center gap-2 px-2 py-3 text-center text-xs font-semibold text-slate-700 sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:py-4 sm:text-left sm:text-sm"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/8 text-primary"><UserRound className="size-5" aria-hidden="true" /></span>{staff} nhân viên</p></div>
       </section>
       {successMessage && <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{successMessage}</p>}
@@ -235,7 +238,7 @@ export default function AdminTeamDetailPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6"><div><h2 id="team-members-title" className="text-lg font-bold tracking-tight text-slate-950">Thành viên</h2><p className="mt-1 text-sm text-slate-500">{members.length} thành viên trong đội</p></div><DialogTrigger asChild><Button id="add-team-member"><Plus aria-hidden="true" />Thêm thành viên</Button></DialogTrigger></div>
             {members.length ? <>
               <div className="divide-y divide-slate-100 px-4 md:hidden">{members.map((member) => <article key={member.id} className="flex items-start gap-3 py-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/8 text-xs font-semibold text-primary">{initials(member.fullName)}</span><div className="min-w-0 flex-1"><h3 className="break-words text-sm font-semibold text-slate-900">{member.fullName || "Chưa có tên"}</h3><p className="mt-0.5 break-all text-xs text-slate-500">{member.email || "—"}</p><span className={`mt-2 inline-block rounded-full px-2 py-1 text-[11px] font-medium ${roleClass(member.role)}`}>{ROLE_LABELS[member.role] ?? member.role}</span></div>{memberActions(member)}</article>)}</div>
-              <div className="hidden overflow-x-auto px-2 pb-2 md:block"><table className="data-table w-full text-left text-sm"><caption className="sr-only">Thành viên đội {team.name}</caption><thead><tr><th scope="col">Thành viên</th><th scope="col">Vai trò trong đội</th><th scope="col" className="text-right"><span className="sr-only">Thao tác</span></th></tr></thead><tbody>{members.map((member) => <tr key={member.id}><td><div className="flex min-w-0 items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/8 text-xs font-semibold text-primary">{initials(member.fullName)}</span><div className="min-w-0"><p className="break-words font-semibold text-slate-900">{member.fullName || "Chưa có tên"}</p><p className="mt-0.5 break-all text-xs text-slate-500">{member.email || "—"}</p></div></div></td><td><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${roleClass(member.role)}`}>{ROLE_LABELS[member.role] ?? member.role}</span></td><td className="text-right">{memberActions(member)}</td></tr>)}</tbody></table></div>
+              <div className="hidden overflow-x-auto px-2 pb-2 md:block"><table className="data-table w-full text-left text-sm"><caption className="sr-only">Thành viên đội {teamName}</caption><thead><tr><th scope="col">Thành viên</th><th scope="col">Vai trò trong đội</th><th scope="col" className="text-right"><span className="sr-only">Thao tác</span></th></tr></thead><tbody>{members.map((member) => <tr key={member.id}><td><div className="flex min-w-0 items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/8 text-xs font-semibold text-primary">{initials(member.fullName)}</span><div className="min-w-0"><p className="break-words font-semibold text-slate-900">{member.fullName || "Chưa có tên"}</p><p className="mt-0.5 break-all text-xs text-slate-500">{member.email || "—"}</p></div></div></td><td><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${roleClass(member.role)}`}>{ROLE_LABELS[member.role] ?? member.role}</span></td><td className="text-right">{memberActions(member)}</td></tr>)}</tbody></table></div>
             </> : <div className="px-5 pb-10 pt-5 text-center"><Users className="mx-auto mb-3 size-9 text-primary/50" aria-hidden="true" /><p className="font-medium text-slate-900">Đội chưa có thành viên.</p><p className="mt-2 text-sm text-slate-500">Thêm thành viên để bắt đầu phân công đơn hàng.</p></div>}
           </section>
         <DialogContent
@@ -245,7 +248,7 @@ export default function AdminTeamDetailPage() {
           <DialogHeader>
             <DialogTitle>Thêm thành viên</DialogTitle>
             <DialogDescription>
-              Chọn một tài khoản và vai trò trong đội {team.name}.
+              Chọn một tài khoản và vai trò trong đội {teamName}.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit(onAddSubmit)} className="space-y-5">
@@ -403,7 +406,7 @@ export default function AdminTeamDetailPage() {
           <DialogHeader>
             <DialogTitle>Đổi vai trò trong đội</DialogTitle>
             <DialogDescription className="break-words">
-              {roleEdit?.member.fullName || roleEdit?.member.email || "Thành viên"} · {team.name}
+              {roleEdit?.member.fullName || roleEdit?.member.email || "Thành viên"} · {teamName}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(event) => { event.preventDefault(); void saveRole(); }} className="space-y-4">
@@ -455,7 +458,7 @@ export default function AdminTeamDetailPage() {
               {memberToRemove?.fullName ||
                 memberToRemove?.email ||
                 "Thành viên này"}{" "}
-              sẽ không còn thuộc đội {team.name}. Tài khoản vẫn được giữ lại.
+              sẽ không còn thuộc đội {teamName}. Tài khoản vẫn được giữ lại.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {removeError && (

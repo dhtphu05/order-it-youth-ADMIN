@@ -1,3 +1,4 @@
+import { campaignLabel } from "@/src/lib/campaign-brand";
 import type {
   AdminOrdersControllerListPaymentStatus,
   ErrorResponseDto,
@@ -90,7 +91,7 @@ export const getTeamNote = (order?: Partial<OrderListItem>) => {
 
 export const getItemTitle = (item: OrderItem) => {
   const record = item as unknown as Record<string, unknown>;
-  return (
+  return campaignLabel(
     (record.title_snapshot as string | undefined) ??
     (record.titleSnapshot as string | undefined) ??
     (record.product_title as string | undefined) ??
@@ -110,7 +111,7 @@ export const getTeamName = (order?: Partial<OrderListItem>) => {
     readStringField(order, "ownerTeamName");
 
   if (direct) {
-    return direct;
+    return campaignLabel(direct);
   }
 
   const nestedTeam = order.team ?? order.owner_team;
@@ -120,7 +121,7 @@ export const getTeamName = (order?: Partial<OrderListItem>) => {
       readStringField(nestedTeam, "displayName") ??
       readStringField(nestedTeam, "name");
     if (nested) {
-      return nested;
+      return campaignLabel(nested);
     }
   }
 
@@ -130,7 +131,7 @@ export const getTeamName = (order?: Partial<OrderListItem>) => {
     if (match) {
       return `Team ${match[1]}`;
     }
-    return referral;
+    return campaignLabel(referral);
   }
 
   return undefined;

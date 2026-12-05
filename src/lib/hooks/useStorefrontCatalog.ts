@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import { useMemo } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import {
@@ -97,10 +99,11 @@ export function useStorefrontCatalog() {
       (productsQuery.data ?? [])
         .map((product: ProductResponseDto) => {
           const description: unknown = product.description;
+          const name = campaignLabel(product.name);
           const imageUrls: unknown = "image_urls" in product ? product.image_urls : undefined;
           return {
             id: product.id,
-            name: product.name,
+            name,
             imageUrl: "image_url" in product && typeof product.image_url === "string"
               ? product.image_url : undefined,
             imageUrls: Array.isArray(imageUrls)
@@ -114,7 +117,7 @@ export function useStorefrontCatalog() {
                   : undefined,
             variants: (product.variants ?? []).map((variant) => ({
               id: variant.id,
-              label: getVariantLabel(product.name, variant),
+              label: getVariantLabel(name, variant),
               sku: variant.sku,
               priceVnd: variant.price_vnd,
               priceVersion: variant.price_version,
@@ -129,7 +132,7 @@ export function useStorefrontCatalog() {
     () =>
       (combosQuery.data ?? []).map((combo: ComboResponseDto) => ({
         id: combo.id,
-        name: combo.name,
+        name: campaignLabel(combo.name),
         imageUrl: "image_url" in combo && typeof combo.image_url === "string"
           ? combo.image_url : undefined,
         priceVersion: combo.price_version,

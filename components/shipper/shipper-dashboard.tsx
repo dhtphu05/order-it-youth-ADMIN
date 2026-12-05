@@ -1,7 +1,9 @@
 'use client';
 
-import { HeartHandshake, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CampaignLogo } from '@/components/ui/campaign-logo';
+import { FUNDRAISER_NAME } from '@/src/lib/campaign-brand';
 import { ShipperOrdersList } from './shipper-orders-list';
 import { ShipperStats } from './shipper-stats';
 
@@ -17,8 +19,8 @@ export function ShipperDashboard({ user, onLogout }: ShipperDashboardProps) {
             <header className="sticky top-0 z-40 bg-white/75 backdrop-blur-xl">
                 <div className="mx-auto flex min-h-20 max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
                     <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><HeartHandshake className="h-6 w-6" aria-hidden="true" /></div>
-                        <div><p className="font-bold tracking-tight text-primary">Order IT Youth</p><p className="text-xs text-slate-500">Không gian giao hàng</p></div>
+                        <CampaignLogo className="size-10" />
+                        <div><p className="font-bold tracking-tight text-primary">{FUNDRAISER_NAME}</p><p className="text-xs text-slate-500">Không gian giao hàng</p></div>
                     </div>
                     <Button variant="ghost" className="min-h-11 min-w-11" onClick={onLogout} aria-label="Đăng xuất"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Đăng xuất</span></Button>
                 </div>

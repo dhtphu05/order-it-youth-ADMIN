@@ -1,3 +1,4 @@
+import { campaignLabel } from "@/src/lib/campaign-brand";
 export const ORDER_STATUS_LABELS = {
   CREATED: "Mới tạo",
   PAID: "Đã thanh toán",
@@ -51,7 +52,7 @@ export function parseAdminStatistics(
       if (typeof team.name !== "string")
         throw new Error("Thiếu tên đội trong thống kê.");
       return {
-        team: team.name,
+        team: campaignLabel(team.name),
         orders: number(item.total_orders),
         revenue: number(item.total_revenue_vnd),
       };

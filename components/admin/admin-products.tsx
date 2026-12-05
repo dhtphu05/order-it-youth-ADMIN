@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Plus,
@@ -513,6 +515,7 @@ function ProductCard({
   const trigger = useRef<HTMLButtonElement>(null);
   const openingDialog = useRef(false);
   const presentation = getProductPresentation(product);
+  const displayName = campaignLabel(product.name);
   const skus = product.variants
     .map((variant) => variant.sku)
     .filter(Boolean)
@@ -524,7 +527,7 @@ function ProductCard({
           ref={trigger}
           variant="ghost"
           size="icon"
-          aria-label={`Thao tác với ${product.name}`}
+          aria-label={`Thao tác với ${displayName}`}
           disabled={disabled}
         >
           <MoreHorizontal aria-hidden="true" />
@@ -567,23 +570,23 @@ function ProductCard({
   );
   return (
     <article
-      aria-label={product.name}
+      aria-label={displayName}
       className="surface relative flex h-full min-w-0 flex-col p-5"
     >
       <div className="absolute right-2 top-2">{menu}</div>
       <div className="grid min-w-0 flex-1 grid-cols-[76px_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[84px_minmax(0,1fr)]">
-        <ProductPhoto name={product.name} imageUrl={product.image_url} imageUrls={product.image_urls} className="aspect-square" showFallbackLabel />
+        <ProductPhoto name={displayName} imageUrl={product.image_url} imageUrls={product.image_urls} className="aspect-square" showFallbackLabel />
         <div className="min-w-0">
           <h2>
             <Button
               variant="link"
               className="h-auto min-h-11 w-full min-w-0 items-start justify-start whitespace-normal p-0 pr-7 text-left text-base font-semibold leading-6 text-foreground hover:text-primary hover:no-underline"
-              aria-label={`Xem chi tiết ${product.name}`}
-              title={product.name}
+              aria-label={`Xem chi tiết ${displayName}`}
+              title={displayName}
               disabled={disabled}
               onClick={(event) => onEdit(product, event.currentTarget)}
             >
-              <span className="line-clamp-2 break-words">{product.name}</span>
+              <span className="line-clamp-2 break-words">{displayName}</span>
             </Button>
           </h2>
           <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">

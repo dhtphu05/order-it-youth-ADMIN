@@ -1,5 +1,7 @@
 "use client";
 
+import { campaignLabel } from "@/src/lib/campaign-brand";
+
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { formatVnd, type CartItem } from "@/src/lib/quick-order";
 import type { StorefrontCombo, StorefrontProduct } from "@/src/lib/hooks/useStorefrontCatalog";
@@ -47,10 +49,11 @@ export function SaleCart({
                     ),
                   )
                 : undefined;
-            const name = product?.name ?? item.productName;
+            const itemName = campaignLabel(item.productName);
+            const name = product?.name ?? itemName;
             const detail =
-              product && item.productName.startsWith(`${product.name} – `)
-                ? item.productName.slice(product.name.length + 3)
+              product && itemName.startsWith(`${product.name} – `)
+                ? itemName.slice(product.name.length + 3)
                 : undefined;
             const stock = item.type === "COMBO"
               ? combos.find((combo) => combo.id === item.combo_id)?.stock
@@ -75,12 +78,12 @@ export function SaleCart({
                     <button
                       type="button"
                       disabled={disabled}
-                      aria-label={`Giảm số lượng ${item.productName}`}
+                      aria-label={`Giảm số lượng ${itemName}`}
                       onClick={() => onQuantity(index, item.quantity - 1)}
                     >
                       <Minus size={17} aria-hidden="true" />
                     </button>
-                    <output aria-label={`Số lượng ${item.productName}`}>
+                    <output aria-label={`Số lượng ${itemName}`}>
                       {item.quantity}
                     </output>
                     <button
@@ -89,7 +92,7 @@ export function SaleCart({
                         disabled ||
                         (stock !== undefined && item.quantity >= stock)
                       }
-                      aria-label={`Tăng số lượng ${item.productName}`}
+                      aria-label={`Tăng số lượng ${itemName}`}
                       onClick={() => onQuantity(index, item.quantity + 1)}
                     >
                       <Plus size={17} aria-hidden="true" />
@@ -102,7 +105,7 @@ export function SaleCart({
                 <button
                   type="button"
                   className={styles.removeButton}
-                  aria-label={`Xóa ${item.productName}`}
+                  aria-label={`Xóa ${itemName}`}
                   disabled={disabled}
                   onClick={() => onQuantity(index, 0)}
                 >
