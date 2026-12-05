@@ -131,7 +131,7 @@ export function statusLabel(status?: string, fulfillmentType?: string) {
         DELIVERY_FAILED: 'Giao thất bại', FULFILLED: 'Hoàn tất', CANCELLED: 'Đã hủy',
         PENDING: 'Đang chờ', SUCCESS: 'Đã thanh toán', FAILED: 'Thất bại', REFUNDED: 'Đã hoàn tiền',
         ASSIGNED: 'Đã nhận', IN_TRANSIT: 'Đang giao', DELIVERED: 'Đã giao',
-        DELIVERY: 'Giao tận nơi', PICKUP_SCHOOL: 'Nhận tại trường',
+        DELIVERY: 'Giao cho khách', PICKUP_SCHOOL: 'Nhận tại trường',
         VIETQR: 'VietQR', CASH: 'Tiền mặt', MANUAL_TRANSFER: 'Chuyển khoản',
     };
     return status ? labels[status] ?? status : 'Chưa có thông tin';

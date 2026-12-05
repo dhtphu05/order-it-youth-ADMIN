@@ -1,9 +1,10 @@
 "use client";
 
 import { StatusBadge } from "@/components/ui/status-badge";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { getFulfillmentLabel } from "@/src/lib/order-payment-copy";
 import { Button } from "@/components/ui/button";
 import {
-  FULFILLMENT_LABELS,
   formatCurrency,
   getAssigneeName,
   getTeamName,
@@ -47,7 +48,7 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                   </h3>
                 </div>
                 <span className="shrink-0 text-xs text-slate-500">
-                  {FULFILLMENT_LABELS[order.fulfillment_type]}
+                  {getFulfillmentLabel(order.fulfillment_type)}
                 </span>
               </div>
               <a
@@ -77,8 +78,9 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                 </div>
                 <div>
                   <dt className="mb-1 text-xs text-slate-500">Thanh toán</dt>
-                  <dd>
+                  <dd className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={order.payment_status} kind="payment" />
+                    <CashOrderBadge method={order.payment_method} />
                   </dd>
                 </div>
               </dl>

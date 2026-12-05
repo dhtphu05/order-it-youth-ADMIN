@@ -4820,6 +4820,14 @@
               "REFUNDED"
             ]
           },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "VIETQR",
+              "CASH",
+              "MANUAL_TRANSFER"
+            ]
+          },
           "order_status": {
             "type": "string",
             "enum": [
@@ -4829,6 +4837,13 @@
               "DELIVERY_FAILED",
               "FULFILLED",
               "CANCELLED"
+            ]
+          },
+          "fulfillment_type": {
+            "type": "string",
+            "enum": [
+              "DELIVERY",
+              "PICKUP_SCHOOL"
             ]
           },
           "is_public_sale": {
@@ -4853,7 +4868,9 @@
         "required": [
           "order_code",
           "payment_status",
+          "payment_method",
           "order_status",
+          "fulfillment_type",
           "is_public_sale",
           "amount_vnd",
           "transfer_content",
@@ -5839,6 +5856,14 @@
           "customer_phone": {
             "type": "string",
             "description": "Số điện thoại liên hệ của khách hàng."
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "VIETQR"
+            ],
+            "default": "VIETQR"
           },
           "seller_code": {
             "type": "string",

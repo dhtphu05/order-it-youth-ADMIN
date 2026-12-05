@@ -7,6 +7,8 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { CashOrderBadge } from '@/components/orders/cash-order-badge';
+import { getFulfillmentLabel } from '@/src/lib/order-payment-copy';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTeamOrdersList, type TeamOrder } from '@/src/lib/hooks/useTeamOrders';
 import { useTeamStats } from '@/src/lib/hooks/useTeamStats';
@@ -28,6 +30,7 @@ function MobileOrder({ order }: { order: TeamOrder }) {
             </div>
             <p className="flex min-w-0 items-center gap-2.5 text-[15px] text-slate-800"><UserRound className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="line-clamp-2 min-w-0 break-words" title={order.full_name}>{order.full_name || 'Chưa có tên khách hàng'}</span></p>
             <p className="flex min-w-0 items-start gap-2 text-sm text-slate-500"><span className="shrink-0">Người phụ trách:</span><span className="line-clamp-2 min-w-0 break-words font-medium text-slate-800" title={getOrderAssigneeName(order)}>{getOrderAssigneeName(order)}</span></p>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600"><span>{getFulfillmentLabel(order.fulfillment_type)}</span><CashOrderBadge method={order.payment_method} /></div>
             <a href={`tel:${order.phone}`} className="-my-1 inline-flex min-h-11 items-center gap-2.5 text-[15px] text-slate-800 underline-offset-4 hover:text-primary hover:underline"><Phone className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />{order.phone}</a>
             {order.note && <p className="line-clamp-1 text-xs text-slate-500">Ghi chú: {order.note}</p>}
             <div className="flex items-center justify-between gap-2 pt-1">
@@ -122,9 +125,9 @@ export default function TeamOrdersPage() {
                                         <td className="px-4 py-3 text-left align-middle"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 items-center break-all font-mono font-semibold text-primary hover:underline">{order.code}</Link><p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p></td>
                                         <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-900" title={order.full_name}>{order.full_name}</p><a href={`tel:${order.phone}`} className="inline-flex min-h-11 items-center text-slate-500 hover:text-primary">{order.phone}</a>{order.note && <p className="line-clamp-1 text-xs text-slate-500" title={order.note}>{order.note}</p>}</td>
                                         <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-800" title={getOrderAssigneeName(order)}>{getOrderAssigneeName(order)}</p></td>
-                                        <td className="px-4 py-3 text-left align-middle"><StatusBadge status={order.payment_status} kind="payment" /></td>
+                                        <td className="px-4 py-3 text-left align-middle"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><CashOrderBadge method={order.payment_method} /></div></td>
                                         <td className="px-4 py-3 text-left align-middle"><StatusBadge status={order.order_status} kind="order" /></td>
-                                        <td className="px-4 py-3 text-left align-middle text-slate-600">{order.fulfillment_type === 'DELIVERY' ? 'Giao tận nơi' : 'Nhận tại trường'}{order.shipment?.status && <div className="mt-2"><StatusBadge status={order.shipment.status} kind="shipment" label={statusLabel(order.shipment.status, order.fulfillment_type)} /></div>}</td>
+                                        <td className="px-4 py-3 text-left align-middle text-slate-600">{getFulfillmentLabel(order.fulfillment_type)}{order.shipment?.status && <div className="mt-2"><StatusBadge status={order.shipment.status} kind="shipment" label={statusLabel(order.shipment.status, order.fulfillment_type)} /></div>}</td>
                                         <td className="table-money whitespace-nowrap px-4 py-3 text-right align-middle font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td>
                                         <td className="table-action px-2 py-3 text-center align-middle"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} aria-label={`Xem đơn ${order.code}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-primary/8 hover:text-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Link></td>
                                     </tr>

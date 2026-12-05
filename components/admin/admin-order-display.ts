@@ -11,7 +11,7 @@ import { AdminOrdersControllerListPaymentStatus as PaymentStatusEnum } from "@/l
 import type { AdminOrder } from "@/src/lib/hooks/useAdminOrders";
 
 export const FULFILLMENT_LABELS: Record<OrderResponseDtoFulfillmentType, string> = {
-  DELIVERY: "Giao tận nơi",
+  DELIVERY: "Giao cho khách",
   PICKUP_SCHOOL: "Nhận tại trường",
 };
 

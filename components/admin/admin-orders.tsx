@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { AdminOrderMobileList } from "./admin-order-mobile-list";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -557,11 +558,14 @@ export function AdminOrders() {
                         {getAssigneeName(order) ?? "Chưa phân công"}
                       </td>
                       <td>
-                        <StatusBadge
-                          status={order.payment_status}
-                          kind="payment"
-                          className="text-[11px]"
-                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusBadge
+                            status={order.payment_status}
+                            kind="payment"
+                            className="text-[11px]"
+                          />
+                          <CashOrderBadge method={order.payment_method} />
+                        </div>
                       </td>
                       <td>
                         <StatusBadge
