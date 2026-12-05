@@ -441,6 +441,18 @@ Các số hiển thị cần phân biệt với chỉ tiêu backend:
 
 Nguồn: [thống kê admin](../../order-it-youth-api/src/admin/statistics/admin-statistics.service.ts), [thống kê đội](../../order-it-youth-api/src/team/team-statistics.service.ts), [hook admin](../src/lib/hooks/useAdminStats.ts), [hook đội](../src/lib/hooks/useTeamStats.ts), [khoảng ngày](../src/lib/utils/stats-range.ts).
 
+### 5.11. Bảng vàng doanh số tình nguyện viên và team
+
+Quản trị viên mở `/admin/leaderboard` để xem toàn chiến dịch, gồm xếp hạng TNV, xếp hạng team, top 3 có doanh số và tìm kiếm. Nhân viên mở `/team/leaderboard` chỉ để xem xếp hạng TNV trong team mình; không được xem tổng doanh số chiến dịch hoặc team khác. Nếu có nhiều memberships hợp lệ, nhân viên chọn một team của mình tại một thời điểm. Phạm vi được giới hạn tại API theo danh tính tài khoản đã xác thực. Bộ lọc thời gian dựa trên ngày tạo đơn (`created_at`); “Toàn thời gian” tính các đơn trong phạm vi được phép vì schema chưa có mã chiến dịch cho order.
+
+Doanh số là tổng `grand_total_vnd` của đơn `payment_status=SUCCESS` và chưa `CANCELLED`; đơn hoàn tiền không được tính. Mỗi đơn chỉ cộng một lần, độc lập với số payment records hoặc số memberships. Cá nhân được ghi nhận theo `seller_user_id`, nếu thiếu dùng `created_by_user_id`; chuyển người giao không chuyển doanh số. Team được ghi nhận theo `orders.team_id`.
+
+TNV chưa có doanh số vẫn có trong danh sách, chưa được gán hạng. Doanh số bằng nhau đồng hạng kiểu `1, 1, 3`; các trường phụ chỉ sắp xếp ổn định. Hệ thống giữ người bán có đơn lịch sử và team không còn hoạt động. Đơn thiếu người bán/người tạo hoặc chưa có team được ghi rõ trong phần tổng hợp để giải thích chênh lệch với từng bảng xếp hạng.
+
+Theo lựa chọn vận hành hiện tại, mặc định tính cả đơn DEMO; giao diện ghi rõ số đơn mẫu và cho bỏ chọn “Bao gồm đơn mẫu”. API `GET /api/leaderboard/sales` hỗ trợ `from`, `to`, `teamId`, `includeDemo`. Chỉ tài khoản `ADMIN` hoặc `STAFF` đã xác thực được truy cập; STAFF gửi `teamId` ngoài membership sẽ bị từ chối. Danh sách team có thể chọn cũng chỉ trả các team được phép xem; không trả email, SĐT hay dữ liệu khách hàng.
+
+Nguồn: [Leaderboard API](../../order-it-youth-api/src/leaderboard/sales-leaderboard.controller.ts), [xử lý doanh số](../../order-it-youth-api/src/leaderboard/sales-leaderboard.service.ts), [giao diện dùng chung](../components/leaderboard/sales-leaderboard.tsx), [mẫu thiết kế](design/leaderboard-20261205/mockup.png).
+
 ## 6. Trạng thái và quy tắc dữ liệu
 
 Ba trạng thái của một đơn cần được lưu/đọc riêng:
