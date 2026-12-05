@@ -1,145 +1,161 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { AxiosRequestConfig } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminWarehouse } from "./admin-warehouse";
 
-const api = vi.hoisted(() => ({
-  create: vi.fn(),
-  update: vi.fn(),
-  candidates: vi.fn(),
-}));
+const request = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/custom-instance", () => ({ customInstance: request }));
 
-vi.mock("@/src/lib/hooks/useAdminWarehouse", () => ({
-  useWarehouseBatches: () => result({ data: [summary], total: 1, page: 1, limit: 6 }),
-  useWarehouseCandidates: (page: number, q: string, enabled: boolean) => {
-    api.candidates(page, q, enabled);
-    return result({
-      data: [candidates[page - 1]],
-      total: 2,
-      page,
-      limit: 1,
-    });
-  },
-  useWarehouseBatch: (id: string | null) => result(id ? detail : undefined),
-  useCreateWarehouseBatch: () => ({ mutateAsync: api.create, isPending: false }),
-  useUpdateWarehouseBatch: () => ({ mutateAsync: api.update, isPending: false }),
-}));
-
-const createdAt = "2026-12-05T08:00:00.000Z";
+const team = { id: "team-1", name: "Đội A", leaders: [{ id: "leader-1", name: "Nguyễn An" }] };
 const summary = {
-  id: "batch-1",
-  name: "Đợt sáng",
-  created_at: createdAt,
-  total_orders: 4,
-  handed_over: 0,
-  needs_stock: 1,
+  id: "batch-1", name: "Đợt sáng", createdAt: "2026-12-05T08:00:00.000Z",
+  teamId: team.id, teamName: team.name, leaderId: team.leaders[0].id,
+  leaderName: team.leaders[0].name, totalOrders: 3, atCentral: 2, atLeader: 1,
+  atVolunteer: 0, delivered: 0, cancelled: 0,
 };
-const pick = { key: "tea", name: "Trà đào", sku: "TRA-01", quantity: 6 };
-const row = {
-  id: "row-1",
-  code: "ORD-001",
-  customer_name: "Anh Sơn",
-  team_name: "Đội A",
-  recipient_id: "seller-1",
-  recipient_name: "Minh An",
-  payment_status: "SUCCESS",
-  status: "WAITING",
-  handed_over_at: null,
-  handed_over_by: null,
-  items: [{ ...pick, quantity: 2 }],
-  unavailable: false,
-};
+const pick = { variantId: "tea", name: "Trà đào", sku: "TRA-01", quantity: 6, teamSupply: 2, centralRequired: 4, centralRemaining: 3 };
 const detail = {
   ...summary,
-  pick_list: [pick],
+  pickList: [pick],
   orders: [
-    row,
-    { ...row, id: "row-2", code: "ORD-002", status: "NEEDS_STOCK" },
-    { ...row, id: "row-3", code: "ORD-003", recipient_id: null, recipient_name: null, items: [{ ...pick, quantity: 1 }] },
-    { ...row, id: "row-4", code: "ORD-004", unavailable: true, items: [{ ...pick, quantity: 1 }] },
+    { id: "ready", code: "ORD-001", customerName: "Khách A", volunteerName: "Bình", paymentStatus: "SUCCESS", phase: "AT_CENTRAL", items: [{ ...pick, volunteerHeld: 0 }] },
+    { id: "shortage", code: "ORD-002", customerName: "Khách B", paymentStatus: "PENDING", phase: "NEEDS_STOCK", items: [] },
+    { id: "dispatched", code: "ORD-003", customerName: "Khách C", paymentStatus: "PENDING", phase: "AT_LEADER", items: [] },
   ],
 };
-const candidates = [
-  { ...row, id: "order-1", created_at: createdAt },
-  { ...row, id: "order-2", code: "ORD-002", created_at: createdAt },
-];
-function result(data: unknown) {
-  return { data, isPending: false, isError: false, refetch: vi.fn() };
-}
-function openBatch() {
-  render(<AdminWarehouse />);
-  fireEvent.click(screen.getByRole("button", { name: /Đợt sáng/ }));
+
+function setup() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><AdminWarehouse /></QueryClientProvider>);
 }
 
-describe("warehouse batches", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    api.create.mockResolvedValue(detail);
-    api.update.mockResolvedValue(detail);
+beforeEach(() => {
+  vi.clearAllMocks();
+  request.mockImplementation(async ({ url, method, params }: AxiosRequestConfig) => {
+    if (url === "/api/admin/warehouse/batches") {
+      return { data: [{ id: "legacy-1", name: "Đợt bàn giao cũ", total_orders: 1, handed_over: 0 }], total: 1, page: 1, limit: 6 };
+    }
+    if (url === "/api/admin/warehouse/batches/legacy-1") {
+      return { id: "legacy-1", name: "Đợt bàn giao cũ", orders: [{
+        id: "legacy-order", code: "ORD-V1", customer_name: "Khách cũ", recipient_name: "TNV cũ",
+        team_name: team.name, status: "WAITING", payment_status: "SUCCESS", items: [],
+      }] };
+    }
+    if (url?.endsWith("/options")) return { teams: [team] };
+    if (url?.endsWith("/candidates")) {
+      const index = params.page === 1 ? 1 : 2;
+      return { data: [{ id: `candidate-${index}`, code: `ORD-00${index}`, customerName: "Khách đặt", paymentStatus: "PENDING", legacy: index === 1 }], total: 16 };
+    }
+    if (url?.endsWith("/batches") && method === "POST") return { id: summary.id };
+    if (url?.endsWith("/batches")) return { data: [summary], total: 1 };
+    if (url?.endsWith("/batches/batch-1")) return detail;
+    if (url?.endsWith("/stock/orders")) return { data: [{
+      id: "recovery", code: "ORD-BOM", customerName: "Khách bom", volunteerName: "Bình", phase: "CANCELLED",
+      items: [{ ...pick, volunteerHeld: 2, leaderHeld: 1 }],
+    }], total: 1 };
+    if (url?.endsWith("/stock")) return { data: [{ ...pick, teamId: team.id, teamName: team.name, leaderId: summary.leaderId, leaderName: summary.leaderName, atLeader: 4, available: 2, atVolunteer: 3, pendingRecovery: 1, damaged: 1 }] };
+    if (url?.endsWith("/dispatch") || url?.endsWith("/stock/settle")) return { ok: true };
+    throw new Error(`Unexpected request ${method} ${url}`);
+  });
+});
+
+describe("warehouse team workflow for admins", () => {
+  it("creates a team batch with the manager and selections from multiple pages", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Chốt đợt" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Chốt đợt gom đơn" }));
+    fireEvent.change(dialog.getByLabelText("Tên đợt"), { target: { value: "Đợt sáng" } });
+    fireEvent.change(dialog.getByLabelText("Đội bán hàng"), { target: { value: team.id } });
+    fireEvent.change(dialog.getByLabelText("Trưởng nhóm nhận"), { target: { value: team.leaders[0].id } });
+    fireEvent.click(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-001" }));
+    expect(dialog.getByText("Từ đợt cũ")).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Sau" }));
+    fireEvent.click(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-002" }));
+    fireEvent.change(dialog.getByRole("searchbox"), { target: { value: "ORD-001" } });
+    expect(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-001" })).toBeChecked();
+    fireEvent.click(dialog.getByRole("button", { name: "Chốt đợt" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      method: "POST", data: { name: "Đợt sáng", teamId: team.id, leaderId: summary.leaderId, orderIds: ["candidate-1", "candidate-2"] },
+    })));
+    expect(await screen.findByRole("dialog", { name: "Đợt sáng" })).toBeInTheDocument();
   });
 
-  it("retains selection across pages and sends the named batch", async () => {
-    render(<AdminWarehouse />);
-    fireEvent.click(screen.getByRole("button", { name: "Chốt đợt" }));
-    const dialog = screen.getByRole("dialog", { name: "Chốt đợt gom đơn" });
-    fireEvent.change(within(dialog).getByLabelText("Tên đợt"), { target: { value: "Đợt sáng" } });
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Chọn đơn ORD-001" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Sau" }));
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Chọn đơn ORD-002" }));
-    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Tìm đơn để gom" }), { target: { value: "ORD-001" } });
-    expect(api.candidates).toHaveBeenLastCalledWith(1, "ORD-001", true);
-    expect(within(dialog).getByRole("checkbox", { name: "Chọn đơn ORD-001" })).toBeChecked();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Chốt đợt" }));
-    await waitFor(() => expect(api.create).toHaveBeenCalledWith({
-      name: "Đợt sáng",
-      orderIds: ["order-1", "order-2"],
-    }));
-    expect(await screen.findByText("Số lượng cần soạn")).toBeInTheDocument();
+  it("opens details only on click and excludes shortages from dispatching ready orders", async () => {
+    setup();
+    const batch = await screen.findAllByRole("button", { name: /Mở đợt Đợt sáng/ });
+    expect(request.mock.calls.some(([config]) => config.url.endsWith("/batches/batch-1"))).toBe(false);
+    fireEvent.click(batch[0]);
+    const dialog = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
+    expect(await dialog.findByRole("table", { name: "Số lượng cần soạn" })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Bàn giao các đơn đủ hàng" }));
+    const confirm = within(screen.getByRole("alertdialog", { name: "Xác nhận bàn giao cho trưởng nhóm" }));
+    fireEvent.click(confirm.getByRole("button", { name: "Xác nhận bàn giao" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ data: {
+      orderIds: ["ready"], action: "DISPATCH",
+    } })));
+    fireEvent.click(dialog.getAllByRole("button", { name: "Đã bổ sung ORD-002" })[0]);
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ data: {
+      orderIds: ["shortage"], action: "READY",
+    } })));
   });
 
-  it("lists pick quantities and hands over only waiting rows in a group", async () => {
-    openBatch();
-    const pickList = screen.getByRole("table", { name: "Số lượng cần soạn" });
-    expect(pickList).toHaveClass("data-table");
-    expect(within(pickList).getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
-      "Món / SKU", "Tổng", "Còn soạn",
-    ]);
-    expect(within(pickList).getByText("TRA-01")).toBeInTheDocument();
-    expect(within(pickList).getByText("6")).toBeInTheDocument();
-    expect(within(pickList).getByText("5")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Giao cả nhóm" }));
-    const dialog = screen.getByRole("dialog", { name: "Xác nhận bàn giao kho" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã giao" }));
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith({
-      batchId: "batch-1",
-      rowIds: ["row-1"],
-      status: "HANDED_OVER",
+  it("filters batch results by warehouse team and leader", async () => {
+    setup();
+    await screen.findByRole("option", { name: team.name });
+    fireEvent.change(screen.getByLabelText("Đội bán hàng"), { target: { value: team.id } });
+    await waitFor(() => expect(screen.getByRole("option", { name: "Nguyễn An" })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText("Trưởng nhóm"), { target: { value: team.leaders[0].id } });
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/warehouse/team-flow/batches",
+      params: expect.objectContaining({ teamId: team.id, leaderId: team.leaders[0].id, page: 1 }),
+    })));
+  });
+
+  it("shows the canceled orders still holding stock, balanced by holder", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Hàng theo người giữ" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Xem đơn của Trà đào" }))[0]);
+    const dialog = within(screen.getByRole("dialog", { name: "Theo dõi Trà đào" }));
+    expect(await dialog.findByText("ORD-BOM")).toBeInTheDocument();
+    expect(dialog.getByText("TNV Bình · Đang giữ 2")).toBeInTheDocument();
+    expect(dialog.getByText("Trưởng nhóm đang giữ 1")).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      params: expect.objectContaining({ teamId: team.id, leaderId: summary.leaderId, variantId: "tea" }),
     }));
   });
 
-  it("flags a shortage and returns supplemented orders to waiting", async () => {
-    openBatch();
-    fireEvent.click(screen.getByRole("button", { name: "Chờ bổ sung ORD-001" }));
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith({
-      batchId: "batch-1", rowIds: ["row-1"], status: "NEEDS_STOCK",
-    }));
-    fireEvent.click(screen.getByRole("button", { name: "Đã bổ sung ORD-002" }));
-    await waitFor(() => expect(api.update).toHaveBeenLastCalledWith({
-      batchId: "batch-1", rowIds: ["row-2"], status: "WAITING",
-    }));
-    expect(screen.queryByRole("button", { name: "Xác nhận đã giao ORD-002" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Xác nhận đã giao ORD-004" })).not.toBeInTheDocument();
+  it("opens legacy batches for read-only history", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Lịch sử cũ" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Đợt bàn giao cũ 0/1 đã giao" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Đợt bàn giao cũ" }));
+    expect(await dialog.findByText("ORD-V1")).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: /giao|bổ sung/ })).not.toBeInTheDocument();
   });
 
-  it("requires a TNV name for an order without an identified recipient", async () => {
-    openBatch();
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đã giao ORD-003" }));
-    const dialog = screen.getByRole("dialog", { name: "Xác nhận bàn giao kho" });
-    const submit = within(dialog).getByRole("button", { name: "Xác nhận đã giao" });
-    expect(submit).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText("Tên TNV nhận hàng"), { target: { value: "Bảo Ngọc" } });
-    fireEvent.click(submit);
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith({
-      batchId: "batch-1", rowIds: ["row-3"], status: "HANDED_OVER", recipientName: "Bảo Ngọc",
-    }));
+  it("retries the same settlement request after a network failure", async () => {
+    const implementation = request.getMockImplementation()!;
+    let failures = 0;
+    request.mockImplementation((config: AxiosRequestConfig) => {
+      if (config.url?.endsWith("/stock/settle") && failures++ === 0) return Promise.reject(new Error("Mất kết nối"));
+      return implementation(config);
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Hàng theo người giữ" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Nhận lại Trà đào" }))[0]);
+    const dialog = within(screen.getByRole("dialog", { name: "Nhận hàng về kho tổng" }));
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "Số lượng xác nhận" }), { target: { value: "1" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Xác nhận đã nhận" }));
+    expect(await dialog.findByRole("alert")).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Xác nhận đã nhận" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const settlements = request.mock.calls.map(([value]) => value).filter(({ url }) => url.endsWith("/stock/settle"));
+    expect(settlements).toHaveLength(2);
+    expect(settlements[0].data).toEqual(settlements[1].data);
+    expect(settlements[0].data).toMatchObject({
+      teamId: team.id, leaderId: summary.leaderId, action: "RETURN_CENTRAL",
+      items: [{ variantId: "tea", quantity: 1 }],
+    });
   });
 });

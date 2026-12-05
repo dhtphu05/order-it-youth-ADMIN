@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import TeamDetailPage from './page';
 
-const mocks = vi.hoisted(() => ({ detail: vi.fn(), users: vi.fn(), add: vi.fn(), remove: vi.fn(), toast: vi.fn(), adding: false }));
+const mocks = vi.hoisted(() => ({ detail: vi.fn(), users: vi.fn(), add: vi.fn(), remove: vi.fn(), updateRole: vi.fn(), toast: vi.fn(), adding: false }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'team-a' }) }));
-vi.mock('@/src/lib/hooks/useAdminTeams', () => ({ useAdminTeamDetail: mocks.detail, useAddTeamMember: () => ({ mutateAsync: mocks.add, isPending: mocks.adding }), useRemoveTeamMember: () => ({ mutateAsync: mocks.remove, isPending: false }) }));
+vi.mock('@/src/lib/hooks/useAdminTeams', () => ({ useAdminTeamDetail: mocks.detail, useAddTeamMember: () => ({ mutateAsync: mocks.add, isPending: mocks.adding }), useRemoveTeamMember: () => ({ mutateAsync: mocks.remove, isPending: false }), useUpdateTeamMemberRole: () => ({ mutateAsync: mocks.updateRole, isPending: false }) }));
 vi.mock('@/src/lib/hooks/useAdminUsers', () => ({ useAdminUsersList: mocks.users }));
 vi.mock('@/components/ui/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/components/admin/team-sales-codes', () => ({ TeamSalesCodes: () => <section aria-label="Mã bán hàng TNV">Mã bán hàng TNV</section> }));
@@ -29,6 +29,7 @@ beforeEach(() => {
   mocks.users.mockReturnValue(userState());
   mocks.add.mockReset().mockResolvedValue(team);
   mocks.remove.mockReset().mockResolvedValue({ ok: true });
+  mocks.updateRole.mockReset().mockResolvedValue(team);
 });
 
 async function chooseNewMember() {
@@ -43,7 +44,7 @@ describe('admin team workspace', () => {
   it('shows a real team profile and counts based on current memberships', () => {
     render(<TeamDetailPage />);
     expect(screen.getByRole('heading', { name: team.name })).toBeInTheDocument();
-    expect(screen.getByText('1 trưởng đội')).toBeInTheDocument();
+    expect(screen.getByText('1 trưởng nhóm')).toBeInTheDocument();
     expect(screen.getByText('2 nhân viên')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Danh sách đội' })).toHaveAttribute('href', '/admin/teams');
     expect(screen.getByRole('region', { name: 'Mã bán hàng TNV' })).toBeInTheDocument();
@@ -79,6 +80,33 @@ describe('admin team workspace', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Tài khoản này đã là thành viên');
     expect(within(dialog).getByRole('radio', { name: /Thành viên mới/ })).toBeChecked();
     expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('promotes the existing membership without replacing it or resetting sales access', async () => {
+    const user = userEvent.setup();
+    render(<TeamDetailPage />);
+    await user.click(screen.getAllByRole('button', { name: 'Đổi vai trò Trần Bình' })[0]);
+    const dialog = within(screen.getByRole('dialog', { name: 'Đổi vai trò trong đội' }));
+    expect(dialog.getByRole('button', { name: 'Lưu vai trò' })).toBeDisabled();
+    await user.selectOptions(dialog.getByLabelText('Vai trò mới'), 'MANAGER');
+    await user.click(dialog.getByRole('button', { name: 'Lưu vai trò' }));
+    await waitFor(() => expect(mocks.updateRole).toHaveBeenCalledWith({ id: 'team-a', memberId: 'member-b', role: 'MANAGER' }));
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.add).not.toHaveBeenCalled();
+  });
+
+  it('shows the stock guard and keeps a failed role change recoverable', async () => {
+    mocks.updateRole.mockRejectedValueOnce({
+      isAxiosError: true, response: { status: 409, data: { message: 'Thành viên đang giữ hàng.' } },
+    });
+    const user = userEvent.setup();
+    render(<TeamDetailPage />);
+    await user.click(screen.getAllByRole('button', { name: 'Đổi vai trò Nguyễn An' })[0]);
+    const dialog = within(screen.getByRole('dialog', { name: 'Đổi vai trò trong đội' }));
+    await user.selectOptions(dialog.getByLabelText('Vai trò mới'), 'STAFF');
+    await user.click(dialog.getByRole('button', { name: 'Lưu vai trò' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Thành viên đang giữ hàng.');
+    expect(dialog.getByLabelText('Vai trò mới')).toHaveValue('STAFF');
   });
 
   it('requires confirmation before removing a team membership', async () => {

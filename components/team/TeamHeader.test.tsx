@@ -2,13 +2,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeamHeader } from './TeamHeader';
 
-const state = vi.hoisted(() => ({ pathname: '/team/deliveries', logout: vi.fn(), user: { id: 'staff', full_name: 'Thành viên kiểm thử', role: 'STAFF' } as { id: string; full_name: string; role: string } | null }));
+const state = vi.hoisted(() => ({ isLead: false, pathname: '/team/deliveries', logout: vi.fn(), user: { id: 'staff', full_name: 'Thành viên kiểm thử', role: 'STAFF' } as { id: string; full_name: string; role: string } | null }));
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
+vi.mock('./warehouse-data', () => ({ useTeamWarehouseAccess: () => ({ data: { teams: [{ canManage: state.isLead }] } }) }));
 vi.mock('@/src/lib/useCurrentUser', () => ({ useCurrentUser: () => ({ user: state.user, logout: state.logout }) }));
 
 describe('staff team navigation', () => {
     beforeEach(() => {
         state.pathname = '/team/deliveries';
+        state.isLead = false;
         state.user = { id: 'staff', full_name: 'Thành viên kiểm thử', role: 'STAFF' };
         state.logout.mockClear();
     });
@@ -20,6 +22,8 @@ describe('staff team navigation', () => {
         expect(within(nav).getByRole('link', { name: 'Tôi phụ trách' })).toHaveAttribute('href', '/team/deliveries');
         expect(within(nav).getByRole('link', { name: 'Bảng vàng' })).toHaveAttribute('href', '/team/leaderboard');
         expect(within(nav).getByRole('link', { name: 'Tôi phụ trách' })).toHaveAttribute('aria-current', 'page');
+        expect(within(nav).getByRole('link', { name: 'Đơn của tôi' })).toHaveAttribute('href', '/team/my-orders');
+        expect(within(nav).queryByRole('link', { name: 'Kho đội' })).not.toBeInTheDocument();
         expect(screen.queryByText(/Shipper/)).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
         expect(state.logout).toHaveBeenCalledOnce();
@@ -43,6 +47,13 @@ describe('staff team navigation', () => {
         render(<TeamHeader />);
         expect(screen.getByRole('link', { name: 'Bảng vàng' })).toHaveAttribute('aria-current', 'page');
         expect(screen.getAllByRole('link', { current: 'page' })).toHaveLength(1);
+    });
+
+    it('shows the warehouse link for a team lead', () => {
+        state.isLead = true;
+        state.pathname = '/team/warehouse';
+        render(<TeamHeader />);
+        expect(screen.getByRole('link', { name: 'Kho đội', current: 'page' })).toHaveAttribute('href', '/team/warehouse');
     });
 
     it('opens the full campaign leaderboard in the admin workspace for ADMIN accounts', () => {

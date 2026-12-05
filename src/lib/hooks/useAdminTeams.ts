@@ -17,7 +17,8 @@ import type {
     AdminUpdateTeamDto,
     AdminAddTeamMemberDto,
 } from '@/lib/api/generated/models';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { customInstance } from '@/lib/api/custom-instance';
 
 // --- List Teams ---
 export function useAdminTeamsList(params?: AdminTeamsControllerListParams) {
@@ -104,4 +105,23 @@ export function useRemoveTeamMember() {
             return result;
         },
     };
+}
+
+export function useUpdateTeamMemberRole() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, memberId, role }: { id: string; memberId: string; role: 'STAFF' | 'MANAGER' }) =>
+            customInstance({
+                url: `/api/admin/teams/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`,
+                method: 'PATCH',
+                data: { role },
+            }),
+        onSuccess: async (_data, { id }) => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: getAdminTeamsControllerListQueryKey() }),
+                queryClient.invalidateQueries({ queryKey: getAdminTeamsControllerGetQueryKey(id) }),
+                queryClient.invalidateQueries({ queryKey: ['admin-warehouse-team', 'options'] }),
+            ]);
+        },
+    });
 }

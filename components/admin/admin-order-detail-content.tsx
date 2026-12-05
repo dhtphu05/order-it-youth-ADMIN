@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import {
   CheckCircle2,
   ChevronDown,
@@ -232,7 +234,14 @@ export function AdminOrderDetailContent({
   const note = getTeamNote(order);
   const seller = order.seller_name_snapshot;
   const sellerTeam = order.seller_team_name_snapshot;
-  const actions = ACTIONS.filter((action) => canRunOrderAction(action.type, order));
+  const teamWarehouse = order.warehouse_workflow_version === 2;
+  const payment = order.payments?.find((record) => record.status === "SUCCESS" && record.provider_payload?.source === "VOLUNTEER_CONFIRMATION");
+  const actions = ACTIONS.filter(({ type }) => {
+    if (teamWarehouse && type !== "payment" && type !== "cancel") return false;
+    if (teamWarehouse && type === "cancel" && order.payment_status !== "PENDING") return false;
+    if (order.warehouse_workflow_version && type === "delete") return false;
+    return canRunOrderAction(type, order);
+  });
   const actionsDisabled = busy || loading || error;
 
   return (
@@ -245,6 +254,11 @@ export function AdminOrderDetailContent({
           label={ORDER_STATUS_LABELS[order.order_status]}
         />
       </div>
+      {teamWarehouse && (
+        <Link href="/admin/warehouse" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">
+          <Package aria-hidden="true" className="size-4" /> Xem bàn giao trong kho
+        </Link>
+      )}
       {loading && (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 aria-hidden="true" className="size-4 animate-spin" />
@@ -334,6 +348,15 @@ export function AdminOrderDetailContent({
             {PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method}
           </p>
         </div>
+        {payment && (
+          <div className="space-y-1 rounded-xl border border-border p-3 text-sm">
+            <p className="font-semibold">TNV xác nhận thanh toán</p>
+            {payment.provider_payload?.confirmed_by && <p className="break-words">{payment.provider_payload.confirmed_by}</p>}
+            {payment.paid_at && <p className="text-muted-foreground">{formatDateTime(payment.paid_at)}</p>}
+            {payment.transaction_id && <p className="break-all">Mã giao dịch {payment.transaction_id}</p>}
+            {payment.provider_payload?.note && <p className="break-words text-muted-foreground">{payment.provider_payload.note}</p>}
+          </div>
+        )}
         {order.payment_method === "CASH" && order.payment_status === "PENDING" && (
           <p className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900">
             <CreditCard aria-hidden="true" className="size-3.5" />

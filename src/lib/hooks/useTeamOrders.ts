@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { customInstance } from '@/lib/api/custom-instance';
 import type { OperationalOrder } from '@/src/lib/utils/team-operations';
 
-export type TeamOrder = OperationalOrder;
+export type TeamOrder = OperationalOrder & { warehouse_workflow_version?: number };
 export type TeamOrderItem = OperationalOrder['items'][number];
 
 export interface TeamOrdersListParams {

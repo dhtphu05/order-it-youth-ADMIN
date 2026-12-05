@@ -1,0 +1,138 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TeamMyWarehouseOrders } from "./warehouse-my-orders";
+import { TeamWarehouse } from "./warehouse-team";
+
+const network = vi.hoisted(() => vi.fn());
+vi.mock("@/src/lib/hooks/useWarehouseTeamFlow", () => ({
+    warehouseRequest: network,
+}));
+
+const item = {
+    variantId: "tea", name: "Trà đào", sku: "TRA001", quantity: 2,
+    teamSupply: 0, centralRemaining: 0, volunteerHeld: 2,
+};
+const mine = {
+    id: "order-1", code: "ORD-001", customerName: "Khách An", paymentStatus: "PENDING",
+    phase: "AT_VOLUNTEER", volunteerId: "staff-1", volunteerName: "Minh An",
+    canDeliver: true, canConfirmPayment: true, items: [item],
+};
+const summary = {
+    id: "batch-1", name: "Đợt sáng", createdAt: "2026-12-05T08:00:00.000Z",
+    teamId: "team-1", teamName: "Đội A", leaderId: "leader-1", leaderName: "Hà",
+    totalOrders: 1, atCentral: 0, atLeader: 1, atVolunteer: 0, delivered: 0, cancelled: 0,
+};
+const access = { teams: [{ id: "team-1", name: "Đội A", canManage: true }] };
+
+function renderWorkspace(children: React.ReactNode) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>);
+}
+
+beforeEach(() => {
+    network.mockReset();
+    network.mockImplementation(({ url, method }) => {
+        if (method === "POST") return Promise.resolve({ ok: true });
+        if (url.endsWith("/access")) return Promise.resolve(access);
+        if (url.endsWith("/mine")) return Promise.resolve({ data: [mine], total: 1 });
+        if (url.endsWith("/members")) return Promise.resolve({ data: [{ id: "staff-1", name: "Minh An" }] });
+        if (url.endsWith("/stock")) return Promise.resolve({ data: [] });
+        if (url.endsWith("/orders")) return Promise.resolve({ data: [{ ...mine, phase: "CANCELLED" }], total: 1 });
+        if (url.endsWith("/batches")) return Promise.resolve({ data: [summary], total: 1 });
+        if (url.endsWith("/batches/batch-1")) return Promise.resolve({
+            ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", items: [{ ...item, volunteerHeld: 0 }] }],
+        });
+        return Promise.reject(new Error("Unexpected request: " + url));
+    });
+});
+
+afterEach(cleanup);
+
+describe("team custody workspace", () => {
+    it("uses the selected team and order code from a deep link", async () => {
+        network.mockImplementationOnce(() => Promise.resolve({ teams: [
+            { id: "team-1", name: "Đội A", canManage: true },
+            { id: "team-2", name: "Đội B", canManage: false },
+        ] }));
+        renderWorkspace(<TeamMyWarehouseOrders initialTeamId="team-2" initialSearch="ORD-001" />);
+        expect(await screen.findByRole("searchbox")).toHaveValue("ORD-001");
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/mine",
+            params: expect.objectContaining({ teamId: "team-2", q: "ORD-001" }),
+        })));
+    });
+
+    it("does not request warehouse records for a TNV without a lead team", async () => {
+        network.mockImplementationOnce(() => Promise.resolve({ teams: [{ id: "team-1", name: "Đội A", canManage: false }] }));
+        renderWorkspace(<TeamWarehouse />);
+        expect(await screen.findByText("Kho đội dành cho trưởng nhóm đang phụ trách một đội bán hàng.")).toBeInTheDocument();
+        expect(network.mock.calls.map(([request]) => request.url)).toEqual(["/api/team/warehouse/access"]);
+    });
+
+    it("sends customer delivery independently of payment while the order is unpaid", async () => {
+        renderWorkspace(<TeamMyWarehouseOrders />);
+        const deliver = await screen.findByRole("button", { name: "Đã giao khách ORD-001" });
+        fireEvent.click(deliver);
+        const dialog = screen.getByRole("dialog", { name: "Xác nhận đã giao khách" });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã giao" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/delivered", method: "POST", params: { teamId: "team-1" },
+        })));
+        expect(network.mock.calls.some(([request]) => request.url.endsWith("/confirm-payment"))).toBe(false);
+    });
+
+    it("records TNV payment with its own confirmation and optional reference", async () => {
+        renderWorkspace(<TeamMyWarehouseOrders />);
+        fireEvent.click(await screen.findByRole("button", { name: "Đã thanh toán ORD-001" }));
+        const dialog = screen.getByRole("dialog", { name: "Xác nhận thanh toán" });
+        fireEvent.change(within(dialog).getByLabelText("Mã giao dịch (nếu có)"), { target: { value: " BANK123 " } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã thanh toán" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/orders/ORD-001/confirm-payment", method: "POST",
+            data: { method: "MANUAL_TRANSFER", transactionId: "BANK123" },
+        })));
+        expect(network.mock.calls.some(([request]) => request.url.endsWith("/delivered"))).toBe(false);
+    });
+
+    it("hands orders from an opened batch to a selected team member", async () => {
+        renderWorkspace(<TeamWarehouse />);
+        expect(network.mock.calls.some(([request]) => request.url.endsWith("/batches/batch-1"))).toBe(false);
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đợt Đợt sáng" }));
+        const batch = await screen.findByRole("dialog", { name: "Đợt sáng" });
+        fireEvent.click(await within(batch).findByRole("button", { name: "Bàn giao ORD-001" }));
+        const dialog = screen.getByRole("dialog", { name: "Bàn giao cho TNV" });
+        await within(dialog).findByRole("option", { name: "Minh An" });
+        fireEvent.change(within(dialog).getByLabelText("TNV nhận hàng"), { target: { value: "staff-1" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận bàn giao" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/batches/batch-1/handover", method: "POST", params: { teamId: "team-1" },
+            data: { orderIds: ["order-1"], volunteerId: "staff-1" },
+        })));
+    });
+
+    it("does not let a team lead collect more than was held", async () => {
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: "Thu hồi" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Thu hồi ORD-001" }));
+        const dialog = screen.getByRole("dialog", { name: "Kiểm đếm hàng thu hồi" });
+        fireEvent.change(within(dialog).getByLabelText("Hàng tốt Trà đào"), { target: { value: "2" } });
+        fireEvent.change(within(dialog).getByLabelText("Hàng hư Trà đào"), { target: { value: "1" } });
+        expect(within(dialog).getByRole("button", { name: "Xác nhận đã nhận" })).toBeDisabled();
+        expect(within(dialog).getByRole("alert")).toHaveTextContent("không được vượt số TNV đang giữ");
+    });
+
+    it("submits actual good and damaged quantities when collecting a cancelled order", async () => {
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: "Thu hồi" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Thu hồi ORD-001" }));
+        const dialog = screen.getByRole("dialog", { name: "Kiểm đếm hàng thu hồi" });
+        fireEvent.change(within(dialog).getByLabelText("Hàng tốt Trà đào"), { target: { value: "1" } });
+        fireEvent.change(within(dialog).getByLabelText("Hàng hư Trà đào"), { target: { value: "1" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã nhận" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/recover", method: "POST",
+            data: { requestId: expect.any(String), items: [{ variantId: "tea", good: 1, damaged: 1 }] },
+        })));
+    });
+});

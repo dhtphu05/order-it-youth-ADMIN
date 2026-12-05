@@ -66,7 +66,8 @@ export default function TeamOrderDetailPage() {
     const selectedMember = assignableMembers.find((member) => member.id === selectedMemberId && (member.userId ?? member.id) !== shipment?.assigned_user_id);
     const canTransfer = canReassignOrder(order, user, membersQuery.members);
     const isDelivery = order.fulfillment_type === 'DELIVERY';
-    const canAssign = !['FULFILLED', 'CANCELLED'].includes(order.order_status) && shipment?.status !== 'DELIVERED';
+    const teamWarehouse = order.warehouse_workflow_version === 2;
+    const canAssign = !teamWarehouse && !['FULFILLED', 'CANCELLED'].includes(order.order_status) && shipment?.status !== 'DELIVERED';
     const currentName = shipment?.assigned_name || currentMember?.fullName || 'Đã phân công người phụ trách';
     const currentPhone = shipment?.assigned_phone || currentMember?.phone;
     const canShowAssignment = Boolean(canAssign && order.team?.code && !membersQuery.isError && !membersQuery.isLoading && assignableMembers.length > 0 && canTransfer);
@@ -93,6 +94,11 @@ export default function TeamOrderDetailPage() {
             </div>
             <h1 className="text-[26px] font-bold tracking-tight text-slate-950 sm:text-3xl">Chi tiết đơn hàng</h1>
 
+            {teamWarehouse && (
+                <Link href={`/team/my-orders?q=${encodeURIComponent(order.code)}${order.team?.id ? `&teamId=${encodeURIComponent(order.team.id)}` : ''}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary hover:underline">
+                    <Package aria-hidden="true" className="size-4" /> Mở trong Đơn của tôi
+                </Link>
+            )}
             <article className="surface px-4 pb-0 pt-4 sm:px-6 sm:pt-6 lg:p-7">
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 px-3 py-3 sm:px-4">
                     <div className="flex min-w-0 items-center gap-2.5"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><p className="min-w-0 break-all text-lg font-bold tracking-tight text-slate-950 sm:text-xl">{order.code}</p></div>

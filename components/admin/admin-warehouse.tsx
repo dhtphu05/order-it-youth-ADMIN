@@ -1,438 +1,170 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, ChevronDown, ClipboardList, Loader2, PackageCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Boxes, ChevronRight, ClipboardList, History } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatusBadge } from "@/components/ui/status-badge";
 import {
-  useUpdateWarehouseBatch, useWarehouseBatch, useWarehouseBatches,
-  type WarehouseBatch, type WarehouseBatchOrder, type WarehouseHandoverStatus,
-} from "@/src/lib/hooks/useAdminWarehouse";
-import { getErrorMessage } from "./admin-order-display";
-import { WarehouseOrderPicker, WarehousePagination } from "./admin-warehouse-picker";
+  warehouseRequest, type WarehouseBatchSummary, type WarehousePage,
+} from "@/src/lib/hooks/useWarehouseTeamFlow";
+import { WarehouseBatchDialog, WarehouseLoadError, warehouseQuantity, warehouseTableClass } from "./admin-warehouse-detail";
+import { AdminWarehouseLegacy } from "./admin-warehouse-legacy";
+import {
+  adminWarehouseKey, adminWarehousePath, WarehouseOrderPicker, WarehousePagination, warehouseSelectClass, type WarehouseAdminTeam,
+} from "./admin-warehouse-picker";
+import { AdminWarehouseStock } from "./admin-warehouse-stock";
 
-const dateTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+const tabOptions = [
+  { id: "batches", label: "Đợt bàn giao", icon: ClipboardList },
+  { id: "stock", label: "Hàng theo người giữ", icon: Boxes },
+  { id: "legacy", label: "Lịch sử cũ", icon: History },
+] as const;
+type WarehouseTab = (typeof tabOptions)[number]["id"];
 
-const stockStatusLabel: Record<WarehouseHandoverStatus, { label: string; style: string }> = {
-  WAITING: { label: "Chờ giao TNV", style: "bg-muted text-muted-foreground" },
-  NEEDS_STOCK: { label: "Chờ bổ sung", style: "bg-amber-100 text-amber-900" },
-  HANDED_OVER: { label: "Đã giao TNV", style: "bg-emerald-100 text-emerald-800" },
-};
+const batchPageSize = 10;
+const date = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
-type RecipientGroup = {
-  recipientId: string | null;
-  name: string | null;
-  team: string | null;
-  rows: WarehouseBatchOrder[];
-};
-
-function getRecipientGroups(orders: WarehouseBatchOrder[]) {
-  const groups = new Map<string, RecipientGroup>();
-
-  for (const order of orders) {
-    const key = JSON.stringify([order.recipient_id, order.recipient_name, order.team_name]);
-    const group = groups.get(key);
-    if (group) group.rows.push(order);
-    else groups.set(key, {
-      recipientId: order.recipient_id,
-      name: order.recipient_name,
-      team: order.team_name,
-      rows: [order],
-    });
-  }
-
-  return groups;
-}
-
-function WarehousePickList({ batch }: { batch: WarehouseBatch }) {
-  const remaining = new Map<string, number>();
-  for (const order of batch.orders) {
-    if (order.status === "HANDED_OVER" || order.unavailable) continue;
-    for (const item of order.items) {
-      remaining.set(item.key, (remaining.get(item.key) ?? 0) + item.quantity);
-    }
-  }
+function BatchList({ teamId, leaderId, page, onPage, onOpen }: {
+  teamId: string;
+  leaderId: string;
+  page: number;
+  onPage: (page: number) => void;
+  onOpen: (id: string, button: HTMLButtonElement) => void;
+}) {
+  const query = useQuery({
+    queryKey: [...adminWarehouseKey, "batches", teamId, leaderId, page],
+    queryFn: ({ signal }) => warehouseRequest<WarehousePage<WarehouseBatchSummary>>({
+      url: `${adminWarehousePath}/batches`,
+      params: { page, limit: batchPageSize, teamId: teamId || undefined, leaderId: leaderId || undefined },
+      signal,
+    }),
+  });
+  const batchButton = (batch: WarehouseBatchSummary, mobile = false) => {
+    const created = new Date(batch.createdAt);
+    return (
+      <button
+        type="button"
+        aria-label={`Mở đợt ${batch.name}`}
+        className={`group flex min-h-11 w-full min-w-0 items-start justify-between gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-ring ${mobile ? "p-3" : ""}`}
+        onClick={(event) => onOpen(batch.id, event.currentTarget)}
+      >
+        <span className="min-w-0 break-words">
+          <span className="block text-sm font-semibold group-hover:text-primary">{batch.name}</span>
+          {!Number.isNaN(created.getTime()) && <span className="mt-1 block text-xs text-muted-foreground">{date.format(created)}</span>}
+          {mobile && <span className="mt-2 block text-sm text-muted-foreground">{batch.teamName} · {batch.leaderName}</span>}
+        </span>
+        <ChevronRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+      </button>
+    );
+  };
 
   return (
-    <section aria-labelledby="warehouse-pick-list" className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <h3 id="warehouse-pick-list" className="mb-3 flex items-center gap-2 font-semibold">
-        <ClipboardList aria-hidden="true" className="size-5 text-primary" />
-        Số lượng cần soạn
-      </h3>
-      {batch.pick_list.length ? (
-        <div className="overflow-x-auto">
-          <table
-            aria-labelledby="warehouse-pick-list"
-            className="data-table table-fixed [&_td]:px-2.5 [&_td]:py-2.5 [&_th]:px-2 [&_th]:py-2.5 sm:[&_td]:px-4 sm:[&_th]:px-4"
-          >
-            <colgroup>
-              <col />
-              <col className="w-16 sm:w-24" />
-              <col className="w-20 sm:w-28" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">Món / SKU</th>
-                <th scope="col">Tổng</th>
-                <th scope="col">Còn soạn</th>
-              </tr>
-            </thead>
+    <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="warehouse-batches-title">
+      <div>
+        <h2 id="warehouse-batches-title" className="font-bold">Các đợt đã chốt</h2>
+        {query.data && <p className="mt-0.5 text-sm text-muted-foreground">{warehouseQuantity(query.data.total)} đợt bàn giao</p>}
+      </div>
+      {query.isPending && <p role="status" className="text-sm text-muted-foreground">Đang tải các đợt…</p>}
+      {query.isError && <WarehouseLoadError onRetry={() => void query.refetch()}>Không tải được các đợt đã chốt.</WarehouseLoadError>}
+      {query.data?.data.length === 0 && <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">Chưa có đợt bàn giao theo bộ lọc này.</p>}
+      {!!query.data?.data.length && (
+        <>
+          <table aria-labelledby="warehouse-batches-title" className={`hidden lg:table ${warehouseTableClass}`}>
+            <colgroup><col className="w-[27%]" /><col className="w-[25%]" /><col span={4} className="w-[12%]" /></colgroup>
+            <thead><tr><th scope="col">Đợt</th><th scope="col">Đội / Trưởng nhóm</th><th scope="col" className="text-right">Tổng đơn</th><th scope="col" className="text-right">Chờ kho</th><th scope="col" className="text-right">Đang ở đội</th><th scope="col" className="text-right">Đã giao khách</th></tr></thead>
             <tbody>
-              {batch.pick_list.map((item) => (
-                <tr key={item.key}>
-                  <td>
-                    <p className="break-words font-medium">{item.name}</p>
-                    {item.sku && <p className="break-all text-xs text-muted-foreground">{item.sku}</p>}
-                  </td>
-                  <td className="text-right tabular-nums text-muted-foreground">
-                    {item.quantity.toLocaleString("vi-VN")}
-                  </td>
-                  <td className="text-right font-semibold tabular-nums">
-                    {(remaining.get(item.key) ?? 0).toLocaleString("vi-VN")}
-                  </td>
+              {query.data.data.map((batch) => (
+                <tr key={batch.id} className="hover:bg-muted/40">
+                  <td>{batchButton(batch)}</td>
+                  <td className="break-words"><p>{batch.teamName}</p><p className="mt-1 text-xs text-muted-foreground">{batch.leaderName}</p></td>
+                  <td className="text-right tabular-nums">{warehouseQuantity(batch.totalOrders)}</td>
+                  <td className="text-right tabular-nums">{warehouseQuantity(batch.atCentral)}</td>
+                  <td className="text-right tabular-nums">{warehouseQuantity(batch.atLeader + batch.atVolunteer)}</td>
+                  <td className="text-right tabular-nums">{warehouseQuantity(batch.delivered)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      ) : <p className="text-sm text-muted-foreground">Đợt này chưa có dữ liệu món.</p>}
+          <ul className="grid gap-2 sm:grid-cols-2 lg:hidden">
+            {query.data.data.map((batch) => (
+              <li key={batch.id} className="min-w-0 rounded-xl border border-border">
+                {batchButton(batch, true)}
+                <dl className="grid grid-cols-3 gap-1 border-t border-border bg-muted/40 p-2 text-center text-xs">
+                  <div className="min-w-0"><dt className="break-words text-muted-foreground">Chờ kho</dt><dd className="mt-1 font-bold tabular-nums">{warehouseQuantity(batch.atCentral)}</dd></div>
+                  <div className="min-w-0"><dt className="break-words text-muted-foreground">Đang ở đội</dt><dd className="mt-1 font-bold tabular-nums">{warehouseQuantity(batch.atLeader + batch.atVolunteer)}</dd></div>
+                  <div className="min-w-0"><dt className="break-words text-muted-foreground">Đã giao khách</dt><dd className="mt-1 font-bold tabular-nums">{warehouseQuantity(batch.delivered)}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {query.data && <WarehousePagination page={page} pages={Math.max(1, Math.ceil(query.data.total / batchPageSize))} onPage={onPage} />}
     </section>
   );
 }
 
-type PendingHandover = { rows: WarehouseBatchOrder[]; recipient: string | null };
-
 export function AdminWarehouse() {
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [tab, setTab] = useState<WarehouseTab>("batches");
+  const [teamId, setTeamId] = useState("");
+  const [leaderId, setLeaderId] = useState("");
   const [page, setPage] = useState(1);
-  const [handover, setHandover] = useState<PendingHandover | null>(null);
-  const [recipientName, setRecipientName] = useState("");
-  const [actionError, setActionError] = useState("");
-  const handoverTrigger = useRef<HTMLButtonElement | null>(null);
-  const detailHeading = useRef<HTMLHeadingElement | null>(null);
-  const batches = useWarehouseBatches(page);
-  const batchQuery = useWarehouseBatch(selectedBatchId);
-  const update = useUpdateWarehouseBatch();
-  const batch = batchQuery.data;
-
-  function selectBatch(id: string | null) {
-    setActionError("");
-    setSelectedBatchId(id);
-  }
-
-  function openHandover(rows: WarehouseBatchOrder[], recipient: string | null, trigger: HTMLButtonElement) {
-    handoverTrigger.current = trigger;
-    setActionError("");
-    setRecipientName("");
-    setHandover({ rows, recipient });
-  }
-
-  async function updateOrders(rowIds: string[], status: WarehouseHandoverStatus, typedName?: string) {
-    if (!selectedBatchId || update.isPending) return;
-    setActionError("");
-
-    try {
-      await update.mutateAsync({
-        batchId: selectedBatchId, rowIds, status,
-        ...(typedName ? { recipientName: typedName } : {}),
-      });
-      setHandover(null);
-    } catch (cause) {
-      setActionError(getErrorMessage(cause));
-    }
-  }
-
-  function confirmHandover(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!handover || (!handover.recipient && !recipientName.trim())) return;
-    void updateOrders(
-      handover.rows.map((row) => row.id),
-      "HANDED_OVER",
-      handover.recipient ? undefined : recipientName.trim(),
-    );
-  }
+  const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
+  const batchTrigger = useRef<HTMLButtonElement | null>(null);
+  const options = useQuery({
+    queryKey: [...adminWarehouseKey, "options"],
+    queryFn: ({ signal }) => warehouseRequest<{ teams: WarehouseAdminTeam[] }>({ url: `${adminWarehousePath}/options`, signal }),
+  });
+  const teams = options.data?.teams ?? [];
+  const leaders = teams.find((team) => team.id === teamId)?.leaders ?? [];
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-6">
       <PageHeader
         title="Gom đơn & bàn giao kho"
-        description="Chốt đợt, soạn hàng theo món và cập nhật đơn đã giao cho TNV."
-        actions={
-          <WarehouseOrderPicker disabled={update.isPending} onCreated={(id) => {
-            setPage(1);
-            selectBatch(id);
-          }} />
-        }
+        description="Soạn theo món, giao cho trưởng nhóm và theo dõi hàng đang ở từng đội."
+        actions={options.data && <WarehouseOrderPicker teams={teams} initialTeamId={teamId} initialLeaderId={leaderId} onCreated={(id, trigger) => {
+          setTab("batches");
+          setPage(1);
+          batchTrigger.current = trigger;
+          setSelectedBatch(id);
+        }} />}
       />
 
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(14rem,19rem)_minmax(0,1fr)]">
-        <section
-          aria-labelledby="warehouse-batch-list"
-          className={`min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 ${selectedBatchId ? "hidden lg:block" : ""}`}
-        >
-          <h2 id="warehouse-batch-list" className="font-semibold">Các đợt đã chốt</h2>
-          {batches.isPending && <p role="status" className="text-sm text-muted-foreground">Đang tải các đợt…</p>}
-          {batches.isError && (
-            <div className="space-y-2">
-              <p role="alert" className="text-sm text-destructive">Không tải được các đợt.</p>
-              <Button size="sm" variant="outline" onClick={() => void batches.refetch()}>Thử lại</Button>
-            </div>
-          )}
-          {batches.data?.data.length === 0 && <p className="py-3 text-sm text-muted-foreground">Chưa có đợt gom đơn.</p>}
-          {!!batches.data?.data.length && (
-            <ul className="space-y-2">
-              {batches.data.data.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    disabled={update.isPending}
-                    aria-pressed={selectedBatchId === item.id}
-                    onClick={() => selectBatch(item.id)}
-                    className="w-full min-w-0 rounded-xl border border-border p-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary aria-pressed:border-primary/30 aria-pressed:bg-secondary/70"
-                  >
-                    <p className="break-words text-sm font-semibold">{item.name}</p>
-                    <p className="mt-1 break-words text-xs text-muted-foreground">
-                      {dateTime.format(new Date(item.created_at))}
-                    </p>
-                    <p className="mt-1 text-xs font-medium tabular-nums text-muted-foreground">
-                      Đã giao {item.handed_over}/{item.total_orders}
-                      {item.needs_stock > 0 && ` · Chờ bổ sung ${item.needs_stock}`}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {batches.data && (
-            <WarehousePagination
-              page={page}
-              pages={Math.max(1, Math.ceil(batches.data.total / batches.data.limit))}
-              disabled={update.isPending}
-              onPage={setPage}
-            />
-          )}
-        </section>
+      <nav aria-label="Màn bàn giao kho" className="flex min-w-0 flex-wrap gap-2">
+        {tabOptions.map(({ id, label, icon: Icon }) => (
+          <button type="button" aria-pressed={tab === id} key={id} onClick={() => setTab(id)}
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary/25 aria-pressed:bg-primary/10 aria-pressed:text-primary">
+            <Icon aria-hidden="true" className="size-4 shrink-0" />{label}
+          </button>
+        ))}
+      </nav>
 
-        {!selectedBatchId && (
-          <p className="hidden rounded-2xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground lg:block">
-            Chọn một đợt để xem danh sách soạn hàng.
-          </p>
-        )}
-        {selectedBatchId && (
-          <section aria-label="Chi tiết đợt" className="min-w-0 space-y-4">
-            <Button variant="ghost" size="sm" className="-ml-2 lg:hidden" onClick={() => selectBatch(null)} disabled={update.isPending}>
-              <ArrowLeft aria-hidden="true" />Danh sách đợt
-            </Button>
-            {batchQuery.isPending && <p role="status" className="text-sm text-muted-foreground">Đang tải chi tiết đợt…</p>}
-            {batchQuery.isError && (
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p role="alert" className="mb-2 text-sm text-destructive">Không tải được chi tiết đợt.</p>
-                <Button size="sm" variant="outline" onClick={() => void batchQuery.refetch()}>Thử lại</Button>
-              </div>
-            )}
-            {batch && (
-              <>
-                <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
-                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                    <h2 ref={detailHeading} tabIndex={-1} className="min-w-0 break-words text-xl font-bold">{batch.name}</h2>
-                    <time dateTime={batch.created_at} className="text-sm text-muted-foreground">{dateTime.format(new Date(batch.created_at))}</time>
-                  </div>
-                  <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium tabular-nums">
-                    <span className="text-emerald-700">Đã giao TNV {batch.handed_over}/{batch.total_orders} đơn</span>
-                    {batch.needs_stock > 0 && <span className="text-amber-800">Chờ bổ sung {batch.needs_stock}</span>}
-                  </p>
-                  <div
-                    role="progressbar"
-                    aria-label="Tiến độ bàn giao kho"
-                    aria-valuetext={`Đã giao ${batch.handed_over} trên ${batch.total_orders} đơn`}
-                    aria-valuemin={0}
-                    aria-valuemax={batch.total_orders}
-                    aria-valuenow={batch.handed_over}
-                    className="h-1.5 overflow-hidden rounded-full bg-muted"
-                  >
-                    <div className="h-full rounded-full bg-emerald-600" style={{ width: `${100 * batch.handed_over / Math.max(1, batch.total_orders)}%` }} />
-                  </div>
-                </section>
+      {tab !== "legacy" && (
+        <div className="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,16rem)_minmax(0,16rem)]">
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium">Đội bán hàng
+            <select className={warehouseSelectClass} value={teamId} disabled={options.isPending || options.isError} onChange={(event) => { setTeamId(event.target.value); setLeaderId(""); setPage(1); }}>
+              <option value="">Tất cả đội</option>
+              {teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}
+            </select>
+          </label>
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium">Trưởng nhóm
+            <select className={warehouseSelectClass} value={leaderId} disabled={!teamId || options.isError} onChange={(event) => { setLeaderId(event.target.value); setPage(1); }}>
+              <option value="">Tất cả trưởng nhóm</option>
+              {leaders.map((leader) => <option value={leader.id} key={leader.id}>{leader.name}</option>)}
+            </select>
+          </label>
+          {options.isError && <div className="sm:col-span-2"><WarehouseLoadError onRetry={() => void options.refetch()}>Không tải được danh sách đội và trưởng nhóm.</WarehouseLoadError></div>}
+        </div>
+      )}
 
-                <WarehousePickList batch={batch} />
-
-                {!handover && actionError && (
-                  <p role="alert" className="break-words rounded-xl border border-destructive/30 bg-card px-4 py-3 text-sm text-destructive">
-                    {actionError}
-                  </p>
-                )}
-                <section aria-labelledby="warehouse-handover-list" className="min-w-0 space-y-3">
-                  <h3 id="warehouse-handover-list" className="flex items-center gap-2 px-1 font-semibold">
-                    <PackageCheck aria-hidden="true" className="size-5 text-primary" />
-                    Bàn giao theo TNV
-                  </h3>
-                  {[...getRecipientGroups(batch.orders)].map(([key, group]) => {
-                    const waiting = group.rows.filter((row) => row.status === "WAITING" && !row.unavailable);
-
-                    return (
-                      <section key={key} aria-label={group.name ?? "Chưa xác định TNV"} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
-                        <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 bg-muted/40 p-4">
-                          <div className="min-w-0">
-                            <h4 className="break-words font-semibold">{group.name ?? "Chưa xác định TNV"}</h4>
-                            <p className="mt-0.5 break-words text-sm text-muted-foreground">
-                              {group.team && `${group.team} · `}{group.rows.length.toLocaleString("vi-VN")} đơn
-                            </p>
-                          </div>
-                          {group.recipientId && group.name && waiting.length > 0 && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={update.isPending}
-                              onClick={(event) => openHandover(waiting, group.name, event.currentTarget)}
-                            >
-                              <Check aria-hidden="true" />Giao cả nhóm
-                            </Button>
-                          )}
-                        </header>
-                        <ul className="divide-y divide-border border-t border-border">
-                          {group.rows.map((row) => (
-                            <li key={row.id} className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-                              <div className="min-w-0 space-y-2">
-                                <div className="min-w-0">
-                                  <p className="break-words text-sm font-semibold">{row.code} · {row.customer_name}</p>
-                                  {row.handed_over_at && (
-                                    <p className="mt-1 break-words text-xs text-muted-foreground">
-                                      {dateTime.format(new Date(row.handed_over_at))}
-                                      {row.handed_over_by && ` · Giao bởi ${row.handed_over_by}`}
-                                    </p>
-                                  )}
-                                </div>
-                                <div className="flex flex-wrap gap-1.5">
-                                  <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${stockStatusLabel[row.status].style}`}>
-                                    {stockStatusLabel[row.status].label}
-                                  </span>
-                                  <StatusBadge status={row.payment_status} kind="payment" />
-                                  {row.unavailable && <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">Chỉ xem</span>}
-                                </div>
-                                {row.items.length > 0 && (
-                                  <details className="group text-sm">
-                                    <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm py-1 text-primary [&::-webkit-details-marker]:hidden">
-                                      <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
-                                      Xem món trong đơn
-                                    </summary>
-                                    <ul className="space-y-1 py-1 text-muted-foreground">
-                                      {row.items.map((item) => (
-                                        <li key={item.key} className="break-words">
-                                          {item.quantity.toLocaleString("vi-VN")} × {item.name}{item.sku && ` · ${item.sku}`}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </details>
-                                )}
-                              </div>
-                              {!row.unavailable && row.status !== "HANDED_OVER" && (
-                                <div className="flex shrink-0 flex-wrap gap-2">
-                                  {row.status === "NEEDS_STOCK" ? (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      aria-label={`Đã bổ sung ${row.code}`}
-                                      disabled={update.isPending}
-                                      onClick={() => void updateOrders([row.id], "WAITING")}
-                                    >
-                                      Đã bổ sung
-                                    </Button>
-                                  ) : (
-                                    <>
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        aria-label={`Chờ bổ sung ${row.code}`}
-                                        disabled={update.isPending}
-                                        onClick={() => void updateOrders([row.id], "NEEDS_STOCK")}
-                                      >
-                                        Chờ bổ sung
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        aria-label={`Xác nhận đã giao ${row.code}`}
-                                        disabled={update.isPending}
-                                        onClick={(event) => openHandover([row], row.recipient_name, event.currentTarget)}
-                                      >
-                                        <Check aria-hidden="true" />Đã giao
-                                      </Button>
-                                    </>
-                                  )}
-                                </div>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    );
-                  })}
-                </section>
-              </>
-            )}
-          </section>
-        )}
-      </div>
-
-      <Dialog open={handover !== null} onOpenChange={(open) => {
-        if (!open && !update.isPending) {
-          setHandover(null);
-          setActionError("");
-        }
-      }}>
-        <DialogContent showCloseButton={!update.isPending} onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          if (handoverTrigger.current?.isConnected) handoverTrigger.current.focus();
-          else detailHeading.current?.focus();
-        }}>
-          <DialogHeader>
-            <DialogTitle>Xác nhận bàn giao kho</DialogTitle>
-            <DialogDescription className="break-words">
-              {handover && (
-                <>
-                  Bàn giao đủ hàng của {handover.rows.length === 1 ? `đơn ${handover.rows[0].code}` : `${handover.rows.length} đơn`}
-                  {handover.recipient && ` cho ${handover.recipient}`}.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={confirmHandover} className="min-w-0 space-y-4">
-            {handover && !handover.recipient && (
-              <label className="grid gap-1.5 text-sm font-medium">
-                Tên TNV nhận hàng
-                <Input
-                  required
-                  maxLength={120}
-                  value={recipientName}
-                  onChange={(event) => setRecipientName(event.target.value)}
-                  disabled={update.isPending}
-                />
-              </label>
-            )}
-            {actionError && <p role="alert" className="break-words text-sm text-destructive">{actionError}</p>}
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={update.isPending} onClick={() => {
-                setHandover(null);
-                setActionError("");
-              }}>
-                Hủy
-              </Button>
-              <Button type="submit" disabled={update.isPending || (!handover?.recipient && !recipientName.trim())}>
-                {update.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}
-                Xác nhận đã giao
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {tab === "batches" && <BatchList teamId={teamId} leaderId={leaderId} page={page} onPage={setPage} onOpen={(id, button) => {
+        batchTrigger.current = button;
+        setSelectedBatch(id);
+      }} />}
+      {tab === "stock" && <AdminWarehouseStock teamId={teamId} leaderId={leaderId} />}
+      {tab === "legacy" && <AdminWarehouseLegacy />}
+      <WarehouseBatchDialog batchId={selectedBatch} onClose={() => setSelectedBatch(null)} trigger={batchTrigger} />
     </div>
   );
 }

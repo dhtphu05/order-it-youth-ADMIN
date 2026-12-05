@@ -31,7 +31,13 @@ export type AdminOrder = Omit<OrderResponseDto, "items" | "team"> & {
   address?: string;
   note?: string;
   referral_code?: string;
-  payments?: PaymentRecordDto[];
+  warehouse_workflow_version?: number | null;
+  payments?: (PaymentRecordDto & {
+    status?: string;
+    paid_at?: string | null;
+    transaction_id?: string | null;
+    provider_payload?: { source?: string; confirmed_by?: string; note?: string | null } | null;
+  })[];
   shipment?: {
     status?: string;
     assigned_name?: string | null;
