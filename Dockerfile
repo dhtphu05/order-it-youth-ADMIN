@@ -1,5 +1,5 @@
-# Base image dùng Node 20 + Alpine
-FROM node:20-alpine AS base
+# Base image dùng Node 24 LTS + Alpine
+FROM node:24-alpine AS base
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN corepack enable
 # ----------------------
 FROM base AS deps
 
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 RUN pnpm install --frozen-lockfile
 
@@ -29,14 +29,13 @@ COPY . .
 
 # Env build-time
 COPY .env.production .env.production
-ENV ORVAL_SPEC_URL=https://api.lcdkhoacntt-dut.live/docs-json
 # orval + build
 RUN pnpm orval && pnpm run build
 
 # ----------------------
 # Stage 3: Runtime
 # ----------------------
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
 WORKDIR /app
 
@@ -52,10 +51,11 @@ RUN apk add --no-cache curl
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/next.config.mjs ./next.config.mjs
 COPY --from=deps    /app/node_modules ./node_modules
 
 EXPOSE 3000
 
-# Giả sử script "start": "next start"
-CMD ["pnpm", "start"]
+# Chạy dependency đã có trong image, không cài lại khi khởi động.
+CMD ["node", "node_modules/next/dist/bin/next", "start"]
 
