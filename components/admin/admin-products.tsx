@@ -584,7 +584,7 @@ function ProductCard({
               width={84}
               height={84}
               loading="lazy"
-              className="size-full rounded-2xl object-cover"
+              className="size-full rounded-2xl object-contain"
               onError={() => setFailedImage(imageUrl)}
             />
           ) : (
