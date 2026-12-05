@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { getDeliveryAddress, getFulfillmentLabel } from './order-payment-copy';
+import { getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from './order-payment-copy';
+
+describe('cash reminder guards', () => {
+    it.each(['PENDING', 'SUCCESS'])('shows the reminder for active CASH %s', (status) => {
+        expect(shouldShowCashReminder('CASH', status, 'FULFILLED')).toBe(true);
+    });
+    it.each(['PENDING', 'SUCCESS', 'REFUNDED', 'FAILED', undefined])('never prompts cancelled orders for %s', (status) => {
+        expect(shouldShowCashReminder('CASH', status, 'CANCELLED')).toBe(false);
+    });
+    it.each(['REFUNDED', 'FAILED', undefined])('never prompts invalid payment %s', (status) => {
+        expect(shouldShowCashReminder('CASH', status, 'FULFILLED')).toBe(false);
+    });
+    it('does not prompt a transfer order to remit cash', () => expect(shouldShowCashReminder('VIETQR', 'SUCCESS')).toBe(false));
+});
 
 describe('order delivery display', () => {
     it.each([null, undefined, '', '   ', 'Mua tại quầy', ' Mua tại quầy '])('does not map placeholder address %j', (address) => {

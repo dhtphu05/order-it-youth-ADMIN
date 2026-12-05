@@ -18,7 +18,9 @@ const revokeUrl = vi.fn();
 
 function setup(props: Partial<React.ComponentProps<typeof OrderPaymentQr>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><OrderPaymentQr code="OIY-0248" method="VIETQR" paymentStatus="PENDING" orderStatus="CREATED" {...props} /></QueryClientProvider>);
+  const content = (next: Partial<React.ComponentProps<typeof OrderPaymentQr>> = {}) => <QueryClientProvider client={client}><OrderPaymentQr code="OIY-0248" method="VIETQR" paymentStatus="PENDING" orderStatus="CREATED" {...props} {...next} /></QueryClientProvider>;
+  const view = render(content());
+  return { ...view, rerenderQr: (next: Partial<React.ComponentProps<typeof OrderPaymentQr>>) => view.rerender(content(next)) };
 }
 
 async function openQr() {
@@ -132,6 +134,29 @@ describe("internal order payment QR", () => {
     expect(reopened.queryByRole("img")).not.toBeInTheDocument();
     expect(io.intent).toHaveBeenCalledTimes(2);
     expect(io.png).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { paymentStatus: "REFUNDED" },
+    { paymentStatus: "FAILED" },
+    { orderStatus: "CANCELLED" },
+  ])("immediately removes a displayed QR and reminder when parent state becomes %j", async (status) => {
+    const view = setup({ method: "CASH" });
+    const dialog = await openQr();
+    await dialog.findByRole("img", { name: /QR/ });
+    view.rerenderQr(status);
+    expect(dialog.queryByRole("img")).not.toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Tải QR" })).not.toBeInTheDocument();
+    expect(dialog.queryByText(reminder)).not.toBeInTheDocument();
+    expect(dialog.getByRole("alert")).toHaveTextContent(/không.*QR/i);
+  });
+
+  it("does not load a QR or request a remittance for an already-refunded parent order", async () => {
+    setup({ method: "CASH", paymentStatus: "REFUNDED" });
+    const dialog = await openQr();
+    expect(await dialog.findByRole("alert")).toHaveTextContent(/không.*QR/i);
+    expect(io.png).not.toHaveBeenCalled();
+    expect(dialog.queryByText(reminder)).not.toBeInTheDocument();
   });
 
   it("ignores a PNG that completes after the dialog was closed", async () => {

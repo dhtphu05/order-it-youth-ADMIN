@@ -53,6 +53,16 @@ describe("shared order detail content", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { order_status: "CANCELLED", payment_status: "PENDING" },
+    { order_status: "FULFILLED", payment_status: "REFUNDED" },
+    { order_status: "CREATED", payment_status: "FAILED" },
+  ] as const)("keeps the cash label without a remittance prompt for %j", (status) => {
+    render(<AdminOrderDetailContent {...props} order={{ ...baseOrder, ...status }} />);
+    expect(screen.getByText("Tiền mặt")).toBeVisible();
+    expect(screen.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
+  });
+
   it("asks for an order selection without showing fake information", () => {
     render(<AdminOrderDetailContent {...props} order={null} />);
     expect(screen.getByText("Chọn một đơn hàng để xem chi tiết.")).toBeInTheDocument();
@@ -88,7 +98,7 @@ describe("shared order detail content", () => {
       "mailto:anh@example.com",
     );
     expect(screen.getByText(baseOrder.address!)).toBeInTheDocument();
-    expect(screen.getByText("Giao tận nơi")).toBeInTheDocument();
+    expect(screen.getByText("Giao cho khách")).toBeInTheDocument();
   });
 
   it("shows purchased items, quantity, unit prices, payment method and actual total", () => {

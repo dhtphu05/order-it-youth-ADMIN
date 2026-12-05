@@ -53,6 +53,15 @@ describe('shipper workflow', () => {
         expect(mocks.complete).not.toHaveBeenCalled();
     });
 
+    it('keeps the cash label without a remittance prompt for a cancelled delivery', () => {
+        mocks.my.mockReturnValue(query([{ ...order, order_status: 'CANCELLED' }]));
+        render(<ShipperOrdersList />);
+        fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+        const dialog = within(screen.getByRole('dialog'));
+        expect(dialog.getByText('Tiền mặt')).toBeVisible();
+        expect(dialog.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
+    });
+
     it('shows the current responsible person after the customer on desktop and in the mobile card', () => {
         mocks.my.mockReturnValue(query([{ ...order, created_by_user_id: 'original-creator', shipment: { status: 'ASSIGNED', assigned_user_id: 'shipper-1', assigned_name: 'Nguyễn Minh Anh' } }]));
         const view = render(<ShipperOrdersList />);

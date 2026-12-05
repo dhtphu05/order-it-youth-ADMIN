@@ -99,6 +99,20 @@ describe('team order assignment', () => {
         expect(assign).not.toHaveBeenCalled();
     });
 
+    it('does not turn missing fulfillment data into pickup-at-school instructions', () => {
+        orderHook.mockReturnValue({ data: { ...order, fulfillment_type: undefined }, refetch: refetchOrder });
+        render(<TeamOrderDetailPage />);
+        expect(screen.queryByText('Nhận trực tiếp tại trường')).not.toBeInTheDocument();
+        expect(screen.getByText('Chưa rõ hình thức nhận')).toBeVisible();
+    });
+
+    it('keeps the cash label without asking a TNV to remit a refunded order', () => {
+        orderHook.mockReturnValue({ data: { ...order, payment_status: 'REFUNDED' }, refetch: refetchOrder });
+        render(<TeamOrderDetailPage />);
+        expect(screen.getByText('Tiền mặt')).toBeVisible();
+        expect(screen.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
+    });
+
     it.each(['creator', 'assignee'])('lets a STAFF %s transfer an in-transit pickup to a current team member', async (source) => {
         setMembershipRole('STAFF');
         orderHook.mockReturnValue({ data: { ...order, fulfillment_type: 'PICKUP_SCHOOL', created_by_user_id: source === 'creator' ? 'current-user' : 'other-creator', shipment: { status: 'IN_TRANSIT', assigned_user_id: source === 'assignee' ? 'current-user' : 'other-assignee' } }, refetch: refetchOrder });

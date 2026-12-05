@@ -14,7 +14,7 @@ const item = {
     teamSupply: 0, centralRemaining: 0, volunteerHeld: 2,
 };
 const mine = {
-    id: "order-1", code: "ORD-001", customerName: "Khách An", paymentStatus: "PENDING",
+    id: "order-1", code: "ORD-001", customerName: "Khách An", paymentStatus: "PENDING", paymentMethod: "CASH",
     phase: "AT_VOLUNTEER", volunteerId: "staff-1", volunteerName: "Minh An",
     canDeliver: true, canConfirmPayment: true, items: [item],
 };
@@ -50,6 +50,27 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("team custody workspace", () => {
+    it("offers the same order QR when a team lead opens an order from its batch", async () => {
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đợt Đợt sáng" }));
+        const batch = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
+        fireEvent.click(await batch.findByRole("button", { name: "Xem đơn ORD-001" }));
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Tiền mặt")).toBeVisible();
+        expect(detail.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+        expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+    });
+
+    it("keeps the cash label without asking for remittance on a cancelled warehouse order", async () => {
+        network.mockImplementationOnce(() => Promise.resolve(access));
+        network.mockImplementationOnce(() => Promise.resolve({ data: [{ ...mine, phase: "CANCELLED", canDeliver: false, canConfirmPayment: false }], total: 1 }));
+        renderWorkspace(<TeamMyWarehouseOrders />);
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(dialog.getByText("Tiền mặt")).toBeVisible();
+        expect(dialog.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
+    });
+
     it("keeps cash and QR in warehouse order details without initiating a payment", async () => {
         network.mockImplementationOnce(() => Promise.resolve(access));
         network.mockImplementationOnce(() => Promise.resolve({ data: [{ ...mine, paymentMethod: "CASH", phase: "DELIVERED", paymentStatus: "SUCCESS", canDeliver: false, canConfirmPayment: false }], total: 1 }));
