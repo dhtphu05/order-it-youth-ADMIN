@@ -12,6 +12,7 @@ type WarehouseOrderIdentity = {
   recipient_id: string | null;
   recipient_name: string | null;
   payment_status: string;
+  paymentMethod?: string | null;
 };
 
 export type WarehousePickItem = {

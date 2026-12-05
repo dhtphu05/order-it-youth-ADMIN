@@ -19,6 +19,7 @@ export type WarehouseOrder = {
   code: string;
   customerName: string;
   paymentStatus: string;
+  paymentMethod?: string | null;
   paymentSource?: string | null;
   phase: WarehouseOrderPhase;
   volunteerId: string | null;
