@@ -427,7 +427,7 @@ describe("pending volunteer sale cancellation", () => {
     fireEvent.click(within(detail).getByRole("button", { name: "Hủy đơn" }));
     const dialog = screen.getByRole("dialog", { name: "Hủy đơn" });
     expect(
-      within(dialog).getByText("Hủy đơn chờ sẽ hoàn tồn kho; không hoàn tiền."),
+      within(dialog).getByText("Hàng còn ở kho sẽ được hoàn tồn. Với hàng đã giao TNV, cập nhật tồn sau khi thu hồi."),
     ).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Lý do hủy đơn"), { target: { value: "   " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Hủy đơn" }));

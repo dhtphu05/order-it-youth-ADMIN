@@ -15,6 +15,7 @@ import {
   ShoppingBag,
   Users,
   UsersRound,
+  Warehouse,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,12 @@ const navigation = [
     href: "/admin?tab=orders",
     tab: "orders",
     icon: Package,
+  },
+  {
+    label: "Bàn giao kho",
+    href: "/admin/warehouse",
+    tab: "warehouse",
+    icon: Warehouse,
   },
   {
     label: "Ủng hộ",
@@ -85,16 +92,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSearch(new URLSearchParams(queryString).get("q") ?? "");
   }, [queryString]);
-  const activeTab =
-    pathname === "/admin/campaigns/2027/donations"
-      ? "donations-2027"
-      : pathname.startsWith("/admin/teams")
-        ? "teams"
-        : pathname.startsWith("/admin/users")
-          ? "users"
-          : searchParams.get("tab") || "statistics";
   const activeSection =
-    navigation.find((item) => item.tab === activeTab) ?? navigation[0];
+    navigation.find(({ href }) =>
+      !href.includes("?") && (pathname === href || pathname.startsWith(`${href}/`)),
+    ) ??
+    navigation.find(({ tab }) => tab === searchParams.get("tab")) ??
+    navigation[0];
   const name = user?.full_name || user?.email || "Quản trị viên";
   const initials = name
     .trim()
@@ -135,7 +138,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <p className="px-5 pb-3 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Không gian quản trị
         </p>
-        <nav aria-label="Điều hướng quản trị" className="space-y-1 px-3">
+        <nav aria-label="Điều hướng quản trị" className="min-h-0 space-y-1 overflow-y-auto px-3">
           {navigation.map(({ label, href, tab, icon: Icon }) => (
             <Link
               key={tab}

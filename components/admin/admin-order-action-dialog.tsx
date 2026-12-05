@@ -81,7 +81,7 @@ export function AdminOrderActionDialog({
         )}
         {pendingAction?.type === "cancel" && (
           <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">
-            Hủy đơn chờ sẽ hoàn tồn kho; không hoàn tiền.
+            Hàng còn ở kho sẽ được hoàn tồn. Với hàng đã giao TNV, cập nhật tồn sau khi thu hồi.
           </p>
         )}
         {pendingAction?.type === "fail" && (
