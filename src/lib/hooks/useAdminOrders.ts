@@ -23,6 +23,7 @@ export type AdminOrderItem = OrderItemResponseDto & {
 };
 
 export type AdminOrder = Omit<OrderResponseDto, "items" | "team"> & {
+  id?: string;
   items: AdminOrderItem[];
   team?: OrderResponseDto["team"] | null;
   created_at?: string;
@@ -32,6 +33,8 @@ export type AdminOrder = Omit<OrderResponseDto, "items" | "team"> & {
   note?: string;
   referral_code?: string;
   warehouse_workflow_version?: number | null;
+  deleted_at?: string | null;
+  can_delete?: boolean;
   payments?: (PaymentRecordDto & {
     status?: string;
     paid_at?: string | null;
@@ -54,7 +57,9 @@ export type AdminOrdersListResponse = {
   limit: number;
 };
 
-export function useAdminOrdersList(params?: AdminOrdersControllerListParams) {
+export type AdminOrdersListParams = AdminOrdersControllerListParams & { visibility?: "active" | "deleted" };
+
+export function useAdminOrdersList(params?: AdminOrdersListParams) {
   return useQuery({
     queryKey: getAdminOrdersControllerListQueryKey(params),
     queryFn: ({ signal }) =>
@@ -166,37 +171,19 @@ export function useAdminCancelOrder() {
 
 type DeleteOrderInput = {
   code: string;
-  id?: string;
+  id: string;
 };
 
 export function useAdminDeleteOrder() {
   const queryClient = useQueryClient();
+  const mutation = useAdminOrdersControllerDelete();
 
-  const mutation = useAdminOrdersControllerDelete({
-    mutation: {
-      onSuccess: async (_data, variables) => {
-        const listKey = getAdminOrdersControllerListQueryKey();
-        await queryClient.invalidateQueries({
-          queryKey: listKey as unknown as QueryKey,
-          exact: false,
-        });
-
-        if (variables?.id) {
-          await queryClient.invalidateQueries({
-            queryKey: getAdminOrdersControllerGetQueryKey(
-              variables.id,
-            ) as unknown as QueryKey,
-          });
-        }
-      },
-    },
-  });
-
-  const deleteOrder = ({ code, id }: DeleteOrderInput) =>
-    mutation.mutateAsync({ id: id ?? code });
-
-  return {
-    ...mutation,
-    deleteOrder,
+  const deleteOrder = async ({ code, id }: DeleteOrderInput) => {
+    const result = await mutation.mutateAsync({ id });
+    const keys = [getAdminOrdersControllerListQueryKey(), getAdminOrdersControllerGetQueryKey(code)];
+    void Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    return result;
   };
+
+  return { ...mutation, deleteOrder };
 }

@@ -106,7 +106,7 @@ describe("product write contract", () => {
 });
 
 describe("order action guards", () => {
-  it("only cancels unpaid newly created sales and never hard-deletes a sale", async () => {
+  it("offers deletion only with server eligibility for new or cancelled sales", async () => {
     const { canRunOrderAction } = await import("./admin-ux");
     const sale = { order_status: "CREATED", payment_status: "PENDING", seller_name_snapshot: "TNV A" };
     expect(canRunOrderAction("cancel", sale)).toBe(true);
@@ -115,7 +115,9 @@ describe("order action guards", () => {
     expect(canRunOrderAction("cancel", { ...sale, seller_name_snapshot: null })).toBe(false);
     expect(canRunOrderAction("delete", sale)).toBe(false);
     expect(canRunOrderAction("delete", { ...sale, order_status: "PAID" })).toBe(false);
-    expect(canRunOrderAction("delete", { ...sale, seller_name_snapshot: null })).toBe(true);
+    expect(canRunOrderAction("delete", { ...sale, can_delete: true })).toBe(true);
+    expect(canRunOrderAction("delete", { ...sale, order_status: "CANCELLED", can_delete: true })).toBe(true);
+    expect(canRunOrderAction("delete", { ...sale, can_delete: true, deleted_at: "2026-12-05" })).toBe(false);
   });
   it("only permits the next lifecycle actions and excludes cancelled payments", async () => {
     const { canRunOrderAction } = await import("./admin-ux");

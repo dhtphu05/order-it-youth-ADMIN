@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  canDeleteOrder,
   formatCurrency,
   formatDateTime,
   getErrorMessage,
@@ -144,19 +143,6 @@ describe("order display fallbacks", () => {
     expect(getOrderId(order({ _id: "legacy", code: "IT001" }))).toBe("legacy");
     expect(getOrderId({ code: "IT001" })).toBe("IT001");
     expect(getOrderId()).toBeUndefined();
-  });
-
-  it("only offers deletion for active order lifecycle states", () => {
-    for (const status of [
-      "CREATED",
-      "PAID",
-      "FULFILLING",
-      "DELIVERY_FAILED",
-    ] as const)
-      expect(canDeleteOrder(status)).toBe(true);
-    expect(canDeleteOrder("FULFILLED")).toBe(false);
-    expect(canDeleteOrder("CANCELLED")).toBe(false);
-    expect(canDeleteOrder()).toBe(false);
   });
 });
 

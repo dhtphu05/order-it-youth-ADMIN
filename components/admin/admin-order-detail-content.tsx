@@ -74,7 +74,7 @@ const ACTIONS: { type: OrderAction; label: string }[] = [
   { type: "retry", label: "Giao lại" },
   { type: "fail", label: "Giao thất bại" },
   { type: "cancel", label: "Hủy đơn" },
-  { type: "delete", label: "Xoá đơn" },
+  { type: "delete", label: "Xóa đơn" },
 ];
 
 function recordedProgress(order: OrderListItem): ProgressEvent[] {
@@ -256,9 +256,14 @@ export function AdminOrderDetailContent({
         <StatusBadge
           status={order.order_status}
           kind="order"
-          label={ORDER_STATUS_LABELS[order.order_status]}
+          label={order.deleted_at ? "Đã xóa" : ORDER_STATUS_LABELS[order.order_status]}
         />
       </div>
+      {order.deleted_at && (
+        <p className="break-words text-sm text-muted-foreground">
+          Đã xóa lúc <time dateTime={order.deleted_at}>{formatDateTime(order.deleted_at)}</time>
+        </p>
+      )}
       {teamWarehouse && (
         <Link href="/admin/warehouse" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">
           <Package aria-hidden="true" className="size-4" /> Xem bàn giao trong kho
@@ -340,7 +345,14 @@ export function AdminOrderDetailContent({
             {PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method}
           </p>}
         </div>
-        <OrderPaymentQr code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} />
+        {!order.deleted_at && (
+          <OrderPaymentQr
+            code={order.code}
+            method={order.payment_method}
+            paymentStatus={order.payment_status}
+            orderStatus={order.order_status}
+          />
+        )}
         {payment && (
           <div className="space-y-1 rounded-xl border border-border p-3 text-sm">
             <p className="font-semibold">TNV xác nhận thanh toán</p>

@@ -76,8 +76,10 @@ export default function OrderSuccessPage() {
   const [copyError, setCopyError] = useState(false);
   const query = useOrdersControllerGetPaymentIntent(code, {
     query: {
-      retry: (count, error) =>
-        !(isAxiosError(error) && error.response?.status === 404) && count < 1,
+      retry: (count, error) => {
+        const response = isAxiosError(error) ? error.response : undefined;
+        return count < 1 && response?.status !== 404 && response?.data?.error_code !== "ORDER_DELETED";
+      },
     },
   });
 
@@ -112,8 +114,9 @@ export default function OrderSuccessPage() {
       );
     }
   };
-  const notFound =
-    isAxiosError(query.error) && query.error.response?.status === 404;
+  const errorResponse = isAxiosError(query.error) ? query.error.response : undefined;
+  const notFound = errorResponse?.status === 404;
+  const deleted = errorResponse?.data?.error_code === "ORDER_DELETED";
   const payment = query.data;
   const method = payment?.payment_method ?? receipt?.order.payment_method;
   const fulfillment = payment?.fulfillment_type ?? receipt?.order.fulfillment_type;
@@ -129,16 +132,20 @@ export default function OrderSuccessPage() {
       </div>
     );
 
-  if (notFound || (!payment && !receipt && !publicReceipt))
+  if (deleted || notFound || (!payment && !receipt && !publicReceipt))
     return (
       <div className="min-h-dvh bg-background">
         <PublicHeader />
         <main className="flex min-h-[70dvh] items-center px-4 py-10">
           <PageState
-            title={notFound ? "Không tìm thấy đơn hàng" : "Chưa tải được thông tin đơn hàng"}
-            description={notFound ? `Kiểm tra lại mã ${code} hoặc liên hệ đội phụ trách.` : "Kiểm tra kết nối và thử lại. Trang này chưa thể xác nhận trạng thái đơn hàng."}
+            title={deleted ? "Đơn hàng đã xóa" : notFound ? "Không tìm thấy đơn hàng" : "Chưa tải được thông tin đơn hàng"}
+            description={deleted
+              ? `Trang thanh toán cho đơn ${code} đã ngừng hoạt động.`
+              : notFound
+                ? `Kiểm tra lại mã ${code} hoặc liên hệ đội phụ trách.`
+                : "Kiểm tra kết nối và thử lại. Trang này chưa thể xác nhận trạng thái đơn hàng."}
             actions={<>
-              {!notFound && (
+              {!deleted && !notFound && (
                 <Button
                   className="min-h-11"
                   onClick={() => void query.refetch()}

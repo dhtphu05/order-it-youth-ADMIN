@@ -1,4 +1,6 @@
 "use client";
+
+import { useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +48,11 @@ export function AdminOrderActionDialog({
   submitAction,
   restoreFocus,
 }: Props) {
+  const deleting = pendingAction?.type === "delete";
+  const backButton = useRef<HTMLButtonElement>(null);
+  let confirmLabel = pendingAction ? ORDER_ACTION_LABELS[pendingAction.type] : "Xác nhận";
+  if (deleting) confirmLabel = actionBusy ? "Đang xóa…" : "Xác nhận xóa";
+  else if (actionBusy) confirmLabel = "Đang cập nhật…";
   return (
     <Dialog
       open={Boolean(pendingAction)}
@@ -56,6 +63,12 @@ export function AdminOrderActionDialog({
       <DialogContent
         showCloseButton={!actionBusy}
         className="max-h-[90dvh] overflow-y-auto"
+        onOpenAutoFocus={(event) => {
+          if (deleting && backButton.current) {
+            event.preventDefault();
+            backButton.current.focus();
+          }
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           restoreFocus();
@@ -74,10 +87,14 @@ export function AdminOrderActionDialog({
             Chỉ xác nhận khi đã nhận đủ tiền. Trạng thái thanh toán của đơn sẽ được cập nhật ngay.
           </p>
         )}
-        {pendingAction?.type === "delete" && (
-          <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">
-            Đơn hàng sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác.
-          </p>
+        {deleting && (
+          <div className="space-y-2 text-sm">
+            <p className="break-words font-medium">{pendingAction.order.full_name || "Khách vãng lai"}</p>
+            <p className="rounded-xl border border-destructive/15 bg-destructive/5 p-3 text-foreground">
+              Đơn sẽ chuyển vào <strong>Đã xóa</strong> và trang thanh toán sẽ ngừng hoạt động.
+              Hàng được hoàn tồn nếu hệ thống xác minh được đơn đã giữ hàng tại kho.
+            </p>
+          </div>
         )}
         {pendingAction?.type === "cancel" && (
           <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">
@@ -127,19 +144,15 @@ export function AdminOrderActionDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" disabled={actionBusy} onClick={() => onClose()}>
-            Hủy
+          <Button ref={backButton} variant="outline" disabled={actionBusy} onClick={onClose}>
+            {deleting ? "Quay lại" : "Hủy"}
           </Button>
           <Button
             variant={pendingAction?.type === "delete" || pendingAction?.type === "cancel" ? "destructive" : "default"}
             disabled={actionBusy}
             onClick={submitAction}
           >
-            {actionBusy
-              ? "Đang cập nhật…"
-              : pendingAction
-                ? ORDER_ACTION_LABELS[pendingAction.type]
-                : "Xác nhận"}
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

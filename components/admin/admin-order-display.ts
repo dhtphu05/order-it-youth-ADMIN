@@ -3,7 +3,6 @@ import type {
   AdminOrdersControllerListPaymentStatus,
   ErrorResponseDto,
   OrderResponseDto,
-  OrderResponseDtoOrderStatus,
   OrderResponseDtoFulfillmentType,
   OrderResponseDtoPaymentMethod,
 } from "@/lib/api/generated/models";
@@ -30,13 +29,6 @@ export const PAYMENT_STATUS_OPTIONS: {
   { value: PaymentStatusEnum.SUCCESS, label: "Đã thanh toán" },
   { value: PaymentStatusEnum.FAILED, label: "Thanh toán lỗi" },
   { value: PaymentStatusEnum.REFUNDED, label: "Đã hoàn" },
-];
-
-const DELETABLE_STATUSES: OrderResponseDtoOrderStatus[] = [
-  "CREATED",
-  "PAID",
-  "FULFILLING",
-  "DELIVERY_FAILED",
 ];
 
 export type OrderListItem = AdminOrder & {
@@ -142,11 +134,6 @@ export const getOrderId = (order?: Partial<OrderListItem>) =>
 
 export const getAssigneeName = (order: OrderListItem) =>
   order.shipment?.assigned_name?.trim() || undefined;
-
-export const canDeleteOrder = (status?: OrderResponseDtoOrderStatus) => {
-  if (!status) return false;
-  return DELETABLE_STATUSES.includes(status);
-};
 
 export const formatCurrency = (value?: number) => {
   if (typeof value !== "number") {

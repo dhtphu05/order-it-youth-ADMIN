@@ -32,8 +32,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { canRunOrderAction, type OrderAction } from "@/src/lib/utils/admin-ux";
-import { useAdminOrdersList, useAdminOrderDetail } from "@/src/lib/hooks/useAdminOrders";
-import type { AdminOrdersControllerListParams } from "@/lib/api/generated/models/adminOrdersControllerListParams";
+import { useAdminOrdersList, useAdminOrderDetail, type AdminOrdersListParams } from "@/src/lib/hooks/useAdminOrders";
 import type { AdminOrdersControllerListPaymentStatus } from "@/lib/api/generated/models/adminOrdersControllerListPaymentStatus";
 import { AdminFailFulfilmentDtoReasonCode } from "@/lib/api/generated/models/adminFailFulfilmentDtoReasonCode";
 import {
@@ -56,12 +55,15 @@ export function AdminOrders() {
   const urlPaymentStatus =
     PAYMENT_STATUS_OPTIONS.find((option) => option.value === searchParams?.get("paymentStatus"))
       ?.value ?? "all";
-  const navigationKey = `${urlPaymentStatus}:${urlSearchQuery}`;
+  const urlVisibility = searchParams?.get("visibility") === "deleted" ? "deleted" : "active";
+  const navigationKey = `${urlVisibility}:${urlPaymentStatus}:${urlSearchQuery}`;
   const [appliedNavigationKey, setAppliedNavigationKey] = useState(navigationKey);
   const [searchQuery, setSearchQuery] = useState(urlSearchQuery);
   const [statusFilter, setStatusFilter] = useState<"all" | AdminOrdersControllerListPaymentStatus>(
     urlPaymentStatus,
   );
+  const [visibility, setVisibility] = useState<"active" | "deleted">(urlVisibility);
+  const viewingDeleted = visibility === "deleted";
   const [page, setPage] = useState(1);
   const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(null);
   const [selectedOrderSnapshot, setSelectedOrderSnapshot] = useState<OrderListItem | null>(null);
@@ -74,11 +76,12 @@ export function AdminOrders() {
     AdminFailFulfilmentDtoReasonCode.UNREACHABLE,
   );
   const [actionError, setActionError] = useState("");
-  const [isCancelling, setIsCancelling] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const removing = useRef(false);
   const detailTitle = useRef<HTMLHeadingElement | null>(null);
   const detailTrigger = useRef<HTMLElement | null>(null);
   const actionTrigger = useRef<HTMLElement | null>(null);
-  const actionScope = useRef({ search: urlSearchQuery, paymentStatus: urlPaymentStatus });
+  const actionScope = useRef(navigationKey);
   const [isWide, setIsWide] = useState(false);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
@@ -91,18 +94,20 @@ export function AdminOrders() {
   useEffect(() => {
     setSearchQuery(urlSearchQuery);
     setStatusFilter(urlPaymentStatus);
+    setVisibility(urlVisibility);
     setPage(1);
     setAppliedNavigationKey(navigationKey);
-  }, [urlSearchQuery, urlPaymentStatus, navigationKey]);
+  }, [urlSearchQuery, urlPaymentStatus, urlVisibility, navigationKey]);
 
-  const listParams = useMemo<AdminOrdersControllerListParams>(
+  const listParams = useMemo<AdminOrdersListParams>(
     () => ({
       page,
       limit: PAGE_SIZE,
       q: searchQuery || undefined,
-      paymentStatus: statusFilter === "all" ? undefined : statusFilter,
+      paymentStatus: viewingDeleted || statusFilter === "all" ? undefined : statusFilter,
+      ...(viewingDeleted && { visibility }),
     }),
-    [page, searchQuery, statusFilter],
+    [page, searchQuery, statusFilter, viewingDeleted, visibility],
   );
 
   const {
@@ -141,7 +146,11 @@ export function AdminOrders() {
     refetch: refetchOrderDetail,
   } = useAdminOrderDetail(selectedOrderCode ?? "");
 
-  const detail: OrderListItem | null = orderDetailData ?? selectedOrderSnapshot;
+  const archivedAt = selectedOrderSnapshot?.deleted_at;
+  const detail: OrderListItem | null =
+    archivedAt && orderDetailData
+      ? { ...orderDetailData, deleted_at: archivedAt, order_status: "CANCELLED", can_delete: false }
+      : orderDetailData ?? selectedOrderSnapshot;
   const detailLoading = isOrderDetailLoading || isOrderDetailFetching;
 
   const confirmPaymentMutation = useAdminConfirmPayment();
@@ -166,7 +175,7 @@ export function AdminOrders() {
     retryFulfilmentMutation.isPending ||
     completeFulfilmentMutation.isPending ||
     cancelOrderMutation.isPending ||
-    isCancelling ||
+    isRemoving ||
     deleteOrderMutation.isPending;
   const inspectorUnavailable =
     appliedNavigationKey !== navigationKey ||
@@ -178,17 +187,12 @@ export function AdminOrders() {
     isOrderDetailError ||
     !orders.some((order) => order.code === selectedOrderCode);
   useEffect(() => {
-    if (
-      actionBusy ||
-      (actionScope.current.search === urlSearchQuery &&
-        actionScope.current.paymentStatus === urlPaymentStatus)
-    )
-      return;
-    actionScope.current = { search: urlSearchQuery, paymentStatus: urlPaymentStatus };
+    if (actionBusy || actionScope.current === navigationKey) return;
+    actionScope.current = navigationKey;
     setPendingAction(null);
     setActionError("");
     setActionNote("");
-  }, [urlSearchQuery, urlPaymentStatus, actionBusy]);
+  }, [navigationKey, actionBusy]);
 
   useEffect(() => {
     if (
@@ -224,7 +228,7 @@ export function AdminOrders() {
     setPendingAction({ type, order });
   };
   const submitAction = async () => {
-    if (!pendingAction || actionBusy) return;
+    if (!pendingAction || actionBusy || removing.current) return;
     if (inspectorUnavailable) {
       setActionError(
         "Dữ liệu đơn hàng chưa sẵn sàng. Vui lòng chờ cập nhật xong hoặc đóng hộp thoại để chọn lại đơn.",
@@ -246,7 +250,11 @@ export function AdminOrders() {
       setActionError("Vui lòng nhập lý do hủy đơn.");
       return;
     }
-    if (type === "cancel") setIsCancelling(true);
+    const removal = type === "cancel" || type === "delete";
+    if (removal) {
+      removing.current = true;
+      setIsRemoving(true);
+    }
     try {
       switch (type) {
         case "payment":
@@ -279,12 +287,15 @@ export function AdminOrders() {
             data: { note, fulfilled_at: new Date().toISOString() },
           });
           break;
-        case "delete":
-          await deleteOrderMutation.deleteOrder({
-            code: order.code,
-            id: getOrderId(order),
-          });
+        case "delete": {
+          const id = getOrderId(current);
+          if (!id || id === current.code) {
+            setActionError("Thông tin đơn chưa đầy đủ. Vui lòng tải lại và thử lại.");
+            return;
+          }
+          await deleteOrderMutation.deleteOrder({ code: order.code, id });
           break;
+        }
         case "cancel":
           await cancelOrderMutation.cancelOrder({ code: order.code, reason: note! });
           break;
@@ -300,8 +311,17 @@ export function AdminOrders() {
     } catch (error) {
       setActionError(getErrorMessage(error));
     } finally {
-      if (type === "cancel") setIsCancelling(false);
+      if (removal) {
+        removing.current = false;
+        setIsRemoving(false);
+      }
     }
+  };
+
+  const toggleDeletedOrders = () => {
+    closeDetail();
+    setVisibility(viewingDeleted ? "active" : "deleted");
+    setPage(1);
   };
 
   const handleSearchChange = (value: string) => {
@@ -315,7 +335,7 @@ export function AdminOrders() {
   };
 
   const openDetail = (order: OrderListItem) => {
-    if (actionBusy) return;
+    if (actionBusy || Boolean(order.deleted_at) !== viewingDeleted) return;
     detailTrigger.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedOrderSnapshot(order);
@@ -367,15 +387,25 @@ export function AdminOrders() {
               Theo dõi thanh toán và điều phối giao hàng.
             </p>
           </div>
-          <Button asChild>
-            <Link href="/">
-              <Plus aria-hidden="true" />
-              Tạo đơn
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={viewingDeleted ? "secondary" : "outline"}
+              aria-pressed={viewingDeleted}
+              disabled={actionBusy || !!pendingAction}
+              onClick={toggleDeletedOrders}
+            >
+              Đã xóa
+            </Button>
+            <Button asChild>
+              <Link href="/">
+                <Plus aria-hidden="true" />
+                Tạo đơn
+              </Link>
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 pb-1" aria-label="Lọc nhanh thanh toán">
+        {!viewingDeleted && <div className="flex flex-wrap gap-2 pb-1" aria-label="Lọc nhanh thanh toán">
           {(
             [
               { value: "all", label: "Tất cả" },
@@ -393,7 +423,7 @@ export function AdminOrders() {
               {option.label}
             </Button>
           ))}
-        </div>
+        </div>}
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px] flex-1">
@@ -410,7 +440,7 @@ export function AdminOrders() {
               className="pl-10"
             />
           </div>
-          <select
+          {!viewingDeleted && <select
             aria-label="Lọc trạng thái thanh toán"
             value={statusFilter}
             onChange={(event) =>
@@ -425,7 +455,7 @@ export function AdminOrders() {
                 {option.label}
               </option>
             ))}
-          </select>
+          </select>}
           <Button
             variant="outline"
             size="icon"
@@ -571,6 +601,7 @@ export function AdminOrders() {
                         <StatusBadge
                           status={order.order_status}
                           kind="order"
+                          label={order.deleted_at ? "Đã xóa" : undefined}
                           className="text-[11px]"
                         />
                       </td>

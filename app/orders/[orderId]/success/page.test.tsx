@@ -159,6 +159,18 @@ describe("order confirmation", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("withholds bank instructions for a deleted order with a stored receipt", async () => {
+    storeReceipt("MANUAL_TRANSFER");
+    mocks.query.error = {
+      isAxiosError: true,
+      response: { status: 409, data: { error_code: "ORDER_DELETED" } },
+    };
+    render(<OrderSuccessPage />);
+    expect(await screen.findByRole("heading", { name: "Đơn hàng đã xóa" })).toBeVisible();
+    expect(screen.queryByText("Thông tin chuyển khoản")).not.toBeInTheDocument();
+    expect(screen.queryByText("123456789")).not.toBeInTheDocument();
+  });
+
   it("keeps cash instructions separate from bank transfer", async () => {
     storeReceipt();
     render(<OrderSuccessPage />);

@@ -139,12 +139,12 @@ describe("shared order detail content", () => {
 
   it.each([
     ["CREATED", "PENDING", undefined, ["payment", "delete"]],
-    ["CREATED", "PENDING", "Bạn Lan", ["payment", "cancel"]],
-    ["PAID", "SUCCESS", undefined, ["start", "delete"]],
-    ["FULFILLING", "SUCCESS", undefined, ["fail", "complete", "delete"]],
-    ["DELIVERY_FAILED", "SUCCESS", undefined, ["retry", "delete"]],
+    ["CREATED", "PENDING", "Bạn Lan", ["payment", "cancel", "delete"]],
+    ["PAID", "SUCCESS", undefined, ["start"]],
+    ["FULFILLING", "SUCCESS", undefined, ["fail", "complete"]],
+    ["DELIVERY_FAILED", "SUCCESS", undefined, ["retry"]],
     ["FULFILLED", "SUCCESS", undefined, []],
-    ["CANCELLED", "PENDING", undefined, []],
+    ["CANCELLED", "PENDING", undefined, ["delete"]],
   ] as const)(
     "offers only valid actions for %s/%s (seller snapshot %s)",
     (status, paymentStatus, seller, actions) => {
@@ -156,6 +156,7 @@ describe("shared order detail content", () => {
             order_status: status,
             payment_status: paymentStatus,
             seller_name_snapshot: seller,
+            can_delete: paymentStatus === "PENDING",
           }}
         />,
       );
@@ -166,7 +167,7 @@ describe("shared order detail content", () => {
         retry: "Giao lại",
         complete: "Hoàn tất giao",
         cancel: "Hủy đơn",
-        delete: "Xoá đơn",
+        delete: "Xóa đơn",
       };
       for (const action of Object.keys(labels) as OrderAction[]) {
         if ((actions as readonly string[]).includes(action)) {
@@ -192,7 +193,7 @@ describe("shared order detail content", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Bắt đầu giao" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Xoá đơn" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Xóa đơn" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu giao" }));
     expect(onAction).not.toHaveBeenCalled();
   });

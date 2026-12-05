@@ -38,10 +38,16 @@ const state = vi.hoisted(() => ({
   publicSale: false,
   includeSecond: false,
   placeholder: false,
+  canDelete: true,
+  deletedAt: null as string | null,
+  staleDetail: false,
 }));
 function makeOrder(): OrderListItem {
   return {
+    id: "2d977bb8-a521-4d5a-9081-97b38a785533",
     code: "IT001",
+    can_delete: state.canDelete,
+    deleted_at: state.deletedAt,
     full_name: "Khách A",
     phone: "0901234567",
     email: "khach@example.com",
@@ -88,7 +94,12 @@ vi.mock("@/src/lib/hooks/useAdminOrders", () => ({
   },
   useAdminOrderDetail: (code: string) => ({
     data: code
-      ? { ...makeOrder(), code, full_name: code === "IT002" ? "Khách B" : "Khách A" }
+      ? {
+          ...makeOrder(),
+          code,
+          full_name: code === "IT002" ? "Khách B" : "Khách A",
+          ...(state.staleDetail && { deleted_at: null, can_delete: true }),
+        }
       : undefined,
     isLoading: state.detailLoading,
     isError: state.detailError,
@@ -137,6 +148,9 @@ beforeEach(() => {
     publicSale: false,
     includeSecond: false,
     placeholder: false,
+    canDelete: true,
+    deletedAt: null,
+    staleDetail: false,
   });
   for (const mutation of [
     mocks.payment,
@@ -272,13 +286,51 @@ describe("admin order lifecycle", () => {
     );
   });
 
-  it("warns before deleting and closes detail once deletion succeeds", async () => {
+  it("confirms a volunteer sale with customer, amount and archive notice", async () => {
+    state.status = "CREATED";
+    state.payment = "PENDING";
+    state.publicSale = true;
+    let finish: () => void = () => {};
+    mocks.remove.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
     render(<AdminOrders />);
-    const dialog = openAction("Xoá đơn");
-    expect(within(dialog).getByText(/không thể hoàn tác/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Xóa đơn hàng" }));
+    const dialog = openAction("Xóa đơn");
+    expect(within(dialog).getByText("Khách A")).toBeVisible();
+    expect(within(dialog).getByText(/IT001 · 30.000đ/)).toBeVisible();
+    expect(within(dialog).getByText(/trang thanh toán sẽ ngừng hoạt động/)).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Quay lại" })).toHaveFocus();
+    const confirm = within(dialog).getByRole("button", { name: "Xác nhận xóa" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(mocks.remove).toHaveBeenCalledOnce();
+    expect(mocks.remove).toHaveBeenCalledWith({ code: "IT001", id: makeOrder().id });
+    finish();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(mocks.remove).toHaveBeenCalledWith({ code: "IT001", id: "IT001" });
+  });
+
+  it("keeps the delete dialog open with the server reason when the order enters a batch", async () => {
+    state.status = "CREATED";
+    state.payment = "PENDING";
+    const message = "Đơn đã vào đợt bàn giao kho và cần được giữ lại để đối soát.";
+    mocks.remove.mockRejectedValueOnce({ response: { data: { message } } });
+    render(<AdminOrders />);
+    const dialog = openAction("Xóa đơn");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận xóa" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+    expect(dialog).toBeVisible();
+  });
+
+  it("opens archived rows read-only even while the detail cache still has active data", () => {
+    state.status = "CANCELLED";
+    state.payment = "PENDING";
+    state.deletedAt = "2026-12-05T10:00:00Z";
+    state.staleDetail = true;
+    render(<AdminOrders />);
+    fireEvent.click(screen.getByRole("button", { name: "Đã xóa" }));
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ visibility: "deleted" }));
+    const detail = openDetail();
+    expect(within(detail).getByText("Đã xóa")).toBeVisible();
+    expect(within(detail).queryByRole("button", { name: "Xóa đơn" })).not.toBeInTheDocument();
+    expect(within(detail).queryByRole("button", { name: "Xem mã QR" })).not.toBeInTheDocument();
   });
 
   it("keeps payment and deletion actions inside the detail dialog", () => {
@@ -286,10 +338,10 @@ describe("admin order lifecycle", () => {
     state.payment = "PENDING";
     render(<AdminOrders />);
     expect(screen.queryByRole("button", { name: "Xác nhận thanh toán" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Xoá đơn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Xóa đơn" })).not.toBeInTheDocument();
     const detail = openDetail();
     expect(within(detail).getByRole("button", { name: "Xác nhận thanh toán" })).toBeEnabled();
-    expect(within(detail).getByRole("button", { name: "Xoá đơn" })).toBeEnabled();
+    expect(within(detail).getByRole("button", { name: "Xóa đơn" })).toBeEnabled();
   });
 
   it("rejects a stale action if the lifecycle changed while the dialog was open", async () => {
@@ -422,12 +474,12 @@ describe("pending volunteer sale cancellation", () => {
     state.payment = "PENDING";
   });
 
-  it("replaces hard deletion with a reasoned cancellation from the mobile detail", async () => {
+  it("retains reasoned cancellation alongside deletion in the mobile detail", async () => {
     render(<AdminOrders />);
     const list = screen.getByRole("list", { name: "Danh sách đơn hàng" });
     fireEvent.click(within(list).getByRole("button", { name: "Xem chi tiết IT001" }));
     const detail = screen.getByRole("dialog", { name: "Chi tiết đơn hàng" });
-    expect(within(detail).queryByRole("button", { name: "Xoá đơn" })).not.toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "Xóa đơn" })).toBeEnabled();
     fireEvent.click(within(detail).getByRole("button", { name: "Hủy đơn" }));
     const dialog = screen.getByRole("dialog", { name: "Hủy đơn" });
     expect(
@@ -484,14 +536,15 @@ describe("pending volunteer sale cancellation", () => {
     ["CANCELLED", "PENDING"],
     ["FULFILLING", "PENDING"],
   ])(
-    "does not offer pending cancellation or hard deletion for a sale in %s/%s",
+    "keeps cancellation and deletion unavailable for an ineligible sale in %s/%s",
     (status, payment) => {
       state.status = status;
       state.payment = payment;
+      state.canDelete = false;
       render(<AdminOrders />);
       const detail = openDetail();
       expect(within(detail).queryByRole("button", { name: "Hủy đơn" })).not.toBeInTheDocument();
-      expect(within(detail).queryByRole("button", { name: "Xoá đơn" })).not.toBeInTheDocument();
+      expect(within(detail).queryByRole("button", { name: "Xóa đơn" })).not.toBeInTheDocument();
     },
   );
 
