@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamOrder } from '@/src/lib/hooks/useTeamOrders';
 import type { TeamMember } from '@/src/lib/hooks/useTeamMembers';
 
+vi.mock('@/src/lib/hooks/useStorefrontCatalog', () => ({
+  useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
+}));
+
 const { orderHook, membersHook, currentUserHook, assign, refetchOrder, successToast } = vi.hoisted(() => ({
     orderHook: vi.fn(),
     membersHook: vi.fn(),

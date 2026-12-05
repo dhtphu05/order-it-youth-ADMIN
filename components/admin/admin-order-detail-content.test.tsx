@@ -4,6 +4,10 @@ import { AdminOrderDetailContent } from "./admin-order-detail-content";
 import type { OrderListItem } from "./admin-order-display";
 import type { OrderAction } from "@/src/lib/utils/admin-ux";
 
+vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
+  useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
+}));
+
 const baseOrder: OrderListItem = {
   code: "ITY-0248",
   full_name: "Nguyễn Minh Anh",
@@ -84,8 +88,8 @@ describe("shared order detail content", () => {
     render(<AdminOrderDetailContent {...props} order={baseOrder} />);
     const items = within(screen.getByRole("list", { name: "Sản phẩm trong đơn" }));
     expect(items.getByText("Bánh tráng gây quỹ")).toBeInTheDocument();
-    expect(items.getByText("2 × 25.000đ")).toBeInTheDocument();
-    expect(items.getByText("50.000đ")).toBeInTheDocument();
+    expect(items.getByText(/^2 × 25\.000\s*₫$/)).toBeInTheDocument();
+    expect(items.getByText(/^50\.000\s*₫$/)).toBeInTheDocument();
     expect(items.getByText("Trà đào cam sả")).toBeInTheDocument();
     expect(screen.getByText("85.000đ")).toBeInTheDocument();
     expect(screen.getByText("Tiền mặt")).toBeInTheDocument();

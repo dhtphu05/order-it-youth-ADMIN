@@ -3,6 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { ShipperOrdersList } from './shipper-orders-list';
 import type { OperationalOrder } from '@/src/lib/utils/team-operations';
 
+vi.mock('@/src/lib/hooks/useStorefrontCatalog', () => ({
+  useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
+}));
+
 const mocks = vi.hoisted(() => ({ my: vi.fn(), unassigned: vi.fn(), assign: vi.fn(), start: vi.fn(), complete: vi.fn(), fail: vi.fn(), toast: vi.fn(), pending: false }));
 vi.mock('@/components/ui/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/src/lib/useCurrentUser', () => ({ useCurrentUser: () => ({ user: { id: 'shipper-1' } }) }));

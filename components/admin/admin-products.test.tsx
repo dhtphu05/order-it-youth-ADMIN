@@ -100,7 +100,8 @@ describe("catalog product cards", () => {
     expect(within(card).getByText("6")).toBeInTheDocument();
     expect(within(list).getByText("Hết hàng")).toBeInTheDocument();
     expect(within(list).getByText("Chưa có biến thể")).toBeInTheDocument();
-    expect(within(list).queryByRole("img")).not.toBeInTheDocument();
+    expect(list.querySelector("img")).not.toBeInTheDocument();
+    expect(within(card).getByRole("img", { name: "Chưa có ảnh Áo gây quỹ" })).toBeInTheDocument();
   });
 
   it("opens structured information with read-only variant prices and stock", () => {
@@ -322,6 +323,7 @@ it("uses a real supplied product image and falls back honestly if it cannot load
   const image = within(card).getByRole("img", { name: "Áo gây quỹ" });
   expect(image).toHaveAttribute("src", "https://cdn.example.com/ao.jpg");
   fireEvent.error(image);
-  expect(within(card).queryByRole("img")).not.toBeInTheDocument();
+  expect(within(card).queryByRole("img", { name: "Áo gây quỹ" })).not.toBeInTheDocument();
+  expect(within(card).getByRole("img", { name: "Chưa có ảnh Áo gây quỹ" })).toBeInTheDocument();
   expect(within(card).getByText("Ảnh chưa sẵn sàng")).toBeInTheDocument();
 });

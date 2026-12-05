@@ -15,6 +15,10 @@ import OrderSuccessPage from "./page";
 type ReceiptIntent = PaymentIntentResponseDto &
   Pick<PublicSalePayment, "order_status" | "is_public_sale">;
 
+vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
+  useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
+}));
+
 const mocks = vi.hoisted(() => ({
   query: {
     data: undefined as ReceiptIntent | undefined,
@@ -79,7 +83,7 @@ describe("order confirmation", () => {
     const summary = screen.getByRole("region", { name: "Thông tin đơn hàng" });
     expect(within(payment).getByText("Thanh toán tiền mặt khi nhận hàng")).toBeVisible();
     expect(within(summary).getByText("Áo – Nhỏ")).toBeVisible();
-    expect(within(summary).getByText("Số lượng: 2")).toBeVisible();
+    expect(within(summary).getByText(/^2 × 25\.000\s*₫$/)).toBeVisible();
     expect(screen.getByRole("banner")).toHaveTextContent("Gây quỹ XTN 2027");
     expect(screen.queryByText("Khách hàng")).not.toBeInTheDocument();
     expect(screen.queryByText("Địa chỉ giao hàng")).not.toBeInTheDocument();

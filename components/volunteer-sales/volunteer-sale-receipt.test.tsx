@@ -6,6 +6,10 @@ import type {
   PublicSaleReceipt,
 } from "@/src/lib/public-sales";
 
+vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
+  useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
+}));
+
 const mocks = vi.hoisted(() => ({
   fetchQr: vi.fn(),
   copy: vi.fn(),

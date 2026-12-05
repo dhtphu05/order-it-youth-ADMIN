@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderListItem } from "./admin-order-display";
 import { AdminOrders } from "./admin-orders";
 
+vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
+  useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
+}));
+
 const navigation = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(navigation.query),
