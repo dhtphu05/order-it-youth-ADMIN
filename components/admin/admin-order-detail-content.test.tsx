@@ -46,6 +46,13 @@ beforeEach(() => {
 });
 
 describe("shared order detail content", () => {
+  it("keeps a cash order's QR available after fulfilment and payment confirmation", () => {
+    render(<AdminOrderDetailContent {...props} order={{ ...baseOrder, order_status: "FULFILLED", payment_status: "SUCCESS" }} />);
+    expect(screen.getByText("Tiền mặt")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it("asks for an order selection without showing fake information", () => {
     render(<AdminOrderDetailContent {...props} order={null} />);
     expect(screen.getByText("Chọn một đơn hàng để xem chi tiết.")).toBeInTheDocument();

@@ -70,6 +70,21 @@ describe("public sale receipt storage", () => {
     expect(message).toContain(result.payment.transfer_content);
   });
 
+  it("tells cash customers to pay on receipt without asking them to transfer", () => {
+    const message = getPublicSaleMessage({ ...result.payment, payment_method: "CASH" });
+    expect(message).toContain("Thanh toán tiền mặt khi nhận hàng");
+    expect(message).toContain("50.000đ");
+    expect(message).toContain("Dệt Nắng Miền Quế");
+    expect(message).not.toContain(result.payment.transfer_content);
+    expect(message).not.toMatch(/quét mã QR|Nội dung chuyển khoản|chuyển lại vào quỹ/i);
+  });
+
+  it("does not invite another transfer in a paid customer's message", () => {
+    const message = getPublicSaleMessage({ ...result.payment, payment_status: "SUCCESS" });
+    expect(message).toMatch(/đã thanh toán/i);
+    expect(message).not.toMatch(/Bạn quét mã QR|trước khi chuyển/i);
+  });
+
   it("persists an explicit receipt without the seller code or extra server fields", () => {
     savePublicSaleReceipt({
       ...result,

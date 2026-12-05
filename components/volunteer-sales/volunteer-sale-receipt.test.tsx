@@ -168,10 +168,10 @@ describe("volunteer sale QR receipt", () => {
     expect(within(card).queryByText(/50\.000/)).not.toBeInTheDocument();
   });
 
-  it.each(["SUCCESS", "REFUNDED", "FAILED"] as const)(
+  it.each(["REFUNDED", "FAILED", "UNKNOWN"] as const)(
     "does not offer a payable QR when status is %s",
     (status) => {
-      renderReceipt({ payment_status: status });
+      renderReceipt({ payment_status: status as PublicSalePayment["payment_status"] });
       expect(screen.queryByAltText(/Mã QR thanh toán/)).not.toBeInTheDocument();
       expect(
         screen.queryByRole("button", { name: "Chia sẻ QR cho khách" }),
@@ -179,6 +179,35 @@ describe("volunteer sale QR receipt", () => {
       expect(mocks.fetchQr).not.toHaveBeenCalled();
     },
   );
+
+  it.each(["PENDING", "SUCCESS"] as const)(
+    "keeps a fulfilled cash order's QR accessible at %s and separates its volunteer reminder from the customer message",
+    async (status) => {
+      renderReceipt({ payment_method: "CASH", payment_status: status, order_status: "FULFILLED" });
+      expect(await screen.findByAltText(/Mã QR thanh toán/)).toBeVisible();
+      expect(screen.getByText("Tiền mặt")).toBeVisible();
+      expect(screen.getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
+      const customerMessage = screen.getByRole("region", { name: "Gửi khách ngay" });
+      expect(within(customerMessage).getByText(/Thanh toán tiền mặt khi nhận hàng/)).toBeVisible();
+      expect(within(customerMessage).queryByText(/Bạn quét mã QR/)).not.toBeInTheDocument();
+      expect(within(customerMessage).queryByText(/chuyển lại vào quỹ/)).not.toBeInTheDocument();
+      const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      fireEvent.click(screen.getByRole("button", { name: "Tải ảnh QR" }));
+      await waitFor(() => expect(download).toHaveBeenCalledOnce());
+      expect(mocks.fetchQr).toHaveBeenCalledWith(receipt.code);
+    },
+  );
+
+  it("preserves the existing QR after transfer confirmation and warns against paying again", async () => {
+    const view = renderReceipt({ payment_method: "VIETQR" });
+    await screen.findByAltText(/Mã QR thanh toán/);
+    view.rerender(<VolunteerSaleReceipt code={receipt.code} receipt={receipt} payment={{ ...payment, payment_method: "VIETQR", payment_status: "SUCCESS", order_status: "FULFILLED" }} isFetching={false} onRefresh={mocks.refresh} />);
+    expect(await screen.findByAltText(/Mã QR thanh toán/)).toBeVisible();
+    expect(screen.getByText(/Đơn đã thanh toán.*không chuyển thêm/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Tải ảnh QR" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Chia sẻ QR cho khách" })).not.toBeInTheDocument();
+    expect(mocks.fetchQr).toHaveBeenCalledOnce();
+  });
 
   it("does not offer payment when an unpaid order has been cancelled", () => {
     renderReceipt({ order_status: "CANCELLED" });

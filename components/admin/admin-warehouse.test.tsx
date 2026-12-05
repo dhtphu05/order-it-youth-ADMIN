@@ -61,6 +61,14 @@ beforeEach(() => {
 });
 
 describe("warehouse team workflow for admins", () => {
+  it("offers each batch order's QR in the expanded product details", async () => {
+    setup();
+    fireEvent.click((await screen.findAllByRole("button", { name: /Mở đợt Đợt sáng/ }))[0]);
+    const dialog = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
+    expect(await dialog.findAllByRole("button", { name: "Xem mã QR", hidden: true })).toHaveLength(3);
+    expect(request.mock.calls.some(([config]) => config.url.endsWith("/payment-intent"))).toBe(false);
+  });
+
   it("creates a team batch with the manager and selections from multiple pages", async () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "Chốt đợt" }));

@@ -97,7 +97,7 @@ describe("public volunteer sale", () => {
     ).toBeVisible();
     expect(
       screen.queryByLabelText(
-        /Đội phụ trách|Người giao|Phương thức thanh toán/,
+        /Đội phụ trách|Người giao/,
       ),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đăng nhập/ })).toHaveAttribute(
@@ -123,8 +123,10 @@ describe("public volunteer sale", () => {
     });
     expect(screen.getByLabelText(/Tên khách hàng/)).toBeVisible();
     expect(within(order).getByLabelText(/Mã tình nguyện viên/)).toBeVisible();
-    expect(within(order).getByText("Nhận tại trường")).toBeVisible();
-    expect(within(order).getByText("Chuyển khoản VietQR")).toBeVisible();
+    expect(within(order).getByText("Giao cho khách")).toBeVisible();
+    expect(within(order).getByRole("group", { name: "Phương thức thanh toán" })).toBeVisible();
+    expect(within(order).getByRole("radio", { name: /Chuyển khoản/ })).toBeChecked();
+    expect(within(order).getByRole("radio", { name: /Tiền mặt/ })).not.toBeChecked();
     expect(within(order).getByText("Chưa có sản phẩm nào")).toBeVisible();
   });
 
@@ -199,6 +201,27 @@ describe("public volunteer sale", () => {
     expect(mocks.submit.mock.calls[1][0]).not.toHaveProperty("customer_phone");
   });
 
+  it("sends transfer by default and restores a cash draft before checkout", async () => {
+    const view = render(<VolunteerSaleEntry />);
+    fillOrder();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledOnce());
+    expect(mocks.submit.mock.calls[0][0].payment_method).toBe("VIETQR");
+    view.unmount();
+
+    const draftView = render(<VolunteerSaleEntry />);
+    fillOrder();
+    fireEvent.click(screen.getByRole("radio", { name: /Tiền mặt/ }));
+    draftView.unmount();
+    render(<VolunteerSaleEntry />);
+    expect(screen.getByRole("radio", { name: /Tiền mặt/ })).toBeChecked();
+    expect(screen.getByLabelText(/Tên khách hàng/)).toHaveValue("Nguyễn Minh Anh");
+    fireEvent.change(screen.getByLabelText(/Mã tình nguyện viên/), { target: { value: "AB123" } });
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(2));
+    expect(mocks.submit.mock.calls[1][0].payment_method).toBe("CASH");
+  });
+
   it("shows a field error for invalid phone input and returns to the field from review", async () => {
     render(<VolunteerSaleEntry />);
     fillOrder();
@@ -258,9 +281,12 @@ describe("public volunteer sale", () => {
     mocks.submit.mockRejectedValueOnce(new Error("offline"));
     render(<VolunteerSaleEntry />);
     fillOrder();
+    fireEvent.click(screen.getByRole("radio", { name: /Tiền mặt/ }));
     fireEvent.click(submitButton());
     await screen.findByRole("alert");
     expect(screen.getByLabelText(/Tên khách hàng/)).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Tiền mặt/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Chuyển khoản/ })).toBeDisabled();
     expect(
       screen.getByRole("button", { name: "Thêm Combo sẻ chia" }),
     ).toBeDisabled();
@@ -274,6 +300,7 @@ describe("public volunteer sale", () => {
     expect(mocks.submit.mock.calls[0][0].idem_key).toBe(
       mocks.submit.mock.calls[1][0].idem_key,
     );
+    expect(mocks.submit.mock.calls.map(([input]) => input.payment_method)).toEqual(["CASH", "CASH"]);
     expect(mocks.save).toHaveBeenCalledTimes(1);
   });
 

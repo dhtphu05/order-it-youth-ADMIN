@@ -50,6 +50,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("team custody workspace", () => {
+    it("keeps cash and QR in warehouse order details without initiating a payment", async () => {
+        network.mockImplementationOnce(() => Promise.resolve(access));
+        network.mockImplementationOnce(() => Promise.resolve({ data: [{ ...mine, paymentMethod: "CASH", phase: "DELIVERED", paymentStatus: "SUCCESS", canDeliver: false, canConfirmPayment: false }], total: 1 }));
+        renderWorkspace(<TeamMyWarehouseOrders />);
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(dialog.getByText("Tiền mặt")).toBeVisible();
+        expect(dialog.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+        expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+    });
+
     it("uses the selected team and order code from a deep link", async () => {
         network.mockImplementationOnce(() => Promise.resolve({ teams: [
             { id: "team-1", name: "Đội A", canManage: true },

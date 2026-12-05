@@ -8,6 +8,23 @@ import {
 
 beforeEach(() => sessionStorage.clear());
 describe("volunteer sale draft", () => {
+  it("starts with a transfer payment and restores an attempted cash order unchanged", () => {
+    expect(createVolunteerSaleDraft()).toMatchObject({ paymentMethod: "VIETQR" });
+    const draft = {
+      ...createVolunteerSaleDraft(),
+      paymentMethod: "CASH" as const,
+      customerName: "Khách tiền mặt",
+      attempted: true,
+    };
+    saveVolunteerSaleDraft(draft);
+    expect(loadVolunteerSaleDraft()).toMatchObject({
+      paymentMethod: "CASH",
+      customerName: "Khách tiền mặt",
+      attempted: true,
+      idemKey: draft.idemKey,
+    });
+  });
+
   it("restores an uncertain attempt with the same key and never stores a seller code", () => {
     const draft = {
       ...createVolunteerSaleDraft(),
@@ -32,7 +49,7 @@ describe("volunteer sale draft", () => {
       customerName: "Khách A", items: [], idemKey: "existing-key", attempted: true,
     }));
     expect(loadVolunteerSaleDraft()).toMatchObject({
-      customerName: "Khách A", customerPhone: "", idemKey: "existing-key", attempted: true,
+      customerName: "Khách A", customerPhone: "", paymentMethod: "VIETQR", idemKey: "existing-key", attempted: true,
     });
   });
 

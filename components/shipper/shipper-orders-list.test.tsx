@@ -43,6 +43,16 @@ beforeEach(() => {
 });
 
 describe('shipper workflow', () => {
+    it('keeps the cash label and QR in a delivered order without changing shipment state', () => {
+        mocks.my.mockReturnValue(query([{ ...order, order_status: 'FULFILLED', payment_status: 'SUCCESS', shipment: { status: 'DELIVERED', assigned_user_id: 'shipper-1' } }]));
+        render(<ShipperOrdersList />);
+        fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+        const dialog = within(screen.getByRole('dialog'));
+        expect(dialog.getByText('Tiền mặt')).toBeVisible();
+        expect(dialog.getByRole('button', { name: 'Xem mã QR' })).toBeEnabled();
+        expect(mocks.complete).not.toHaveBeenCalled();
+    });
+
     it('shows the current responsible person after the customer on desktop and in the mobile card', () => {
         mocks.my.mockReturnValue(query([{ ...order, created_by_user_id: 'original-creator', shipment: { status: 'ASSIGNED', assigned_user_id: 'shipper-1', assigned_name: 'Nguyễn Minh Anh' } }]));
         const view = render(<ShipperOrdersList />);

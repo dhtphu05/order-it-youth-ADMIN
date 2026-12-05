@@ -91,6 +91,14 @@ describe('team order assignment', () => {
         expect(assign).not.toHaveBeenCalled();
     });
 
+    it('keeps the cash label and QR access for a fulfilled paid team order', () => {
+        orderHook.mockReturnValue({ data: { ...order, payment_status: 'SUCCESS', order_status: 'FULFILLED' }, refetch: refetchOrder });
+        render(<TeamOrderDetailPage />);
+        expect(screen.getByText('Tiền mặt')).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Xem mã QR' })).toBeEnabled();
+        expect(assign).not.toHaveBeenCalled();
+    });
+
     it.each(['creator', 'assignee'])('lets a STAFF %s transfer an in-transit pickup to a current team member', async (source) => {
         setMembershipRole('STAFF');
         orderHook.mockReturnValue({ data: { ...order, fulfillment_type: 'PICKUP_SCHOOL', created_by_user_id: source === 'creator' ? 'current-user' : 'other-creator', shipment: { status: 'IN_TRANSIT', assigned_user_id: source === 'assignee' ? 'current-user' : 'other-assignee' } }, refetch: refetchOrder });
