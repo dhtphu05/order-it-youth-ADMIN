@@ -177,6 +177,39 @@ describe("public volunteer sale", () => {
     }
   });
 
+  it("submits an entered customer phone and leaves an empty phone out of the request", async () => {
+    const view = render(<VolunteerSaleEntry />);
+    fillOrder();
+    const phone = screen.getByLabelText(/Số điện thoại khách/);
+    expect(phone).toHaveAttribute("type", "tel");
+    expect(phone).not.toBeRequired();
+    fireEvent.change(phone, { target: { value: " 090 123 4567 " } });
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledOnce());
+    expect(mocks.submit.mock.calls[0][0].customer_phone).toBe("0901234567");
+
+    view.unmount();
+    render(<VolunteerSaleEntry />);
+    fillOrder();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(2));
+    expect(mocks.submit.mock.calls[1][0]).not.toHaveProperty("customer_phone");
+  });
+
+  it("shows a field error for invalid phone input and returns to the field from review", async () => {
+    render(<VolunteerSaleEntry />);
+    fillOrder();
+    const phone = screen.getByLabelText(/Số điện thoại khách/);
+    fireEvent.change(phone, { target: { value: "090ABC" } });
+    fireEvent.click(screen.getByRole("button", { name: /Xem đơn/ }));
+    fireEvent.click(submitButton());
+
+    expect(await screen.findByText("Số điện thoại không hợp lệ.")).toBeVisible();
+    expect(phone).toHaveAttribute("aria-invalid", "true");
+    await waitFor(() => expect(phone).toHaveFocus());
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
   it("submits the quantities adjusted directly from the catalog", async () => {
     render(<VolunteerSaleEntry />);
     fillOrder();

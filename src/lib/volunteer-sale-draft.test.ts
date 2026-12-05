@@ -12,6 +12,7 @@ describe("volunteer sale draft", () => {
     const draft = {
       ...createVolunteerSaleDraft(),
       customerName: "Khách A",
+      customerPhone: "090 123 4567",
       attempted: true,
       seller_code: "AB123",
     };
@@ -21,10 +22,20 @@ describe("volunteer sale draft", () => {
     );
     expect(loadVolunteerSaleDraft()).toMatchObject({
       customerName: "Khách A",
+      customerPhone: "090 123 4567",
       attempted: true,
       idemKey: draft.idemKey,
     });
   });
+  it("reads older drafts with no customer phone", () => {
+    sessionStorage.setItem(volunteerSaleDraftKey, JSON.stringify({
+      customerName: "Khách A", items: [], idemKey: "existing-key", attempted: true,
+    }));
+    expect(loadVolunteerSaleDraft()).toMatchObject({
+      customerName: "Khách A", customerPhone: "", idemKey: "existing-key", attempted: true,
+    });
+  });
+
   it("ignores corrupt storage rather than breaking the public entry", () => {
     sessionStorage.setItem(volunteerSaleDraftKey, "invalid-json");
     expect(loadVolunteerSaleDraft()).toBeNull();

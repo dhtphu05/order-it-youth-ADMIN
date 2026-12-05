@@ -56,12 +56,14 @@ export function VolunteerSaleEntry() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     name?: string;
+    phone?: string;
     code?: string;
   }>({});
   const [refreshPrices, setRefreshPrices] = useState(false);
   const [needsPriceRefresh, setNeedsPriceRefresh] = useState(false);
   const submitting = useRef(false);
   const customerInput = useRef<HTMLInputElement>(null);
+  const phoneInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -189,20 +191,26 @@ export function VolunteerSaleEntry() {
       refreshPrices
     )
       return;
+    const rawPhone = draft.customerPhone.trim();
+    const phone = rawPhone.replace(/[\s().-]/g, "");
     const validation = {
       name: !draft.customerName.trim()
         ? "Nhập tên khách hàng."
         : draft.customerName.trim().length > 60
           ? "Tên khách hàng tối đa 60 ký tự."
           : undefined,
+      phone: rawPhone && !/^\+?\d{8,15}$/.test(phone)
+        ? "Số điện thoại không hợp lệ."
+        : undefined,
       code: !/^[A-Z0-9]{5}$/.test(sellerCode)
         ? "Nhập mã TNV gồm 5 ký tự chữ hoặc số."
         : undefined,
     };
     setFieldErrors(validation);
-    if (validation.name || validation.code) {
-      setReviewing(!validation.name);
-      requestAnimationFrame(() => (validation.name ? customerInput : codeInput).current?.focus());
+    const invalidContact = validation.name ? customerInput : validation.phone ? phoneInput : null;
+    if (invalidContact || validation.code) {
+      setReviewing(!invalidContact);
+      requestAnimationFrame(() => (invalidContact ?? codeInput).current?.focus());
       return;
     }
 
@@ -218,6 +226,7 @@ export function VolunteerSaleEntry() {
     try {
       const result = await submitPublicSale({
         customer_name: draft.customerName.trim(),
+        ...(phone && { customer_phone: phone }),
         seller_code: code,
         idem_key: draft.idemKey,
         items: draft.items.map((item) => ({
@@ -329,30 +338,59 @@ export function VolunteerSaleEntry() {
             </div>
             <section className={styles.customerPanel} aria-labelledby="sale-customer-title">
               <h2 id="sale-customer-title">Đơn của khách</h2>
-              <label className={styles.label} htmlFor="sale-customer-name">
-                Tên khách hàng <span aria-hidden="true">*</span>
-              </label>
-              <input
-                id="sale-customer-name"
-                ref={customerInput}
-                className={styles.input}
-                name="customer_name"
-                type="text"
-                autoComplete="name"
-                enterKeyHint="next"
-                placeholder="Ví dụ: Nguyễn Văn An"
-                maxLength={60}
-                aria-required="true"
-                value={draft.customerName}
-                disabled={locked}
-                aria-invalid={Boolean(fieldErrors.name)}
-                aria-describedby={fieldErrors.name ? "sale-name-error" : undefined}
-                onChange={(event) => {
-                  setDraft({ ...draft, customerName: event.target.value });
-                  setFieldErrors((previous) => ({ ...previous, name: undefined }));
-                }}
-              />
-              {fieldErrors.name && <p className={styles.fieldError} id="sale-name-error">{fieldErrors.name}</p>}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <label className={styles.label} htmlFor="sale-customer-name">
+                    Tên khách hàng <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="sale-customer-name"
+                    ref={customerInput}
+                    className={styles.input}
+                    name="customer_name"
+                    type="text"
+                    autoComplete="name"
+                    enterKeyHint="next"
+                    placeholder="Ví dụ: Nguyễn Văn An"
+                    maxLength={60}
+                    aria-required="true"
+                    value={draft.customerName}
+                    disabled={locked}
+                    aria-invalid={Boolean(fieldErrors.name)}
+                    aria-describedby={fieldErrors.name ? "sale-name-error" : undefined}
+                    onChange={(event) => {
+                      setDraft({ ...draft, customerName: event.target.value });
+                      setFieldErrors((previous) => ({ ...previous, name: undefined }));
+                    }}
+                  />
+                  {fieldErrors.name && <p className={styles.fieldError} id="sale-name-error">{fieldErrors.name}</p>}
+                </div>
+                <div className="min-w-0">
+                  <label className={styles.label} htmlFor="sale-customer-phone">
+                    Số điện thoại khách <small className="font-normal text-muted-foreground">(tùy chọn)</small>
+                  </label>
+                  <input
+                    id="sale-customer-phone"
+                    ref={phoneInput}
+                    className={styles.input}
+                    name="customer_phone"
+                    type="tel"
+                    autoComplete="tel"
+                    enterKeyHint="next"
+                    placeholder="Ví dụ: 090 123 4567"
+                    maxLength={30}
+                    value={draft.customerPhone}
+                    disabled={locked}
+                    aria-invalid={Boolean(fieldErrors.phone)}
+                    aria-describedby={fieldErrors.phone ? "sale-phone-error" : undefined}
+                    onChange={(event) => {
+                      setDraft({ ...draft, customerPhone: event.target.value });
+                      setFieldErrors((previous) => ({ ...previous, phone: undefined }));
+                    }}
+                  />
+                  {fieldErrors.phone && <p className={styles.fieldError} id="sale-phone-error">{fieldErrors.phone}</p>}
+                </div>
+              </div>
             </section>
             <div className={styles.catalogColumn}>
               <SaleCatalog
@@ -378,9 +416,10 @@ export function VolunteerSaleEntry() {
                   <button type="button" className={`${styles.textButton} ${styles.backToCatalog}`} disabled={pending} onClick={() => {
                     setReviewing(false);
                     requestAnimationFrame(() => document.getElementById("sale-catalog-title")?.focus());
-                  }}>← Chọn thêm món / sửa tên</button>
+                  }}>← Chọn thêm món / sửa thông tin</button>
                   <h2 id="sale-review-title" ref={reviewHeading} tabIndex={-1}>Kiểm tra đơn</h2>
                   {draft.customerName.trim() && <p>Khách hàng: <strong>{draft.customerName}</strong></p>}
+                  {draft.customerPhone.trim() && <p>Số điện thoại: <strong>{draft.customerPhone.trim()}</strong></p>}
                 </div>
                 <SaleCart items={draft.items} products={catalog.products} combos={catalog.combos} disabled={locked} onQuantity={updateQuantity} />
                 <section className={styles.confirmation} aria-labelledby="sale-confirm-title">

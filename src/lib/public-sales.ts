@@ -7,6 +7,7 @@ import type {
 
 export interface PublicSaleCheckoutInput {
   customer_name: string;
+  customer_phone?: string;
   seller_code: string;
   idem_key: string;
   items: CheckoutItemDto[];

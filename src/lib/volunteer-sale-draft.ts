@@ -4,6 +4,7 @@ export const volunteerSaleDraftKey = "oiy_public_sale_draft:v1";
 
 export interface VolunteerSaleDraft {
   customerName: string;
+  customerPhone: string;
   items: CartItem[];
   idemKey: string;
   attempted: boolean;
@@ -12,6 +13,7 @@ export interface VolunteerSaleDraft {
 export function createVolunteerSaleDraft(): VolunteerSaleDraft {
   return {
     customerName: "",
+    customerPhone: "",
     items: [],
     idemKey: crypto.randomUUID(),
     attempted: false,
@@ -21,6 +23,7 @@ export function createVolunteerSaleDraft(): VolunteerSaleDraft {
 function safeDraft(draft: VolunteerSaleDraft): VolunteerSaleDraft {
   return {
     customerName: draft.customerName,
+    customerPhone: typeof draft.customerPhone === "string" ? draft.customerPhone : "",
     idemKey: draft.idemKey,
     attempted: draft.attempted,
     items: draft.items.map((item) => ({
