@@ -51,11 +51,12 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
     const [focus, setFocus] = useState<Focus>("ALL");
     const [page, setPage] = useState(1);
     const [query, setQuery] = useState(initialSearch);
+    const [paymentMethod, setPaymentMethod] = useState("");
     const [active, setActive] = useState<OrderAction | null>(null);
     const [message, setMessage] = useState("");
     const q = useDeferredValue(query.trim());
     const trigger = useWarehouseTrigger();
-    const orders = useTeamWarehouseQuery<WarehousePage<WarehouseOrder>>("mine", { teamId, page, limit: pageSize, focus, q: q || undefined }, true);
+    const orders = useTeamWarehouseQuery<WarehousePage<WarehouseOrder>>("mine", { teamId, page, limit: pageSize, focus, q: q || undefined, paymentMethod: paymentMethod || undefined }, true);
     useCheckWarehousePage(page, orders.data?.total, pageSize, setPage);
 
     const open = (order: WarehouseOrder, kind: OrderAction["kind"]) => {
@@ -65,7 +66,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
 
     return (
         <section aria-label="Danh sách đơn của tôi" className="space-y-4">
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div role="group" aria-label="Lọc đơn của tôi" className="flex flex-wrap gap-1.5">
                     {filters.map(filter => (
                         <Button
@@ -80,7 +81,17 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                         </Button>
                     ))}
                 </div>
-                <WarehouseSearch value={query} onChange={value => { setQuery(value); setPage(1); }} />
+                <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:w-full lg:max-w-lg">
+                    <label className="min-w-0">
+                        <span className="sr-only">Phương thức thanh toán</span>
+                        <select className={warehouseField} value={paymentMethod} onChange={event => { setPaymentMethod(event.target.value); setPage(1); }}>
+                            <option value="">Tất cả phương thức</option>
+                            <option value="CASH">Thanh toán khi nhận hàng</option>
+                            <option value="TRANSFER">Chuyển khoản</option>
+                        </select>
+                    </label>
+                    <WarehouseSearch value={query} onChange={value => { setQuery(value); setPage(1); }} />
+                </div>
             </div>
             <p role="status" aria-live="polite" className={cn("text-sm font-medium text-emerald-800", !message && "sr-only")}>{message}</p>
             {orders.isPending && <WarehouseMessage busy>Đang tải đơn hàng…</WarehouseMessage>}

@@ -93,6 +93,7 @@ describe("team custody workspace", () => {
             : respond(config));
         renderWorkspace(<TeamWarehouse />);
         fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        await screen.findByRole("option", { name: "Minh An" });
         fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
         fireEvent.change(screen.getByRole("combobox", { name: "Lọc theo trạng thái" }), { target: { value: "AT_VOLUNTEER" } });
         fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ORD" } });
@@ -120,6 +121,7 @@ describe("team custody workspace", () => {
     it("keeps pending recovery scoped when a lead filters transfer orders", async () => {
         renderWorkspace(<TeamWarehouse />);
         fireEvent.click(await screen.findByRole("tab", { name: "Thu hồi" }));
+        await screen.findByRole("option", { name: "Minh An" });
         fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
         fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({

@@ -137,6 +137,7 @@ function LeadOrdersQueue({ teamId, recovery, onOpen, onAction }: { teamId: strin
     const [query, setQuery] = useState("");
     const [volunteerId, setVolunteer] = useState("");
     const [phase, setPhase] = useState("");
+    const [paymentMethod, setPaymentMethod] = useState("");
     const q = useDeferredValue(query.trim());
     const members = useTeamWarehouseQuery<{ data: WarehouseMember[] }>("members", { teamId }, true);
     const orders = useTeamWarehouseQuery<WarehousePage<WarehouseOrder>>("orders", {
@@ -144,12 +145,13 @@ function LeadOrdersQueue({ teamId, recovery, onOpen, onAction }: { teamId: strin
         pendingRecovery: recovery || undefined,
         volunteerId: volunteerId || undefined,
         phase: phase || undefined,
+        paymentMethod: paymentMethod || undefined,
     }, true);
     useCheckWarehousePage(page, orders.data?.total, ordersPageSize, setPage);
 
     return (
         <>
-            <div className={cn("grid min-w-0 gap-2", recovery ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,15rem)_minmax(0,15rem)]")}>
+            <div className={cn("grid min-w-0 gap-2 sm:grid-cols-2", recovery ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,14rem)]" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,13rem)_minmax(0,14rem)]")}>
                 <WarehouseSearch value={query} onChange={value => { setQuery(value); setPage(1); }} />
                 <label className="min-w-0">
                     <span className="sr-only">Lọc theo TNV</span>
@@ -167,6 +169,14 @@ function LeadOrdersQueue({ teamId, recovery, onOpen, onAction }: { teamId: strin
                         </select>
                     </label>
                 )}
+                <label className="min-w-0">
+                    <span className="sr-only">Phương thức thanh toán</span>
+                    <select className={warehouseField} value={paymentMethod} onChange={event => { setPaymentMethod(event.target.value); setPage(1); }}>
+                        <option value="">Tất cả phương thức</option>
+                        <option value="CASH">Thanh toán khi nhận hàng</option>
+                        <option value="TRANSFER">Chuyển khoản</option>
+                    </select>
+                </label>
             </div>
             {members.isError && <WarehouseMessage onRetry={() => void members.refetch()}>Chưa tải được bộ lọc TNV.</WarehouseMessage>}
             {orders.isPending && <WarehouseMessage busy>Đang tải danh sách đơn…</WarehouseMessage>}
