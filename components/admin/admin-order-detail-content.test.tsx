@@ -50,6 +50,22 @@ beforeEach(() => {
 });
 
 describe("shared order detail content", () => {
+  it("routes a paid order waiting for handoff to warehouse instead of starting delivery", () => {
+    const order = {
+      ...baseOrder,
+      order_status: "PAID" as const,
+      payment_status: "SUCCESS" as const,
+      delivery_status: "WAITING_HANDOVER" as const,
+      warehouse_phase: "AT_LEADER" as const,
+      legacy_delivery_blocked: true,
+    };
+    render(<AdminOrderDetailContent {...props} order={order} />);
+    expect(screen.getAllByText("Chờ trưởng nhóm bàn giao").length).toBeGreaterThan(0);
+    expect(screen.getByText("Trưởng nhóm đang giữ")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Xem bàn giao trong kho" })).toHaveAttribute("href", "/admin/warehouse");
+    expect(screen.queryByRole("button", { name: "Bắt đầu giao" })).not.toBeInTheDocument();
+  });
+
   it("keeps a cash order's QR available after fulfilment and payment confirmation", () => {
     render(<AdminOrderDetailContent {...props} order={{ ...baseOrder, order_status: "FULFILLED", payment_status: "SUCCESS" }} />);
     expect(screen.getByText("Thanh toán khi nhận hàng")).toBeVisible();

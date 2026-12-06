@@ -47,9 +47,12 @@ const state = vi.hoisted(() => ({
   deletedAt: null as string | null,
   staleDetail: false,
   shipmentStatus: undefined as string | undefined,
+  deliveryStatus: undefined as "WAITING_HANDOVER" | "DELIVERED" | "FAILED" | undefined,
+  warehousePhase: undefined as "AT_LEADER" | "DELIVERED" | "AT_VOLUNTEER" | undefined,
+  legacyDeliveryBlocked: false,
 }));
 function makeOrder(): OrderListItem {
-  return {
+  const order: OrderListItem = {
     id: "2d977bb8-a521-4d5a-9081-97b38a785533",
     code: "IT001",
     can_delete: state.canDelete,
@@ -71,6 +74,14 @@ function makeOrder(): OrderListItem {
     team: { id: "team-id", code: "A", name: "Đội A" },
     shipment: { assigned_name: "Nguyễn Lan", status: state.shipmentStatus },
     items: [{ title: "Áo gây quỹ", quantity: 2, unit_price_vnd: 15000, line_total_vnd: 30000 }],
+  };
+  return {
+    ...order,
+    ...Object.fromEntries([
+      ["delivery_status", state.deliveryStatus],
+      ["warehouse_phase", state.warehousePhase],
+      ["legacy_delivery_blocked", state.legacyDeliveryBlocked || undefined],
+    ]),
   };
 }
 vi.mock("@/src/lib/hooks/useAdminOrders", () => ({
@@ -161,6 +172,9 @@ beforeEach(() => {
     deletedAt: null,
     staleDetail: false,
     shipmentStatus: undefined,
+    deliveryStatus: undefined,
+    warehousePhase: undefined,
+    legacyDeliveryBlocked: false,
   });
   for (const mutation of [
     mocks.payment,
@@ -483,6 +497,19 @@ describe("admin order lifecycle", () => {
     expect(mocks.start).not.toHaveBeenCalled();
   });
 
+  it("blocks a previously opened legacy action once the current order is waiting for warehouse handoff", async () => {
+    const view = render(<AdminOrders />);
+    const dialog = openAction("Bắt đầu giao");
+    // The old order state stays PAID while newly returned routing changes.
+    state.deliveryStatus = "WAITING_HANDOVER";
+    state.warehousePhase = "AT_LEADER";
+    state.legacyDeliveryBlocked = true;
+    view.rerender(<AdminOrders />);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu giao" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Trạng thái đơn đã thay đổi");
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
   it("keeps controls unavailable while a mutation is pending", () => {
     const view = render(<AdminOrders />);
     openAction("Bắt đầu giao");
@@ -495,6 +522,23 @@ describe("admin order lifecycle", () => {
 });
 
 describe("admin order lists", () => {
+  it("shows delivery to the customer independently of the pending payment on desktop and mobile", () => {
+    state.status = "FULFILLED";
+    state.payment = "PENDING";
+    state.deliveryStatus = "DELIVERED";
+    state.warehousePhase = "DELIVERED";
+    render(<AdminOrders />);
+
+    const table = screen.getByRole("table", { name: "Danh sách đơn hàng" });
+    const list = screen.getByRole("list", { name: "Danh sách đơn hàng" });
+    for (const region of [table, list]) {
+      expect(within(region).getByText("Đã giao khách")).toBeVisible();
+      expect(within(region).getByText("Chờ thanh toán")).toBeVisible();
+      expect(within(region).getByText("Thanh toán khi nhận hàng")).toBeVisible();
+      expect(within(region).queryByText("Hoàn tất")).not.toBeInTheDocument();
+    }
+  });
+
   it.each([
     ["IN_TRANSIT", "Đang giao"],
     ["DELIVERED", "Đã giao"],

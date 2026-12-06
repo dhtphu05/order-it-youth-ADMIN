@@ -187,6 +187,37 @@ describe("warehouse preparation and item sales", () => {
 });
 
 describe("warehouse team workflow for admins", () => {
+  it("shows a failed delivery and the TNV still holding the order separately from payment", async () => {
+    const baseRequest = request.getMockImplementation();
+    request.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (config.url?.endsWith("/batches/batch-1")) {
+        return {
+          ...detail,
+          orders: [{
+            ...detail.orders[0],
+            phase: "AT_VOLUNTEER",
+            deliveryStatus: "FAILED",
+            deliveryAttempts: 2,
+            deliveryFailedReason: "Khách hẹn chiều mai",
+          }],
+        };
+      }
+      if (config.url?.endsWith("/delivery-history")) return { events: [] };
+      return baseRequest?.(config);
+    });
+    setup();
+    fireEvent.click((await screen.findAllByRole("button", { name: /Mở đợt Đợt sáng/ }))[0]);
+    const table = await screen.findByRole("table", { name: "Đơn trong đợt" });
+    const row = within(table).getByRole("row", { name: /ORD-001/ });
+    expect(within(row).getByText("Giao thất bại")).toBeVisible();
+    expect(within(row).getByText("Đã thanh toán")).toBeVisible();
+    expect(within(row).getByText("TNV đang giữ hàng")).toBeVisible();
+    expect(within(row).getByText("Bình")).toBeVisible();
+    fireEvent.click(within(row).getByRole("button", { name: "ORD-001" }));
+    expect(within(table).getByText("Khách hẹn chiều mai")).toBeVisible();
+    expect(within(table).getByText(/2 lần thất bại/)).toBeVisible();
+  });
+
   it("offers each batch order's QR in the expanded product details", async () => {
     setup();
     fireEvent.click((await screen.findAllByRole("button", { name: /Mở đợt Đợt sáng/ }))[0]);

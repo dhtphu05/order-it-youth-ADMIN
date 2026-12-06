@@ -1,0 +1,172 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TeamMyWarehouseOrders } from "./warehouse-my-orders";
+
+const request = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/custom-instance", () => ({ customInstance: request }));
+
+const order = {
+    id: "order-1",
+    code: "ORD-001",
+    customerName: "Khách An",
+    teamId: "team-1",
+    batchId: "batch-1",
+    phase: "AT_VOLUNTEER",
+    paymentMethod: "VIETQR",
+    paymentStatus: "PENDING",
+    deliveryStatus: "READY",
+    deliveryAttempts: 2,
+    volunteerId: "staff-1",
+    volunteerName: "Minh An",
+    volunteerHandedOverAt: "2026-12-06T02:00:00Z",
+    canDeliver: true,
+    canReportDeliveryFailure: true,
+    canRetryDelivery: false,
+    canConfirmPayment: true,
+    items: [],
+};
+
+const clients: QueryClient[] = [];
+let current: typeof order & { deliveryFailedReason?: string };
+let deliveryError: unknown;
+let canEditPayment: boolean;
+
+function renderOrders() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    clients.push(client);
+    return render(<QueryClientProvider client={client}><TeamMyWarehouseOrders /></QueryClientProvider>);
+}
+
+beforeEach(() => {
+    current = { ...order };
+    deliveryError = undefined;
+    canEditPayment = true;
+    request.mockReset().mockImplementation(async ({ url, method, data }) => {
+        if (url.endsWith("/access")) return { teams: [{ id: "team-1", name: "Đội A", canManage: false }] };
+        if (url.endsWith("/mine")) return { data: [current], total: 1, totalAmountVnd: 90000 };
+        if (url.endsWith("/payment-method")) {
+            if (method === "PATCH") current = { ...current, paymentMethod: data.payment_method };
+            return { payment_method: current.paymentMethod, can_edit: canEditPayment };
+        }
+        if (url.endsWith("/delivery-failed")) {
+            if (deliveryError) throw deliveryError;
+            current = {
+                ...current, deliveryStatus: "FAILED", deliveryFailedReason: data.reason,
+                deliveryAttempts: current.deliveryAttempts + 1, canReportDeliveryFailure: false,
+                canDeliver: false, canRetryDelivery: true,
+            };
+            return { ok: true };
+        }
+        if (url.endsWith("/retry-delivery")) {
+            current = { ...current, deliveryStatus: "READY", canReportDeliveryFailure: true, canDeliver: true, canRetryDelivery: false };
+            return { ok: true };
+        }
+        if (url.endsWith("/delivered")) {
+            current = { ...current, phase: "DELIVERED", deliveryStatus: "DELIVERED", canDeliver: false, canReportDeliveryFailure: false };
+            return { ok: true };
+        }
+        throw new Error(`Unexpected request: ${url}`);
+    });
+});
+
+afterEach(() => {
+    cleanup();
+    clients.splice(0).forEach(client => client.clear());
+});
+
+describe("TNV warehouse delivery", () => {
+    it("shows why warehouse delivery is waiting and offers no delivery action", async () => {
+        current = {
+            ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
+            canDeliver: false, canReportDeliveryFailure: false,
+        };
+        renderOrders();
+        expect(await screen.findByText("Chờ trưởng nhóm bàn giao")).toBeVisible();
+        expect(screen.getByText("Chờ thanh toán", { selector: "span" })).toBeVisible();
+        expect(screen.queryByRole("button", { name: /Đã giao khách ORD-001|Báo giao thất bại|Giao lại/ })).not.toBeInTheDocument();
+    });
+
+    it("requires a reason, keeps it on an error, and retries delivery with the latest attempt", async () => {
+        deliveryError = new Error("Offline");
+        renderOrders();
+        fireEvent.click(await screen.findByRole("button", { name: "Báo giao thất bại ORD-001" }));
+        const report = within(screen.getByRole("dialog", { name: "Báo giao thất bại" }));
+        const confirm = report.getByRole("button", { name: "Xác nhận giao thất bại" });
+        expect(confirm).toBeDisabled();
+        const reason = report.getByRole("textbox", { name: "Lý do giao thất bại" });
+        fireEvent.change(reason, { target: { value: "  Khách hẹn giao lại ngày mai  " } });
+        fireEvent.click(confirm);
+        expect(await report.findByRole("alert")).toHaveTextContent("Chưa lưu được thay đổi");
+        expect(reason).toHaveValue("  Khách hẹn giao lại ngày mai  ");
+
+        deliveryError = undefined;
+        fireEvent.click(confirm);
+        expect(await screen.findByText("Giao thất bại")).toBeVisible();
+        expect(screen.getByText("Khách hẹn giao lại ngày mai")).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Đã giao khách ORD-001" })).not.toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/delivery-failed", method: "POST", params: { teamId: "team-1" },
+            data: { reason: "Khách hẹn giao lại ngày mai", expectedDeliveryAttempts: 2 },
+        }));
+
+        fireEvent.click(screen.getByRole("button", { name: "Giao lại ORD-001" }));
+        fireEvent.click(within(screen.getByRole("dialog", { name: "Giao lại" })).getByRole("button", { name: "Xác nhận giao lại" }));
+        expect(await screen.findByRole("button", { name: "Đã giao khách ORD-001" })).toBeEnabled();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/retry-delivery", method: "POST", params: { teamId: "team-1" },
+            data: { expectedDeliveryAttempts: 3 },
+        }));
+        expect(request.mock.calls.some(([config]) => config.url.endsWith("/confirm-payment"))).toBe(false);
+    });
+
+    it("refreshes the list after a stale report and keeps the unsaved reason visible", async () => {
+        deliveryError = { isAxiosError: true, response: { status: 409, data: { message: "Lần giao đã thay đổi" } } };
+        renderOrders();
+        fireEvent.click(await screen.findByRole("button", { name: "Báo giao thất bại ORD-001" }));
+        const report = within(screen.getByRole("dialog", { name: "Báo giao thất bại" }));
+        const reason = report.getByRole("textbox", { name: "Lý do giao thất bại" });
+        fireEvent.change(reason, { target: { value: "Khách hẹn lại" } });
+        fireEvent.click(report.getByRole("button", { name: "Xác nhận giao thất bại" }));
+        await waitFor(() => expect(request.mock.calls.filter(([config]) => config.url.endsWith("/mine"))).toHaveLength(2));
+        expect(reason).toHaveValue("Khách hẹn lại");
+        expect(report.getByRole("button", { name: "Xác nhận giao thất bại" })).toBeDisabled();
+        expect(report.getByRole("alert")).toHaveTextContent(/kiểm tra lại đơn/i);
+    });
+
+    it("offers an explicit change from transfer to payment on receipt before confirming delivery", async () => {
+        renderOrders();
+        fireEvent.click(await screen.findByRole("button", { name: "Đã giao khách ORD-001" }));
+        const delivery = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
+        expect(delivery.getByText(/kiểm tra giao dịch hoặc thu tiền khi khách nhận/i)).toBeVisible();
+        fireEvent.click(await delivery.findByRole("button", { name: "Đổi sang thanh toán khi nhận hàng" }));
+        expect(screen.getAllByRole("dialog")).toHaveLength(1);
+        expect(request.mock.calls.some(([config]) => config.method === "PATCH")).toBe(false);
+        fireEvent.click(delivery.getByRole("button", { name: "Xác nhận cập nhật" }));
+        await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/orders/ORD-001/payment-method", method: "PATCH",
+            data: { payment_method: "CASH", expected_payment_method: "VIETQR" },
+        })));
+        expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+        fireEvent.click(await delivery.findByRole("button", { name: "Xác nhận đã giao" }));
+        expect(await screen.findByRole("button", { name: "Xác nhận thanh toán ORD-001" })).toBeEnabled();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/delivered", method: "POST", params: { teamId: "team-1" },
+            data: { expectedDeliveryAttempts: 2 },
+        }));
+        expect(request.mock.calls.some(([config]) => config.url.endsWith("/confirm-payment"))).toBe(false);
+    });
+
+    it("shows the unpaid transfer reminder and still lets an assignee without edit permission deliver", async () => {
+        canEditPayment = false;
+        renderOrders();
+        fireEvent.click(await screen.findByRole("button", { name: "Đã giao khách ORD-001" }));
+        const delivery = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
+        expect(delivery.getByText(/kiểm tra giao dịch hoặc thu tiền khi khách nhận/i)).toBeVisible();
+        await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/orders/ORD-001/payment-method", method: "GET",
+        })));
+        expect(delivery.queryByRole("button", { name: "Đổi sang thanh toán khi nhận hàng" })).not.toBeInTheDocument();
+        expect(delivery.getByRole("button", { name: "Xác nhận đã giao" })).toBeEnabled();
+    });
+});
