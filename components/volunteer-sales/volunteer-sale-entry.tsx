@@ -440,10 +440,10 @@ export function VolunteerSaleEntry() {
                       <label className={entryStyles.paymentOption}>
                         <input type="radio" name="payment_method" value="CASH" checked={draft.paymentMethod === "CASH"} onChange={() => setDraft({ ...draft, paymentMethod: "CASH" })} />
                         <Banknote size={20} aria-hidden="true" />
-                        <span>Tiền mặt</span>
+                        <span>Thanh toán khi nhận hàng</span>
                       </label>
                     </div>
-                    <p>Cả hai phương thức đều có QR của đơn. {draft.paymentMethod === "CASH" ? "TNV dùng QR để chuyển lại vào quỹ sau khi thu tiền khách." : "Gửi QR cho khách để chuyển khoản."}</p>
+                    <p>Cả hai phương thức đều có QR của đơn. {draft.paymentMethod === "CASH" ? "Khách có thể thanh toán bằng tiền mặt hoặc chuyển khoản khi nhận hàng." : "Khách chuyển khoản vào quỹ trước khi nhận hàng."}</p>
                   </fieldset>
                   <label className={styles.label} htmlFor="sale-seller-code">
                     Mã tình nguyện viên <span aria-hidden="true">*</span>

@@ -93,7 +93,7 @@ export function VolunteerSaleReceipt({
   const qrAvailable = payable || paid;
   const cash = payment?.payment_method === "CASH";
   const customerMessageAvailable = qrAvailable && (cash || payable);
-  const customerQr = payable && !cash;
+  const customerQr = payable;
   const usesVietQrTemplate = Boolean(
     payment &&
       payment.transfer_content.length <= 40 &&
@@ -104,7 +104,7 @@ export function VolunteerSaleReceipt({
     : error || !payment
       ? "Chưa cập nhật trạng thái"
       : {
-          PENDING: cash ? "Chờ thanh toán tiền mặt" : "Chờ khách thanh toán",
+          PENDING: cash ? "Chờ thanh toán khi nhận hàng" : "Chờ khách thanh toán",
           SUCCESS: "Đã thanh toán",
           FAILED: "Thanh toán thất bại",
           REFUNDED: "Đã hoàn tiền",
@@ -260,7 +260,7 @@ export function VolunteerSaleReceipt({
               : paid
                 ? "Hệ thống đã ghi nhận tiền. Cảm ơn bạn đã đồng hành cùng chương trình."
                 : payable
-                  ? cash ? "Khách thanh toán tiền mặt khi nhận hàng. QR của đơn luôn có sẵn để TNV chuyển lại vào quỹ." : "Gửi mã QR cho khách để hoàn tất thanh toán."
+                  ? cash ? "Khách thanh toán khi nhận hàng bằng tiền mặt hoặc chuyển khoản. QR của đơn luôn có sẵn để khách hoặc TNV chuyển vào quỹ." : "Gửi mã QR cho khách để hoàn tất thanh toán."
                   : "Giữ mã đơn và cập nhật trạng thái để kiểm tra giao dịch."}
           </p>
           <div className={styles.statuses}>
@@ -276,7 +276,7 @@ export function VolunteerSaleReceipt({
           <section className={styles.paymentCard} aria-labelledby="payment-heading">
             <h2 id="payment-heading" className={styles.cardHeading}>
               <QrCode size={25} aria-hidden="true" />
-              {cash ? "QR chuyển vào quỹ" : "Chuyển khoản VietQR"}
+              QR thanh toán của đơn
             </h2>
             <p className={styles.amountLabel}>Tổng thanh toán{!payment ? " khi tạo đơn" : ""}</p>
             <p className={styles.amount}>{formatVnd(payment?.amount_vnd ?? receipt?.amount_vnd ?? 0)}</p>
@@ -452,7 +452,7 @@ export function VolunteerSaleReceipt({
           <div>
             <DialogTitle className={styles.dialogTitle}>{customerQr ? "QR lớn để gửi khách" : "QR lớn của đơn"}</DialogTitle>
             <DialogDescription className={styles.dialogDescription}>
-              {customerQr ? "Chụp màn hình thẻ trắng bên dưới để gửi cho khách." : cash ? "QR dành cho TNV chuyển vào quỹ sau khi thu tiền mặt. Nếu đã chuyển rồi, không chuyển thêm." : "Đơn đã thanh toán. QR chỉ để xem lại; không chuyển thêm."}
+              {customerQr ? "Chụp màn hình thẻ trắng bên dưới để gửi cho khách." : cash ? "QR của đơn được giữ để xem lại hoặc chuyển vào quỹ sau khi thu tiền mặt. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm." : "Đơn đã thanh toán. QR chỉ để xem lại; không chuyển thêm."}
             </DialogDescription>
           </div>
           <DialogClose asChild>

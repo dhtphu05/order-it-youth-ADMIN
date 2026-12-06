@@ -110,7 +110,7 @@ describe("order confirmation", () => {
     storeReceipt("VIETQR");
     mocks.query.data = { ...intent, payment_method: "CASH", fulfillment_type: "PICKUP_SCHOOL" };
     render(<OrderSuccessPage />);
-    expect(await screen.findByText("Thanh toán khi nhận hàng")).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Thanh toán khi nhận hàng" })).toBeVisible();
     const summary = screen.getByRole("region", { name: "Thông tin đơn hàng" });
     expect(within(summary).getByText("Thanh toán khi nhận hàng")).toBeVisible();
     expect(within(summary).getByText("Nhận tại trường")).toBeVisible();
@@ -122,7 +122,7 @@ describe("order confirmation", () => {
     render(<OrderSuccessPage />);
     const payment = await screen.findByRole("region", { name: "Hướng dẫn thanh toán" });
     const summary = screen.getByRole("region", { name: "Thông tin đơn hàng" });
-    expect(within(payment).getByText("Thanh toán khi nhận hàng")).toBeVisible();
+    expect(within(payment).getByRole("heading", { name: "Thanh toán khi nhận hàng" })).toBeVisible();
     expect(within(summary).getByText("Áo – Nhỏ")).toBeVisible();
     expect(within(summary).getByText(/^2 × 25\.000\s*₫$/)).toBeVisible();
     expect(screen.getByRole("banner")).toHaveTextContent("Gây quỹ XTN 2027");
@@ -175,7 +175,7 @@ describe("order confirmation", () => {
     storeReceipt();
     render(<OrderSuccessPage />);
     expect(
-      await screen.findByText("Thanh toán khi nhận hàng"),
+      await screen.findByRole("heading", { name: "Thanh toán khi nhận hàng" }),
     ).toBeVisible();
     expect(
       screen.queryByText("Thông tin chuyển khoản"),
@@ -189,7 +189,7 @@ describe("order confirmation", () => {
     expect(await screen.findByText("Thông tin chuyển khoản")).toBeVisible();
     expect(screen.getByText("123456789")).toBeVisible();
     expect(
-      screen.queryByText("Thanh toán khi nhận hàng"),
+      screen.queryByRole("heading", { name: "Thanh toán khi nhận hàng" }),
     ).not.toBeInTheDocument();
   });
 
@@ -236,7 +236,7 @@ describe("order confirmation", () => {
     render(<OrderSuccessPage />);
     expect(await screen.findByText("Đã hoàn tiền")).toBeVisible();
     expect(
-      screen.queryByText("Thanh toán khi nhận hàng"),
+      screen.queryByRole("heading", { name: "Thanh toán khi nhận hàng" }),
     ).not.toBeInTheDocument();
   });
 

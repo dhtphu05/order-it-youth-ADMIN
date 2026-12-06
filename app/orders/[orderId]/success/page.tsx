@@ -59,7 +59,7 @@ const receiptSchema = z.object({
   shipperAssignmentFailed: z.boolean(),
 });
 const methodLabels = {
-  CASH: "Tiền mặt",
+  CASH: "Thanh toán khi nhận hàng",
   VIETQR: "Chuyển khoản VietQR",
   MANUAL_TRANSFER: "Chuyển khoản ngân hàng",
 };
@@ -234,8 +234,8 @@ export default function OrderSuccessPage() {
             </div>
             {payable && method === "CASH" && (
               <div className="space-y-2 text-sm leading-7">
-                <h3 className="font-semibold text-foreground">Thanh toán tiền mặt khi nhận hàng</h3>
-                <p className="text-muted-foreground">Khách thanh toán tiền mặt và cung cấp mã đơn cho {fulfillment === "DELIVERY" ? "người giao hàng" : "đội phụ trách"}. TNV có thể mở QR của đơn để chuyển lại vào quỹ sau khi thu tiền khách.</p>
+                <h3 className="font-semibold text-foreground">Thanh toán khi nhận hàng</h3>
+                <p className="text-muted-foreground">Khách thanh toán bằng tiền mặt hoặc chuyển khoản khi nhận hàng và cung cấp mã đơn cho {fulfillment === "DELIVERY" ? "người giao hàng" : "đội phụ trách"}. Khách có thể chuyển thẳng vào quỹ theo QR của đơn. Nếu TNV thu tiền mặt, vui lòng chuyển lại vào quỹ theo QR này.</p>
               </div>
             )}
             {payable && method && method !== "CASH" && payment && (

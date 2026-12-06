@@ -120,6 +120,7 @@ export function QuickOrderForm({
     },
   });
   const teamId = form.watch("teamId");
+  const paymentMethod = form.watch("paymentMethod");
   const fulfillmentType = form.watch("fulfillmentType");
   const selectedTeam = teams.find((team) => team.id === teamId);
   const { errors } = form.formState;
@@ -475,11 +476,13 @@ export function QuickOrderForm({
                 className={selectClass}
                 {...form.register("paymentMethod")}
               >
-                <option value="CASH">Tiền mặt khi nhận hàng</option>
+                <option value="CASH">Thanh toán khi nhận hàng</option>
                 <option value="MANUAL_TRANSFER">Chuyển khoản ngân hàng</option>
               </select>
               <p className="mt-2 text-sm text-muted-foreground">
-                Thông tin thanh toán sẽ hiển thị sau khi tạo đơn thành công.
+                {paymentMethod === "CASH"
+                  ? "Khách có thể thanh toán tiền mặt hoặc chuyển khoản khi nhận hàng. Thông tin QR sẽ hiển thị sau khi tạo đơn thành công."
+                  : "Khách chuyển khoản trước khi nhận hàng. Thông tin QR sẽ hiển thị sau khi tạo đơn thành công."}
               </p>
             </div>
             <div className="rounded-2xl bg-primary/5 p-4">

@@ -121,10 +121,10 @@ export function getPublicSaleMessage(
   return [
     `Đơn ${payment.order_code}${items ? `: ${items}` : ""}.`,
     `Tổng thanh toán: ${amount}đ.`,
-    ...(payment.payment_method === "CASH"
-      ? ["Thanh toán tiền mặt khi nhận hàng."]
-      : payment.payment_status === "SUCCESS"
-        ? ["Đơn đã thanh toán. Bạn không cần chuyển khoản thêm."]
+    ...(payment.payment_status === "SUCCESS"
+      ? ["Đơn đã thanh toán. Bạn không cần chuyển khoản thêm."]
+      : payment.payment_method === "CASH"
+        ? ["Thanh toán khi nhận hàng bằng tiền mặt hoặc chuyển khoản."]
         : [
             `Nội dung chuyển khoản: ${payment.transfer_content}.`,
             "Bạn quét mã QR và kiểm tra đúng số tiền, nội dung trước khi chuyển nhé.",

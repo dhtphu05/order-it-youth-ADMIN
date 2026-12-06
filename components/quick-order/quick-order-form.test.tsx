@@ -99,7 +99,7 @@ beforeEach(() => {
 describe("quick order form", () => {
   it("offers payment on receipt with either channel while preserving the legacy CASH payload", async () => {
     render(<QuickOrderForm items={items} />);
-    expect(screen.getByRole("option", { name: "Thanh toán khi nhận hàng", exact: true })).toHaveValue("CASH");
+    expect(screen.getByRole("option", { name: /^Thanh toán khi nhận hàng$/ })).toHaveValue("CASH");
     expect(screen.getByText(/tiền mặt hoặc chuyển khoản khi nhận hàng/i)).toBeVisible();
     chooseTeam();
     submit();

@@ -102,7 +102,7 @@ describe("volunteer sale QR receipt", () => {
 
   it("separates bank payment details from the customer message and sending actions", async () => {
     renderReceipt();
-    const paymentCard = screen.getByRole("region", { name: "Chuyển khoản VietQR" });
+    const paymentCard = screen.getByRole("region", { name: "QR thanh toán của đơn" });
     const sendingCard = screen.getByRole("region", { name: "Gửi khách ngay" });
     expect(within(paymentCard).getByText(payment.bank.account_name)).toBeVisible();
     expect(within(paymentCard).getByText(payment.bank.account_no)).toBeVisible();
