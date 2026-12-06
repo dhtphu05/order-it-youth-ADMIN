@@ -1,6 +1,6 @@
 # Đơn tiền mặt và QR của đơn
 
-Checkout TNV chọn CASH hoặc VIETQR (mặc định). Phương thức được lưu trong bản nháp và khóa cùng payload khi đã gửi yêu cầu, để retry giữ nguyên idempotency key. SĐT vẫn tùy chọn. BE giữ fingerprint VIETQR cũ; CASH có fingerprint riêng.
+Checkout TNV chọn “Thanh toán khi nhận hàng” (CASH, bằng tiền mặt hoặc chuyển khoản lúc nhận) hoặc “Chuyển khoản” (VIETQR, mặc định). Phương thức được lưu trong bản nháp và khóa cùng payload khi đã gửi yêu cầu, để retry giữ nguyên idempotency key. SĐT vẫn tùy chọn. BE giữ fingerprint VIETQR cũ; CASH có fingerprint riêng.
 
 Đơn public TNV dùng DELIVERY, hiển thị “Giao cho khách”. Không có địa chỉ thì nhắc liên hệ khách, không tạo liên kết bản đồ từ placeholder “Mua tại quầy”. Dữ liệu thiếu hình thức nhận không được suy ra thành nhận tại trường.
 
@@ -12,7 +12,7 @@ Trang xác nhận, chi tiết đơn admin/đội, Tôi phụ trách, Đơn của
 
 PENDING và SUCCESS vẫn mở QR sau giao hàng. CANCELLED, REFUNDED và FAILED bị chặn; trạng thái parent thay đổi sẽ gỡ ngay QR đang mở. Xem/tải không xác nhận thanh toán hoặc thay đổi tồn kho/doanh số.
 
-Đơn CASH nhắc TNV: “Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.” Đơn chuyển khoản SUCCESS nhắc không chuyển thêm. Tin nhắn gửi khách CASH ghi “Thanh toán tiền mặt khi nhận hàng”, không yêu cầu khách chuyển khoản.
+Đơn CASH nhắc TNV: “Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm.” Đơn chuyển khoản SUCCESS nhắc không chuyển thêm. Tin nhắn gửi khách CASH chưa thanh toán ghi “Thanh toán khi nhận hàng bằng tiền mặt hoặc chuyển khoản.” Khi đã thanh toán, tin nhắn ưu tiên xác nhận đã thanh toán và không chuyển thêm. Cả hai lựa chọn đều có QR của đơn.
 
 ## Hợp đồng và triển khai
 
