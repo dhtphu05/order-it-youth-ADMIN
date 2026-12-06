@@ -21,6 +21,7 @@ export interface TeamOrdersListParams {
 export interface TeamOrdersListResponse {
     data: TeamOrder[];
     total: number;
+    totalAmountVnd?: number | null;
     page: number;
     limit: number;
 }

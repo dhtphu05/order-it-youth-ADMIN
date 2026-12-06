@@ -2,7 +2,7 @@ import { customInstance } from "@/lib/api/custom-instance";
 
 export const warehouseRequest = customInstance;
 
-export type WarehousePage<T> = { data: T[]; total: number };
+export type WarehousePage<T> = { data: T[]; total: number; totalAmountVnd?: number | null };
 export type WarehouseTeamAccess = { id: string; name: string; canManage: boolean };
 
 export type WarehouseOrderPhase =

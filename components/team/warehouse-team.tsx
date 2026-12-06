@@ -3,6 +3,7 @@
 import { ClipboardCheck, ListChecks, Package, Undo2, UsersRound } from "lucide-react";
 import { useDeferredValue, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
+import { OrderListSummary } from "@/components/orders/order-list-summary";
 import type { WarehouseBatchSummary, WarehouseOrder, WarehousePage, WarehouseStockLine } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { useSelectedWarehouseTeam, useTeamWarehouseQuery } from "./warehouse-data";
 import { WarehouseLeadActions, type LeadAction, type WarehouseMember } from "./warehouse-lead-actions";
@@ -178,6 +179,7 @@ function LeadOrdersQueue({ teamId, recovery, onOpen, onAction }: { teamId: strin
                     </select>
                 </label>
             </div>
+            <OrderListSummary data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
             {members.isError && <WarehouseMessage onRetry={() => void members.refetch()}>Chưa tải được bộ lọc TNV.</WarehouseMessage>}
             {orders.isPending && <WarehouseMessage busy>Đang tải danh sách đơn…</WarehouseMessage>}
             {orders.isError && <WarehouseMessage onRetry={() => void orders.refetch()}>Chưa tải được danh sách đơn.</WarehouseMessage>}

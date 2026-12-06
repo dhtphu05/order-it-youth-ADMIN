@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { OrderListSummary } from "@/components/orders/order-list-summary";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -494,6 +495,8 @@ export function AdminOrders() {
             Đang đồng bộ dữ liệu…
           </p>
         )}
+
+        <OrderListSummary data={ordersData} loading={isLoading} refreshing={isFetching || isPlaceholderData} error={isError} />
 
         <div className="surface overflow-hidden border border-border">
           <AdminOrderMobileList

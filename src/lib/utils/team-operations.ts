@@ -58,6 +58,7 @@ export function getFulfillmentContext(fulfillmentType?: string) {
 export interface ShipmentPage {
     data: OperationalOrder[];
     total: number;
+    totalAmountVnd?: number | null;
     page: number;
     limit: number;
 }
@@ -68,6 +69,7 @@ type RawShipmentOrder = Omit<Partial<OperationalOrder>, 'items'> & {
 
 interface ShipmentResponse {
     total: number;
+    totalAmountVnd?: number | null;
     page: number;
     limit: number;
     data: Array<RawShipmentOrder & ShipmentInfo & { order?: RawShipmentOrder }>;
@@ -76,6 +78,7 @@ interface ShipmentResponse {
 export function normalizeShipmentPage(response: ShipmentResponse): ShipmentPage {
     return {
         total: response.total,
+        totalAmountVnd: response.totalAmountVnd,
         page: response.page,
         limit: response.limit,
         data: response.data.map((entry) => {

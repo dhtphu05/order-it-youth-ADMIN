@@ -53,6 +53,7 @@ export type AdminOrder = Omit<OrderResponseDto, "items" | "team"> & {
 export type AdminOrdersListResponse = {
   data: AdminOrder[];
   total: number;
+  totalAmountVnd?: number | null;
   page: number;
   limit: number;
 };

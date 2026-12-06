@@ -5,6 +5,7 @@ import { useDeferredValue, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
+import { OrderListSummary } from "@/components/orders/order-list-summary";
 import { CASH_ORDER_REMINDER, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -93,6 +94,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                     <WarehouseSearch value={query} onChange={value => { setQuery(value); setPage(1); }} />
                 </div>
             </div>
+            <OrderListSummary data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
             <p role="status" aria-live="polite" className={cn("text-sm font-medium text-emerald-800", !message && "sr-only")}>{message}</p>
             {orders.isPending && <WarehouseMessage busy>Đang tải đơn hàng…</WarehouseMessage>}
             {orders.isError && <WarehouseMessage onRetry={() => void orders.refetch()}>Chưa tải được danh sách đơn.</WarehouseMessage>}

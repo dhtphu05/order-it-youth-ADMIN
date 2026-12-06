@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { CashOrderBadge } from '@/components/orders/cash-order-badge';
 import { OrderPaymentQr } from '@/components/orders/order-payment-qr';
+import { OrderListSummary } from '@/components/orders/order-list-summary';
 import { getFulfillmentLabel } from '@/src/lib/order-payment-copy';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTeamOrdersList, type TeamOrder } from '@/src/lib/hooks/useTeamOrders';
@@ -103,6 +104,8 @@ export default function TeamOrdersPage() {
                 </form>
                 {hasFilters && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600"><span>{q ? `Kết quả cho “${q}”` : 'Đang áp dụng bộ lọc'}</span><Button variant="ghost" className="min-h-11 text-primary" onClick={clearFilters}>Xóa bộ lọc</Button></div>}
             </section>
+
+            <OrderListSummary data={listQuery.data} loading={listQuery.isLoading} refreshing={listQuery.isFetching} error={listQuery.isError} />
 
             <section aria-labelledby="team-orders-heading" aria-busy={listQuery.isFetching} className="min-w-0 lg:overflow-hidden lg:rounded-[24px] lg:bg-white lg:shadow-[var(--shadow-surface)]">
                 <div className="hidden flex-wrap items-center justify-between gap-2 px-6 py-5 lg:flex">

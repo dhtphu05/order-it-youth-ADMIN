@@ -191,14 +191,14 @@ describe("admin order lifecycle", () => {
     render(<AdminOrders />);
     const summary = screen.getByRole("region", { name: "Tổng quan danh sách đơn" });
     expect(summary).toHaveTextContent("Tổng số đơn");
-    expect(summary).toHaveTextContent(/\b30\b/);
+    expect(within(summary).getByText(/^30$/)).toBeVisible();
     expect(summary).toHaveTextContent("Tổng tiền");
     expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
     expect(summary).not.toHaveTextContent(/30[.\s]000/);
     fireEvent.click(screen.getByRole("button", { name: "Sau" }));
     expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
     expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
-    expect(summary).toHaveTextContent(/\b30\b/);
+    expect(within(summary).getByText(/^30$/)).toBeVisible();
   });
 
   it.each(["CASH", "TRANSFER"])("updates the summary for %s and restores totals when clearing the method", (method) => {
@@ -208,12 +208,12 @@ describe("admin order lifecycle", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" }), { target: { value: method } });
     const summary = screen.getByRole("region", { name: "Tổng quan danh sách đơn" });
     expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ paymentMethod: method, page: 1 }));
-    expect(summary).toHaveTextContent(/\b8\b/);
+    expect(within(summary).getByText(/^8$/)).toBeVisible();
     expect(summary).toHaveTextContent(/990[.\s]000/);
     state.total = 30;
     state.totalAmountVnd = 9750000;
     fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc phương thức thanh toán" }));
-    expect(summary).toHaveTextContent(/\b30\b/);
+    expect(within(summary).getByText(/^30$/)).toBeVisible();
     expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
   });
 
@@ -229,7 +229,7 @@ describe("admin order lifecycle", () => {
     state.totalAmountVnd = amount;
     render(<AdminOrders />);
     const summary = screen.getByRole("region", { name: "Tổng quan danh sách đơn" });
-    expect(summary).toHaveTextContent(/\b30\b/);
+    expect(within(summary).getByText(/^30$/)).toBeVisible();
     expect(within(summary).queryByText(/^0\s*[đ₫]$/)).not.toBeInTheDocument();
     expect(summary).not.toHaveTextContent(/30[.\s]000/);
   });

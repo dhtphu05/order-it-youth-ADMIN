@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { OrderItems } from '@/components/orders/order-items';
 import { OrderPaymentQr } from '@/components/orders/order-payment-qr';
+import { OrderListSummary } from '@/components/orders/order-list-summary';
 import { OrderPaymentMethodControl } from '@/components/orders/order-payment-method-control';
 import { CashOrderBadge } from '@/components/orders/cash-order-badge';
 import { CASH_ORDER_REMINDER, getDeliveryAddress, shouldShowCashReminder } from '@/src/lib/order-payment-copy';
@@ -167,6 +168,7 @@ export function ShipperOrdersList() {
             </form>
             {hasFilters && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500"><span>Đang lọc{q ? `: “${q}”` : ''}{status ? ` · ${statusLabel(status)}` : ''}{paymentMethod ? ` · ${paymentMethod === 'CASH' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản'}` : ''}</span><Button type="button" variant="ghost" className="min-h-11 text-primary" onClick={resetFilters}>Xóa bộ lọc</Button></div>}
 
+            <OrderListSummary data={query.data} loading={query.isLoading} refreshing={query.isFetching} error={query.isError} />
             {notice && <div role="status" className="flex items-start gap-2 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
             <div id="shipment-panel" aria-labelledby={`shipment-tab-${tab}`} aria-busy={query.isFetching}>
                 {query.isError ? <div role="alert" className="surface p-8 text-center"><AlertCircle className="mx-auto mb-3 h-8 w-8 text-red-500" /><p className="font-medium text-slate-900">Chưa tải được danh sách đơn phụ trách</p><p className="mt-2 text-sm text-slate-600">Kiểm tra kết nối rồi thử lại. Dữ liệu chưa được cập nhật.</p><Button variant="outline" className="mt-4 min-h-11" onClick={() => void query.refetch()}>Thử lại</Button></div>
