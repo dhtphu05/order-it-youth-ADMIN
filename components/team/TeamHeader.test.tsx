@@ -61,6 +61,7 @@ describe('staff team navigation', () => {
     it.each([
         { pathname: '/team/my-orders', label: 'Đơn của tôi' },
         { pathname: '/team/orders', label: 'Đơn của đội' },
+        { pathname: '/team/warehouse', label: 'Kho đội' },
     ])('keeps the team lead destinations in the compact mobile navigation for $pathname', ({ pathname, label }) => {
         state.isLead = true;
         state.pathname = pathname;

@@ -1,19 +1,22 @@
 "use client";
 
 import * as Tabs from "@radix-ui/react-tabs";
-import { ClipboardCheck, ListChecks, Package, Truck } from "lucide-react";
+import { ChevronRight, ClipboardCheck, ListChecks, Package, SlidersHorizontal, Truck } from "lucide-react";
 import { useDeferredValue, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { toast } from "@/components/ui/use-toast";
 import { OrderListSummary } from "@/components/orders/order-list-summary";
-import type { WarehouseBatchSummary, WarehouseOrder, WarehousePage, WarehouseStockLine } from "@/src/lib/hooks/useWarehouseTeamFlow";
+import type { WarehouseOrder, WarehousePage, WarehouseStockLine } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { useSelectedWarehouseTeam, useTeamWarehouseQuery } from "./warehouse-data";
 import { WarehouseLeadActions, type LeadAction, type WarehouseMember } from "./warehouse-lead-actions";
-import { LeadBatchList, WarehouseBatchDetails } from "./warehouse-lead-batches";
+import { WarehouseBatchWorkspace } from "./warehouse-lead-batches";
 import { LeadOrderDetails, LeadOrderRows } from "./warehouse-lead-orders";
 import { OrderPreparation } from "./order-preparation";
 import { StockOrdersDetails, TeamStockOverview, TeamStockTable } from "./warehouse-lead-stock";
 import {
-    useCheckWarehousePage, useWarehouseTrigger, warehouseField, WarehouseHeading, WarehouseMessage,
+    useCheckWarehousePage, useWarehouseTrigger, warehouseField, WarehouseMessage,
     WarehousePager, WarehouseSearch, WarehouseTeamPicker,
 } from "./warehouse-shared";
 
@@ -27,14 +30,16 @@ export function TeamWarehouse() {
     const { access, teams, selected, setTeamId } = useSelectedWarehouseTeam(true);
 
     return (
-        <div className="min-w-0 space-y-5">
-            <WarehouseHeading
-                title="Kho đội"
-                description="Chuẩn bị đơn của đội, xác nhận bàn giao đủ hàng và theo dõi kết quả giao khách."
-                icon={<Package />}
-            >
+        <div className="min-w-0 space-y-4 sm:space-y-5">
+            <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex" aria-hidden="true">
+                        <Package className="size-5" />
+                    </span>
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Kho đội</h1>
+                </div>
                 {selected && <WarehouseTeamPicker teams={teams} value={selected.id} onChange={setTeamId} />}
-            </WarehouseHeading>
+            </header>
             {access.isPending && <WarehouseMessage busy>Đang tải quyền truy cập…</WarehouseMessage>}
             {access.isError && <WarehouseMessage onRetry={() => void access.refetch()}>Chưa tải được quyền truy cập.</WarehouseMessage>}
             {access.isSuccess && !selected && <WarehouseMessage>Kho đội dành cho trưởng nhóm đang phụ trách một đội bán hàng.</WarehouseMessage>}
@@ -47,11 +52,9 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
     const [tab, setTab] = useState("batches");
     const [scope, setScope] = useState("all");
     const trackingTab = useRef<HTMLButtonElement>(null);
-    const [batch, setBatch] = useState<WarehouseBatchSummary | null>(null);
     const [variantId, setVariantId] = useState<string | null>(null);
     const [order, setOrder] = useState<WarehouseOrder | null>(null);
     const [active, setActive] = useState<LeadAction | null>(null);
-    const [message, setMessage] = useState("");
     const openDetail = useWarehouseTrigger();
     const openOrder = useWarehouseTrigger();
     const openAction = useWarehouseTrigger();
@@ -60,7 +63,6 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
 
     const selectOrder = (value: WarehouseOrder) => { openOrder.remember(); setOrder(value); };
     const selectAction = (value: LeadAction) => { openAction.remember(); setActive(value); };
-    const selectBatch = (value: WarehouseBatchSummary) => { openDetail.remember(); setBatch(value); };
     const selectStock = (value: WarehouseStockLine) => { openDetail.remember(); setVariantId(value.variantId); };
 
     function openRecovery() {
@@ -78,65 +80,49 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
                             key={id}
                             value={id}
                             ref={id === "tracking" ? trackingTab : undefined}
-                            className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-t-lg border-b-2 border-transparent px-1.5 py-2 text-center text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary sm:gap-2 sm:px-3"
+                            className="flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-t-xl border-b-2 border-transparent px-1 py-2 text-center text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary sm:gap-2 sm:px-3 sm:text-sm"
                         >
                             <Icon className="size-4 shrink-0" aria-hidden="true" />{title}
                         </Tabs.Trigger>
                     ))}
                 </Tabs.List>
 
-                <p role="status" aria-live="polite" className={cn("mt-4 rounded-xl border border-emerald-700/20 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-300", !message && "sr-only")}>{message}</p>
-
                 <Tabs.Content value="preparation" className="min-w-0 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                     <OrderPreparation key={teamId} teamId={teamId} teamName={teamName} />
                 </Tabs.Content>
-                <Tabs.Content value="batches" className="min-w-0 space-y-6 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:gap-5">
-                        <section aria-labelledby="warehouse-batches-heading" className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
-                            <div className="border-b border-border px-4 py-4 sm:px-5">
-                                <h2 id="warehouse-batches-heading" className="text-base font-semibold">Đợt bàn giao</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">Mở đợt để kiểm món và bàn giao cho TNV.</p>
-                            </div>
-                            <div className="p-3 sm:p-4">
-                                <LeadBatchList teamId={teamId} onOpen={selectBatch} />
-                            </div>
-                        </section>
-                        <section aria-labelledby="warehouse-stock-heading" className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
-                            <div className="border-b border-border px-4 py-4 sm:px-5">
-                                <h2 id="warehouse-stock-heading" className="text-base font-semibold">Tồn kho đội</h2>
-                            </div>
-                            {stock.isPending && <div className="p-3"><WarehouseMessage busy>Đang tải tồn kho đội…</WarehouseMessage></div>}
-                            {stock.isError && <div className="p-3"><WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage></div>}
-                            {stock.data && <TeamStockOverview lines={stock.data.data} onOpenRecovery={openRecovery} />}
-                        </section>
-                    </div>
+                <Tabs.Content value="batches" className="min-w-0 space-y-4 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:space-y-5">
+                    <section aria-labelledby="warehouse-stock-heading" className="grid min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-5 lg:px-5">
+                        <h2 id="warehouse-stock-heading" className="text-base font-semibold">Tồn kho đội</h2>
+                        {stock.isPending && <WarehouseMessage busy>Đang tải tồn kho đội…</WarehouseMessage>}
+                        {stock.isError && <WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage>}
+                        {stock.data && (
+                            <>
+                                <TeamStockOverview lines={stock.data.data} onOpenRecovery={openRecovery} />
+                                <a href="#stock-table-heading" className="inline-flex min-h-11 w-fit items-center gap-1 rounded-lg text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                                    Tồn theo món <ChevronRight className="size-4" aria-hidden="true" />
+                                </a>
+                            </>
+                        )}
+                    </section>
+                    <WarehouseBatchWorkspace teamId={teamId} onOpenOrder={selectOrder} onAction={selectAction} />
                     {stock.data && (
                         <section aria-labelledby="stock-table-heading" className="min-w-0 space-y-3 border-t border-border pt-5">
-                            <h2 id="stock-table-heading" className="text-base font-semibold">Tồn theo món</h2>
+                            <h2 id="stock-table-heading" className="scroll-mt-24 text-base font-semibold">Tồn theo món</h2>
                             <TeamStockTable lines={stock.data.data} onOpen={selectStock} />
                         </section>
                     )}
                 </Tabs.Content>
                 <Tabs.Content value="tracking" className="min-w-0 space-y-4 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                    <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-                        <div className="min-w-0">
-                            <h2 className="text-base font-semibold">{scope === "recovery" ? "Thu hồi hàng" : "Theo dõi giao hàng"}</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {scope === "recovery" ? "Kiểm tra và ghi nhận hàng nhận lại từ TNV." : "Xem ai đang giữ hàng và tiến độ giao của từng đơn."}
-                            </p>
+                    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">{scope === "recovery" ? "Thu hồi hàng" : "Theo dõi giao hàng"}</h2>
+                        <div role="group" aria-label="Phạm vi xử lý" className="grid grid-cols-2 rounded-xl border border-border bg-card p-0.5 sm:min-w-64">
+                            <Button type="button" size="sm" variant={scope === "all" ? "secondary" : "ghost"} aria-pressed={scope === "all"} onClick={() => setScope("all")}>Tất cả đơn</Button>
+                            <Button type="button" size="sm" variant={scope === "recovery" ? "secondary" : "ghost"} aria-pressed={scope === "recovery"} onClick={() => setScope("recovery")}>Chờ thu hồi</Button>
                         </div>
-                        <label className="grid min-w-0 gap-1 text-sm font-medium sm:w-48">
-                            Phạm vi xử lý
-                            <select className={warehouseField} value={scope} onChange={event => setScope(event.target.value)}>
-                                <option value="all">Tất cả đơn</option>
-                                <option value="recovery">Chờ thu hồi</option>
-                            </select>
-                        </label>
                     </div>
                     <LeadOrdersQueue key={scope} teamId={teamId} recovery={scope === "recovery"} onOpen={selectOrder} onAction={selectAction} />
                 </Tabs.Content>
             </Tabs.Root>
-            {batch && <WarehouseBatchDetails key={batch.id} batch={batch} teamId={teamId} returnFocus={openDetail.returnFocus} onClose={() => setBatch(null)} onOpenOrder={selectOrder} onAction={selectAction} />}
             {stockLine && <StockOrdersDetails key={stockLine.variantId} line={stockLine} teamId={teamId} returnFocus={openDetail.returnFocus} onClose={() => setVariantId(null)} onOpenOrder={selectOrder} onAction={selectAction} />}
             {order && <LeadOrderDetails order={order} teamId={teamId} returnFocus={openOrder.returnFocus} onClose={() => setOrder(null)} onAction={selectAction} />}
             {active && <WarehouseLeadActions
@@ -144,7 +130,11 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
                 teamId={teamId}
                 returnFocus={openAction.returnFocus}
                 onClose={() => setActive(null)}
-                onSuccess={result => { setActive(null); setOrder(null); setMessage(result); }}
+                onSuccess={title => {
+                    setActive(null);
+                    setOrder(null);
+                    toast({ variant: "success", title });
+                }}
             />}
         </div>
     );
@@ -175,42 +165,69 @@ function LeadOrdersQueue({ teamId, recovery, onOpen, onAction }: { teamId: strin
     }, true);
     useCheckWarehousePage(page, orders.data?.total, ordersPageSize, setPage);
 
+    const filters = (
+        <>
+            <label className="min-w-0 space-y-1">
+                <span className="text-xs font-medium lg:sr-only">Lọc theo TNV</span>
+                <select className={cn(warehouseField, "bg-card")} value={volunteerId} onChange={event => { setVolunteer(event.target.value); setPage(1); }}>
+                    <option value="">Tất cả TNV</option>
+                    {members.data?.data.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+                </select>
+            </label>
+            {!recovery && (
+                <label className="min-w-0 space-y-1">
+                    <span className="text-xs font-medium lg:sr-only">Lọc theo bàn giao hàng</span>
+                    <select className={cn(warehouseField, "bg-card")} value={phase} onChange={event => { setPhase(event.target.value); setPage(1); }}>
+                        <option value="">Tất cả bàn giao</option>
+                        {leadPhases.map(value => <option key={value.id} value={value.id}>{value.title}</option>)}
+                    </select>
+                </label>
+            )}
+            <label className="min-w-0 space-y-1">
+                <span className="text-xs font-medium lg:sr-only">Phương thức thanh toán</span>
+                <select className={cn(warehouseField, "bg-card")} value={paymentMethod} onChange={event => { setPaymentMethod(event.target.value); setPage(1); }}>
+                    <option value="">Tất cả phương thức</option>
+                    <option value="CASH">Thanh toán khi nhận hàng</option>
+                    <option value="TRANSFER">Chuyển khoản</option>
+                </select>
+            </label>
+        </>
+    );
+    const filterCount = [volunteerId, phase, paymentMethod].filter(Boolean).length;
+
     return (
         <>
-            <div className={cn("grid min-w-0 gap-2 sm:grid-cols-2", recovery ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,14rem)]" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_minmax(0,13rem)_minmax(0,14rem)]")}>
-                <WarehouseSearch value={query} onChange={value => { setQuery(value); setPage(1); }} />
-                <label className="min-w-0">
-                    <span className="sr-only">Lọc theo TNV</span>
-                    <select className={warehouseField} value={volunteerId} onChange={event => { setVolunteer(event.target.value); setPage(1); }}>
-                        <option value="">Tất cả TNV</option>
-                        {members.data?.data.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
-                    </select>
-                </label>
-                {!recovery && (
-                    <label className="min-w-0">
-                        <span className="sr-only">Lọc theo bàn giao hàng</span>
-                        <select className={warehouseField} value={phase} onChange={event => { setPhase(event.target.value); setPage(1); }}>
-                            <option value="">Tất cả bàn giao</option>
-                            {leadPhases.map(value => <option key={value.id} value={value.id}>{value.title}</option>)}
-                        </select>
-                    </label>
-                )}
-                <label className="min-w-0">
-                    <span className="sr-only">Phương thức thanh toán</span>
-                    <select className={warehouseField} value={paymentMethod} onChange={event => { setPaymentMethod(event.target.value); setPage(1); }}>
-                        <option value="">Tất cả phương thức</option>
-                        <option value="CASH">Thanh toán khi nhận hàng</option>
-                        <option value="TRANSFER">Chuyển khoản</option>
-                    </select>
-                </label>
+            <div className={cn(
+                "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 lg:gap-3",
+                recovery ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.15fr)]" : "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]",
+            )}>
+                <WarehouseSearch value={query} placeholder="Tìm mã đơn, tên khách" onChange={value => { setQuery(value); setPage(1); }} />
+                <div className="hidden lg:contents">{filters}</div>
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            type="button"
+                            variant={filterCount ? "secondary" : "outline"}
+                            className="border border-border shadow-none lg:hidden"
+                            aria-label="Lọc đơn theo dõi"
+                            aria-description={filterCount ? `${filterCount} bộ lọc đang áp dụng` : undefined}
+                        >
+                            <SlidersHorizontal aria-hidden="true" /> Lọc
+                            {filterCount > 0 && <span className="rounded-full bg-card px-1.5 text-xs tabular-nums" aria-hidden="true">{filterCount}</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" aria-label="Lọc đơn theo dõi" className="grid max-w-[calc(100vw-2rem)] gap-3 rounded-2xl lg:hidden">
+                        {filters}
+                    </PopoverContent>
+                </Popover>
             </div>
-            <OrderListSummary data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
+            <OrderListSummary variant="compact" data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
             {members.isError && <WarehouseMessage onRetry={() => void members.refetch()}>Chưa tải được bộ lọc TNV.</WarehouseMessage>}
             {orders.isPending && <WarehouseMessage busy>Đang tải danh sách đơn…</WarehouseMessage>}
             {orders.isError && <WarehouseMessage onRetry={() => void orders.refetch()}>Chưa tải được danh sách đơn.</WarehouseMessage>}
             {orders.isSuccess && !orders.data.data.length && <WarehouseMessage>{recovery ? "Không có đơn phù hợp cần thu hồi." : "Không có đơn phù hợp."}</WarehouseMessage>}
             {!!orders.data?.data.length && <LeadOrderRows orders={orders.data.data} onOpen={onOpen} onAction={onAction} />}
-            {orders.data && <WarehousePager page={page} total={orders.data.total} limit={ordersPageSize} onChange={setPage} />}
+            {orders.data && <WarehousePager numbered busy={orders.isFetching} page={page} total={orders.data.total} limit={ordersPageSize} onChange={setPage} />}
         </>
     );
 }

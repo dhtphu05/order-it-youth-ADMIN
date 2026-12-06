@@ -19,7 +19,7 @@ export function TeamHeader() {
     const access = useTeamWarehouseAccess(user?.role === 'STAFF');
     if (!user) return null;
 
-    const compact = pathname === '/team/my-orders' || pathname === '/team/orders';
+    const compact = pathname === '/team/my-orders' || pathname === '/team/orders' || pathname === '/team/warehouse';
     const isLead = access.data?.teams.some(team => team.canManage) ?? false;
     const role = user.role === 'ADMIN' ? 'Quản trị viên' : isLead ? 'Trưởng nhóm' : 'Nhân viên đội';
     const links = [

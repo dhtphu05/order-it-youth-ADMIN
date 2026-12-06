@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WarehouseBatchDetail, WarehouseOrder } from "@/src/lib/hooks/useWarehouseTeamFlow";
-import { WarehouseBatchDetails } from "./warehouse-lead-batches";
+import { WarehouseBatchWorkspace } from "./warehouse-lead-batches";
+import { WarehouseHandoverItems } from "./warehouse-handover-items";
 
 const network = vi.hoisted(() => vi.fn());
 vi.mock("@/src/lib/hooks/useWarehouseTeamFlow", () => ({ warehouseRequest: network }));
@@ -45,28 +46,66 @@ const batch: WarehouseBatchDetail = {
             ...firstOrder, id: "order-4", code: "ORD-004",
             items: [{ ...tea, quantity: 11, leaderHeld: 2 }],
         },
+        {
+            ...firstOrder, id: "another-order", code: "OUT-001", batchId: "batch-2",
+            items: [{ ...tea, quantity: 4, leaderHeld: 4 }],
+        },
     ],
 };
 
-function openBatch() {
+const otherBatch: WarehouseBatchDetail = {
+    ...batch, id: "batch-2", name: "Đợt chiều", totalOrders: 0, atLeader: 0, orders: [],
+};
+
+function renderWorkspace() {
     network.mockReset();
-    network.mockResolvedValue(batch);
+    network.mockImplementation(async ({ url }) => {
+        if (url.endsWith("/batches")) return { data: [batch, otherBatch], total: 2 };
+        if (url.endsWith("/batches/batch-1")) return batch;
+        if (url.endsWith("/batches/batch-2")) return otherBatch;
+        throw new Error(`Unexpected request: ${url}`);
+    });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const onAction = vi.fn();
     render(
         <QueryClientProvider client={client}>
-            <WarehouseBatchDetails teamId={batch.teamId} batch={batch}
-                onClose={vi.fn()} onOpenOrder={vi.fn()} onAction={onAction} returnFocus={{ current: null }} />
+            <WarehouseBatchWorkspace teamId={batch.teamId} onOpenOrder={vi.fn()} onAction={onAction} />
         </QueryClientProvider>,
     );
+    return onAction;
+}
+
+async function openBatch() {
+    const onAction = renderWorkspace();
+    fireEvent.click(await screen.findByRole("button", { name: "Xem đợt Đợt sáng" }));
     return onAction;
 }
 
 afterEach(cleanup);
 
 describe("warehouse handover by volunteer", () => {
+    it("loads details only for the selected batch, resets its filter and restores focus on back", async () => {
+        renderWorkspace();
+        const morning = await screen.findByRole("button", { name: "Xem đợt Đợt sáng" });
+        const afternoon = screen.getByRole("button", { name: "Xem đợt Đợt chiều" });
+        expect(network.mock.calls.map(([request]) => request.url)).toEqual(["/api/team/warehouse/batches"]);
+
+        fireEvent.click(morning);
+        const morningPanel = within(await screen.findByRole("region", { name: "Chi tiết đợt Đợt sáng" }));
+        const filter = await morningPanel.findByRole("combobox", { name: "Lọc đơn trong đợt" });
+        fireEvent.change(filter, { target: { value: "DELIVERED" } });
+        expect(filter).toHaveValue("DELIVERED");
+
+        fireEvent.click(afternoon);
+        const afternoonPanel = within(await screen.findByRole("region", { name: "Chi tiết đợt Đợt chiều" }));
+        expect(await afternoonPanel.findByRole("combobox", { name: "Lọc đơn trong đợt" })).toHaveValue("ALL");
+        fireEvent.click(afternoonPanel.getByRole("button", { name: "Danh sách đợt" }));
+        await waitFor(() => expect(afternoon).toHaveFocus());
+        expect(screen.queryByRole("region", { name: /Chi tiết đợt/ })).not.toBeInTheDocument();
+    });
+
     it("totals only that volunteer's fully held orders and shows catalog photographs", async () => {
-        const onAction = openBatch();
+        const onAction = await openBatch();
         const handover = within(await screen.findByRole("region", { name: "Bàn giao theo TNV" }));
         const open = handover.getByRole("button", { name: "Xem chi tiết Minh An" });
         expect(open).toHaveAttribute("aria-expanded", "false");
@@ -84,14 +123,15 @@ describe("warehouse handover by volunteer", () => {
         expect(onAction).not.toHaveBeenCalled();
         expect(network.mock.calls.every(([request]) => !request.method || request.method === "GET")).toBe(true);
 
-        fireEvent.click(handover.getByRole("button", { name: /Giao cả nhóm/ }));
+        fireEvent.click(handover.getByRole("button", { name: "Bàn giao 2 đơn cho Minh An" }));
         expect(onAction).toHaveBeenCalledWith(expect.objectContaining({
-            kind: "handover", suggestedVolunteer: "staff-1", orders: [batch.orders[0], batch.orders[1]],
+            kind: "handover", batchId: batch.id, batchName: batch.name, lockRecipient: true,
+            suggestedVolunteer: "staff-1", orders: [batch.orders[0], batch.orders[1]],
         }));
     });
 
     it("opens the same read-only summary for a volunteer with one eligible order", async () => {
-        const onAction = openBatch();
+        const onAction = await openBatch();
         const handover = within(await screen.findByRole("region", { name: "Bàn giao theo TNV" }));
         const previous = handover.getByRole("button", { name: "Xem chi tiết Minh An" });
         fireEvent.click(previous);
@@ -107,9 +147,22 @@ describe("warehouse handover by volunteer", () => {
         expect(within(summary).getByText("Trà đào")).toBeVisible();
         expect(within(summary).queryByText("Bánh gạo")).not.toBeInTheDocument();
         expect(onAction).not.toHaveBeenCalled();
+        fireEvent.click(handover.getByRole("button", { name: "Bàn giao 1 đơn cho Bảo Ngân" }));
+        expect(onAction).toHaveBeenCalledWith(expect.objectContaining({
+            kind: "handover", batchId: batch.id, batchName: batch.name, lockRecipient: true,
+            suggestedVolunteer: "staff-2", orders: [batch.orders[2]],
+        }));
 
         fireEvent.click(open);
         expect(handover.queryByRole("region", { name: "Tổng món cần bàn giao" })).not.toBeInTheDocument();
         expect(open).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("shows the held and required counts together beside an item photograph in confirmation", () => {
+        render(<WarehouseHandoverItems orders={[batch.orders[0], batch.orders[3]]} confirmation />);
+        const list = screen.getByRole("list", { name: "Món cần kiểm đếm" });
+        const teaRow = within(list).getByText("Trà đào").closest("li")!;
+        expect(within(teaRow).getByText("4/13")).toBeVisible();
+        expect(within(teaRow).getByRole("img", { name: "Trà đào" })).toHaveAttribute("src", "/tea.webp");
     });
 });

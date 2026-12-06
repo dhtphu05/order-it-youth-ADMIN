@@ -20,43 +20,43 @@ export function TeamStockOverview({ lines, onOpenRecovery }: { lines: WarehouseS
     }), { atLeader: 0, available: 0, atVolunteer: 0, pendingRecovery: 0 });
 
     const metrics = [
-        { id: "atLeader", label: "Đang giữ cho đơn", icon: Package, tone: "text-primary" },
-        { id: "available", label: "Hàng dư dùng được", icon: PackageOpen, tone: "text-emerald-700 dark:text-emerald-300" },
+        { id: "atLeader", label: "Giữ cho đơn", icon: Package, tone: "text-primary" },
+        { id: "available", label: "Dư dùng được", icon: PackageOpen, tone: "text-emerald-700 dark:text-emerald-300" },
         { id: "atVolunteer", label: "TNV đang giữ", icon: UsersRound, tone: "text-sky-800 dark:text-sky-300" },
         { id: "pendingRecovery", label: "Chờ thu hồi", icon: Undo2, tone: "text-amber-800 dark:text-amber-300" },
     ] as const;
 
-    const row = "grid min-h-12 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-2 px-4 py-2 text-left sm:px-5";
+    const metric = "flex min-h-12 w-full min-w-0 flex-col items-start justify-center gap-0.5 px-2 py-1 text-left sm:px-3";
 
     return (
-        <ul aria-label="Số món đội đang giữ" className="divide-y divide-border">
+        <ul aria-label="Số món đội đang giữ" className="grid min-w-0 grid-cols-2 gap-y-2 lg:grid-cols-4 lg:divide-x lg:divide-border lg:border-x lg:border-border">
             {metrics.map(({ id, label, icon: Icon, tone }) => {
                 const count = totals[id].toLocaleString("vi-VN");
                 const content = (
                     <>
-                        <span className={cn("flex min-w-0 items-center gap-2 text-sm font-medium", tone)}>
-                            <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span className="flex min-w-0 items-center gap-1.5 text-xs leading-5 text-muted-foreground">
+                            <Icon className={cn("size-3.5 shrink-0", tone)} aria-hidden="true" />
                             <span className="min-w-0 break-words">{label}</span>
                         </span>
-                        <span className="shrink-0 text-sm font-semibold tabular-nums">
+                        <span className="flex items-center gap-1 text-base font-semibold tabular-nums">
                             {count} <span className="text-xs font-normal text-muted-foreground">món</span>
+                            {id === "pendingRecovery" && <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />}
                         </span>
                     </>
                 );
 
                 return (
-                    <li key={id}>
+                    <li className="min-w-0" key={id}>
                         {id === "pendingRecovery" ? (
                             <button
                                 type="button"
                                 aria-label={`${label} ${count} món`}
-                                className={cn(row, "hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")}
+                                className={cn(metric, "rounded-lg hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")}
                                 onClick={onOpenRecovery}
                             >
                                 {content}
-                                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                             </button>
-                        ) : <div className={row}>{content}</div>}
+                        ) : <div className={metric}>{content}</div>}
                     </li>
                 );
             })}
@@ -64,7 +64,6 @@ export function TeamStockOverview({ lines, onOpenRecovery }: { lines: WarehouseS
     );
 }
 
-const stockGrid = "md:grid md:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,.6fr))_3rem] md:items-center";
 const stockColumns = [
     ["atLeader", "Giữ cho đơn"],
     ["available", "Dư dùng được"],
@@ -75,28 +74,65 @@ const stockColumns = [
 
 export function TeamStockTable({ lines, onOpen }: { lines: WarehouseStockLine[]; onOpen: (line: WarehouseStockLine) => void }) {
     if (!lines.length) return <WarehouseMessage>Đội chưa có món đang giữ.</WarehouseMessage>;
+
     return (
-        <div className="min-w-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-card">
-            <div className={cn("hidden border-b border-border bg-muted/70 text-xs font-semibold text-muted-foreground md:[&>*]:p-3", stockGrid)} aria-hidden="true">
-                <span>Món / SKU</span>
-                {stockColumns.map(([key, label]) => <span key={key} className="text-right">{label}</span>)}
-                <span />
-            </div>
-            <ul className="grid min-w-0 gap-2 md:gap-0 md:divide-y md:divide-border">
+        <>
+            <ul className="grid min-w-0 gap-2 lg:hidden">
                 {lines.map(line => (
                     <li key={line.variantId}>
                         <button
-                            className={cn(warehousePanel, "grid w-full grid-cols-2 gap-2 px-3 py-3 text-left hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:gap-0 md:rounded-none md:border-0 md:p-0 md:[&>*]:h-full md:[&>*]:border-r md:[&>*]:border-border md:[&>*]:p-3 md:[&>*:last-child]:border-r-0", stockGrid)}
+                            type="button"
+                            className={cn(warehousePanel, "grid w-full grid-cols-2 gap-2 px-4 py-3 text-left hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring")}
+                            aria-label={`Xem tồn món ${line.name}`}
                             onClick={() => onOpen(line)}
                         >
-                            <span className="col-span-2 min-w-0 md:col-span-1"><span className="block break-words text-sm font-semibold">{line.name}</span><span className="block break-all text-xs text-muted-foreground">{line.sku}</span></span>
-                            {stockColumns.map(([key, label]) => <span className="text-sm font-semibold tabular-nums md:text-right" key={key}><span className="block text-xs font-medium text-muted-foreground md:sr-only">{label}</span>{line[key].toLocaleString("vi-VN")}</span>)}
-                            <span className="flex items-center justify-end text-primary"><ChevronRight className="size-4" aria-hidden="true" /><span className="sr-only">Xem các đơn liên quan</span></span>
+                            <span className="col-span-2 flex min-w-0 items-start justify-between gap-2">
+                                <span className="min-w-0"><span className="block break-words text-sm font-semibold">{line.name}</span><span className="block break-all text-xs text-muted-foreground">{line.sku}</span></span>
+                                <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                            </span>
+                            {stockColumns.map(([key, label]) => (
+                                <span className="text-sm font-semibold tabular-nums" key={key}><span className="block text-xs font-medium text-muted-foreground">{label}</span>{line[key].toLocaleString("vi-VN")}</span>
+                            ))}
                         </button>
                     </li>
                 ))}
             </ul>
-        </div>
+            <div className="hidden overflow-hidden rounded-2xl border border-border bg-card lg:block">
+                <table className="w-full table-fixed border-collapse text-sm [&_td]:px-3 [&_td]:py-2 [&_th]:px-3">
+                    <caption className="sr-only">Số lượng tồn theo món</caption>
+                    <colgroup>
+                        <col className="w-[30%]" />
+                        {stockColumns.map(([key]) => <col key={key} className="w-[12%]" />)}
+                        <col className="w-[10%]" />
+                    </colgroup>
+                    <thead className="border-b border-border bg-muted/55 text-xs text-muted-foreground">
+                        <tr>
+                            <th scope="col" className="py-3 text-left font-semibold">Món / SKU</th>
+                            {stockColumns.map(([key, label]) => <th key={key} scope="col" className="py-3 text-right font-semibold">{label}</th>)}
+                            <th scope="col" className="py-3 text-right font-semibold">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {lines.map(line => (
+                            <tr key={line.variantId} className="border-b border-border/75 last:border-b-0 hover:bg-muted/25 focus-within:bg-muted/25">
+                                <td><p className="break-words text-sm font-semibold">{line.name}</p><p className="break-words text-xs text-muted-foreground">{line.sku}</p></td>
+                                {stockColumns.map(([key]) => <td className="text-right font-medium tabular-nums" key={key}>{line[key].toLocaleString("vi-VN")}</td>)}
+                                <td className="text-right">
+                                    <button
+                                        type="button"
+                                        aria-label={`Xem tồn món ${line.name}`}
+                                        className="inline-flex min-h-11 items-center gap-0.5 rounded-lg text-xs font-semibold whitespace-nowrap text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                                        onClick={() => onOpen(line)}
+                                    >
+                                        Chi tiết <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </>
     );
 }
 
