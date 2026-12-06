@@ -131,6 +131,7 @@ describe("quick order form", () => {
     fireEvent.change(screen.getByLabelText("Phương thức thanh toán"), {
       target: { value: "MANUAL_TRANSFER" },
     });
+    expect(screen.getByText(/chuyển khoản trước khi nhận hàng/i)).toBeVisible();
     submit();
     await waitFor(() => expect(mocks.checkout).toHaveBeenCalled());
     expect(mocks.checkout.mock.calls[0][0].payload.payment_method).toBe(
