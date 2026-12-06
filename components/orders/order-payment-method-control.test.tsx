@@ -26,7 +26,7 @@ async function open() {
 }
 async function chooseCash() {
     const d = await open();
-    fireEvent.click(d.getByRole('radio', { name: 'Tiền mặt', exact: true }));
+    fireEvent.click(d.getByRole('radio', { name: 'Thanh toán khi nhận hàng', exact: true }));
     fireEvent.click(d.getByRole('button', { name: 'Tiếp tục' }));
     return dialog();
 }
@@ -45,6 +45,8 @@ describe('order payment method control', () => {
         setup();
         const d = await chooseCash();
         expect(d.getByText('Thao tác này chỉ sửa nhãn phương thức thanh toán.')).toBeVisible();
+        expect(d.getByText('Khách có thể thanh toán tiền mặt hoặc chuyển khoản khi nhận hàng.')).toBeVisible();
+        expect(d.queryByRole('radio', { name: 'Tiền mặt', exact: true })).not.toBeInTheDocument();
         expect(patches()).toHaveLength(0);
         fireEvent.click(d.getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -64,6 +66,7 @@ describe('order payment method control', () => {
         method = 'MANUAL_TRANSFER'; setup({ method: 'MANUAL_TRANSFER' });
         const d = await open();
         expect(d.getByRole('radio', { name: 'Chuyển khoản', exact: true })).toBeChecked();
+        expect(d.getByText('Thanh toán trước khi nhận hàng')).toBeVisible();
         expect(d.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
         fireEvent.click(d.getByRole('button', { name: 'Hủy' }));
         expect(patches()).toHaveLength(0);
@@ -104,7 +107,7 @@ describe('order payment method control', () => {
         setup(); const d = await chooseCash();
         fireEvent.click(d.getByRole('button', { name: 'Xác nhận cập nhật' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('Chưa lưu được phương thức');
-        expect(dialog().getByText(/Tiền mặt/)).toBeVisible();
+        expect(dialog().getByText(/Thanh toán khi nhận hàng/)).toBeVisible();
         fireEvent.click(dialog().getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         expect(patches()).toHaveLength(2);
@@ -134,11 +137,54 @@ describe('order payment method control', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('được cập nhật ở nơi khác');
         expect(dialog().getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
         expect(patches()).toHaveLength(1);
-        fireEvent.click(dialog().getByRole('radio', { name: 'Tiền mặt', exact: true }));
+        fireEvent.click(dialog().getByRole('radio', { name: 'Thanh toán khi nhận hàng', exact: true }));
         fireEvent.click(dialog().getByRole('button', { name: 'Tiếp tục' }));
         fireEvent.click(dialog().getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(patches()).toHaveLength(2));
         expect(patches()[1][0].data.expected_payment_method).toBe('MANUAL_TRANSFER');
+    });
+    it('does not restore an old confirmation when conflict refresh fails and permission lookup is retried', async () => {
+        let reads = 0;
+        let writes = 0;
+        io.request.mockImplementation(async config => {
+            if (config.method === 'PATCH') {
+                writes += 1;
+                if (writes === 1) { method = 'MANUAL_TRANSFER'; throw { response: { status: 409 } }; }
+                method = config.data.payment_method;
+            } else {
+                reads += 1;
+                if (reads === 2) throw new Error('Refresh failed');
+            }
+            return { payment_method: method, can_edit: true };
+        });
+        setup(); const d = await chooseCash();
+        fireEvent.click(d.getByRole('button', { name: 'Xác nhận cập nhật' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Thử lại quyền sửa' }));
+        await waitFor(() => expect(reads).toBe(3));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(patches()).toHaveLength(1);
+        const fresh = await open();
+        expect(fresh.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
+        fireEvent.click(fresh.getByRole('radio', { name: 'Thanh toán khi nhận hàng', exact: true }));
+        fireEvent.click(fresh.getByRole('button', { name: 'Tiếp tục' }));
+        fireEvent.click(dialog().getByRole('button', { name: 'Xác nhận cập nhật' }));
+        await waitFor(() => expect(patches()).toHaveLength(2));
+        expect(patches()[1][0].data.expected_payment_method).toBe('MANUAL_TRANSFER');
+    });
+    it.each([401, 403, 404])('rechecks permissions and removes stale editing after PATCH returns %s', async status => {
+        let denied = false;
+        io.request.mockImplementation(async config => {
+            if (config.method === 'PATCH') { denied = true; throw { response: { status } }; }
+            if (denied && status !== 403) throw { response: { status } };
+            return { payment_method: method, can_edit: !denied };
+        });
+        setup(); const d = await chooseCash();
+        fireEvent.click(d.getByRole('button', { name: 'Xác nhận cập nhật' }));
+        await waitFor(() => expect(io.request.mock.calls.filter(([config]) => config.method === 'GET')).toHaveLength(2));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(screen.queryByRole('button', { name: 'Sửa phương thức' })).not.toBeInTheDocument();
+        expect(patches()).toHaveLength(1);
+        expect(io.toast).not.toHaveBeenCalled();
     });
     it.each([['CANCELLED', 'PENDING'], ['FULFILLED', 'REFUNDED'], ['CREATED', 'FAILED']])('does not offer edits for %s/%s', async (orderStatus, paymentStatus) => {
         setup({ orderStatus, paymentStatus });
