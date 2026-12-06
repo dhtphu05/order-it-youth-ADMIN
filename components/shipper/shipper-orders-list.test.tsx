@@ -47,6 +47,30 @@ beforeEach(() => {
 });
 
 describe('shipper workflow', () => {
+    it('filters assigned orders by payment preference while keeping search and status', () => {
+        render(<ShipperOrdersList />);
+        fireEvent.change(screen.getByRole('textbox', { name: 'Tìm đơn hàng' }), { target: { value: 'OIY' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
+        fireEvent.change(screen.getByLabelText('Trạng thái xử lý'), { target: { value: 'DELIVERED' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'CASH' } });
+        expect(mocks.my).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: 'OIY', status: 'DELIVERED', paymentMethod: 'CASH' }), true);
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'TRANSFER' } });
+        expect(mocks.my).toHaveBeenLastCalledWith(expect.objectContaining({ paymentMethod: 'TRANSFER' }), true);
+        fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+        expect(mocks.my).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: undefined, status: undefined, paymentMethod: undefined }), true);
+    });
+
+    it('keeps the method filter when switching to unassigned orders and can clear an empty result', () => {
+        render(<ShipperOrdersList />);
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'CASH' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Đơn chưa nhận' }));
+        expect(mocks.unassigned).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, paymentMethod: 'CASH', status: undefined }), true);
+        expect(screen.getByText('Không có đơn khớp bộ lọc')).toBeVisible();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0]);
+        expect(mocks.unassigned).toHaveBeenLastCalledWith(expect.objectContaining({ paymentMethod: undefined }), true);
+    });
+
     it('keeps the cash label and QR in a delivered order without changing shipment state', () => {
         mocks.my.mockReturnValue(query([{ ...order, order_status: 'FULFILLED', payment_status: 'SUCCESS', shipment: { status: 'DELIVERED', assigned_user_id: 'shipper-1' } }]));
         render(<ShipperOrdersList />);

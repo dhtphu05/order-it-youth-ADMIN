@@ -33,6 +33,37 @@ describe('team list fulfillment status', () => {
     });
 });
 
+describe('team order payment preference filter', () => {
+    beforeEach(() => {
+        list.mockReset().mockReturnValue({ data: { data: [], total: 45, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0 });
+    });
+
+    it.each(['CASH', 'TRANSFER'])('sends %s with existing filters and resets pagination', (method) => {
+        render(<TeamOrdersPage />);
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm đơn hàng' }), { target: { value: 'KH-1' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Tìm đơn hàng' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
+        fireEvent.change(screen.getByLabelText('Thanh toán'), { target: { value: 'SUCCESS' } });
+        fireEvent.change(screen.getByLabelText('Hình thức nhận'), { target: { value: 'DELIVERY' } });
+        fireEvent.keyDown(screen.getByLabelText('Hình thức nhận'), { key: 'Escape' });
+        fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: method } });
+        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: 'KH-1', paymentStatus: 'SUCCESS', fulfillmentType: 'DELIVERY', paymentMethod: method }));
+    });
+
+    it('shows an active preference for an empty result and clears it', () => {
+        render(<TeamOrdersPage />);
+        fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'CASH' } });
+        fireEvent.keyDown(screen.getByLabelText('Phương thức thanh toán'), { key: 'Escape' });
+        expect(screen.getByText('Không có đơn phù hợp')).toBeVisible();
+        expect(screen.getByText('Đang áp dụng bộ lọc')).toBeVisible();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0]);
+        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, paymentMethod: undefined }));
+    });
+});
+
 function responsibilityOrder(shipment: TeamOrder['shipment']): TeamOrder {
     return {
         code: 'OIY-OWNER', full_name: 'Khách kiểm thử cột phụ trách', phone: '0901234567',

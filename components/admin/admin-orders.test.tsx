@@ -182,6 +182,57 @@ function openAction(name: string) {
 }
 
 describe("admin order lifecycle", () => {
+  it.each([
+    ["CASH", "Thanh toán khi nhận hàng"],
+    ["TRANSFER", "Chuyển khoản"],
+  ])("filters %s on the server while retaining search/status and resetting pagination", (method, label) => {
+    render(<AdminOrders />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm đơn theo mã, tên khách hoặc số điện thoại" }), { target: { value: "090" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc trạng thái thanh toán" }), { target: { value: "PENDING" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    const filter = screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" });
+    expect(within(filter).getByRole("option", { name: label })).toHaveValue(method);
+    fireEvent.change(filter, { target: { value: method } });
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: "090", paymentStatus: "PENDING", paymentMethod: method }));
+    expect(screen.getByRole("button", { name: "Bỏ lọc phương thức thanh toán" })).toHaveTextContent(label);
+  });
+
+  it("clears the active payment method without clearing search or payment status", () => {
+    render(<AdminOrders />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm đơn theo mã, tên khách hoặc số điện thoại" }), { target: { value: "Khách" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc trạng thái thanh toán" }), { target: { value: "SUCCESS" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" }), { target: { value: "CASH" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc phương thức thanh toán" }));
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: "Khách", paymentStatus: "SUCCESS", paymentMethod: undefined }));
+    expect(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" })).toHaveValue("all");
+    expect(screen.queryByRole("button", { name: "Bỏ lọc phương thức thanh toán" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the method filter available for deleted orders without restoring active status filters", () => {
+    render(<AdminOrders />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" }), { target: { value: "CASH" } });
+    fireEvent.click(screen.getByRole("button", { name: "Đã xóa" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" }), { target: { value: "TRANSFER" } });
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ visibility: "deleted", paymentStatus: undefined, paymentMethod: "TRANSFER", page: 1 }));
+    expect(screen.queryByRole("combobox", { name: "Lọc trạng thái thanh toán" })).not.toBeInTheDocument();
+  });
+
+  it("synchronizes only valid payment method navigation filters", async () => {
+    navigation.query = "q=093&paymentMethod=CASH";
+    const view = render(<AdminOrders />);
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ q: "093", paymentMethod: "CASH", page: 1 }));
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    navigation.query = "q=Thanh&paymentMethod=TRANSFER";
+    view.rerender(<AdminOrders />);
+    await waitFor(() => expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ q: "Thanh", paymentMethod: "TRANSFER", page: 1 })));
+    navigation.query = "q=Lan&paymentMethod=UNKNOWN";
+    view.rerender(<AdminOrders />);
+    await waitFor(() => expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ q: "Lan", paymentMethod: undefined, page: 1 })));
+    expect(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" })).toHaveValue("all");
+  });
+
   it("opens a cash row's QR without selecting or opening the admin order detail", () => {
     render(<AdminOrders />);
     const table = screen.getByRole("table");
