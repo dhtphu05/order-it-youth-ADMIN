@@ -116,6 +116,7 @@ describe("warehouse preparation and item sales", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
     const table = await screen.findByRole("table", { name: "Số lượng cần chuẩn bị" });
+    expect(screen.getByText(/Đơn đang giao và đã giao được tính ở Số lượng bán/)).toBeVisible();
     const tea = within(table).getByRole("row", { name: /Trà đào/ });
     expect(within(tea).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Trà đàoTRA-01", "9", "2", "7"]);
     fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách đặt hàng" }));

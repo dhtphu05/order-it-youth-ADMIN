@@ -274,7 +274,7 @@ export function AdminWarehousePreview({
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="warehouse-preview-title" className="text-lg font-bold">Xem trước gom đơn</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Xem nhu cầu theo món để chuẩn bị hàng cho các đơn chờ gom.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Chỉ tính đơn đủ điều kiện chờ gom. Đơn đang giao và đã giao được tính ở Số lượng bán.</p>
           {preview && <p className="mt-1 text-xs text-muted-foreground">Cập nhật lúc <time dateTime={preview.computedAt}>{updatedTime.format(new Date(preview.computedAt))}</time></p>}
         </div>
         <Button type="button" variant="outline" className="min-h-11" disabled={query.isFetching} onClick={refresh}>

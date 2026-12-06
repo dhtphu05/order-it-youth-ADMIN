@@ -45,6 +45,7 @@ const state = vi.hoisted(() => ({
   canDelete: true,
   deletedAt: null as string | null,
   staleDetail: false,
+  shipmentStatus: undefined as string | undefined,
 }));
 function makeOrder(): OrderListItem {
   return {
@@ -67,7 +68,7 @@ function makeOrder(): OrderListItem {
     note: "Gọi trước khi giao",
     created_at: "2026-12-01T08:00:00Z",
     team: { id: "team-id", code: "A", name: "Đội A" },
-    shipment: { assigned_name: "Nguyễn Lan" },
+    shipment: { assigned_name: "Nguyễn Lan", status: state.shipmentStatus },
     items: [{ title: "Áo gây quỹ", quantity: 2, unit_price_vnd: 15000, line_total_vnd: 30000 }],
   };
 }
@@ -156,6 +157,7 @@ beforeEach(() => {
     canDelete: true,
     deletedAt: null,
     staleDetail: false,
+    shipmentStatus: undefined,
   });
   for (const mutation of [
     mocks.payment,
@@ -434,6 +436,22 @@ describe("admin order lifecycle", () => {
 });
 
 describe("admin order lists", () => {
+  it.each([
+    ["IN_TRANSIT", "Đang giao"],
+    ["DELIVERED", "Đã giao"],
+  ])("uses the %s shipment label in order lists while keeping payment separate", (shipmentStatus, label) => {
+    state.shipmentStatus = shipmentStatus;
+    render(<AdminOrders />);
+
+    const table = screen.getByRole("table", { name: "Danh sách đơn hàng" });
+    const row = within(table).getByRole("row", { name: /IT001/ });
+    expect(within(row).getByText(label)).toBeVisible();
+    expect(within(row).getAllByText("Đã thanh toán")).toHaveLength(1);
+    const mobile = screen.getByRole("list", { name: "Danh sách đơn hàng" });
+    expect(within(mobile).getByText(label)).toBeVisible();
+    expect(within(mobile).getAllByText("Đã thanh toán")).toHaveLength(1);
+  });
+
   it("keeps total, payment, customer contact and detail access together on mobile", () => {
     render(<AdminOrders />);
     const list = screen.getByRole("list", { name: "Danh sách đơn hàng" });
