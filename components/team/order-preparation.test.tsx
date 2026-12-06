@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderPreparation } from "./order-preparation";
 
@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
     orders: vi.fn(), summary: vi.fn(), refreshOrders: vi.fn(), refreshSummary: vi.fn(), clipboard: vi.fn(),
     listLoading: false, listError: false, listFetching: false, total: 140,
     summaryLoading: false, summaryError: false, summaryFetching: false, unresolved: false, empty: false,
+    summaryCount: undefined as number | undefined,
 }));
 
 const item = { key: "variant:rice", name: "Bánh tráng Xì Lay vị cay", sku: "HIDDEN-SKU", quantity: 2, variantId: "rice", isUnresolvedCombo: false };
@@ -24,7 +25,7 @@ vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
 
 beforeEach(() => {
     vi.clearAllMocks();
-    Object.assign(state, { listLoading: false, listError: false, listFetching: false, total: 140, summaryLoading: false, summaryError: false, summaryFetching: false, unresolved: false, empty: false });
+    Object.assign(state, { listLoading: false, listError: false, listFetching: false, total: 140, summaryLoading: false, summaryError: false, summaryFetching: false, unresolved: false, empty: false, summaryCount: undefined });
     state.clipboard.mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: state.clipboard } });
     state.orders.mockImplementation((_team, _filters, page) => ({
@@ -32,9 +33,10 @@ beforeEach(() => {
         isPending: state.listLoading, isLoading: state.listLoading, isError: state.listError, isFetching: state.listFetching, isSuccess: !state.listLoading && !state.listError, refetch: state.refreshOrders,
     }));
     state.summary.mockImplementation((_team, _filters, selection) => {
-        const count = selection.mode === "ALL" ? state.total - selection.excludedOrderIds.length : selection.orderIds.length;
+        const selected = selection.mode === "ALL" ? state.total - selection.excludedOrderIds.length : selection.orderIds.length;
+        const count = state.summaryCount ?? selected;
         return {
-            data: count ? { orderCount: count, totalAmountVnd: count * 30000, totalQuantity: count * 2, productCount: 1, unresolvedComboCount: state.unresolved ? 1 : 0, items: [{ ...item, quantity: count * 2, isUnresolvedCombo: state.unresolved }] } : undefined,
+            data: selected ? { orderCount: count, totalAmountVnd: count * 30000, totalQuantity: count * 2, productCount: count ? 1 : 0, unresolvedComboCount: state.unresolved ? 1 : 0, items: count ? [{ ...item, quantity: count * 2, isUnresolvedCombo: state.unresolved }] : [] } : undefined,
             isPending: state.summaryLoading, isLoading: state.summaryLoading, isError: state.summaryError, isFetching: state.summaryFetching, isSuccess: !state.summaryLoading && !state.summaryError && count > 0, refetch: state.refreshSummary,
         };
     });
@@ -187,5 +189,53 @@ describe("team order preparation", () => {
         fireEvent.click(screen.getByRole("button", { name: "Làm mới dữ liệu" }));
         expect(state.refreshOrders).toHaveBeenCalledOnce();
         expect(state.refreshSummary).toHaveBeenCalledOnce();
+    });
+
+    it("returns to a valid page when refreshed orders no longer fill the current page", () => {
+        const view = render(<OrderPreparation teamId="team-a" />);
+        fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+        Object.assign(state, { total: 1, listFetching: true });
+        view.rerender(<OrderPreparation teamId="team-a" />);
+        expect(state.orders.mock.calls.at(-1)![2]).toBe(2);
+        state.listFetching = false;
+        view.rerender(<OrderPreparation teamId="team-a" />);
+        expect(state.orders.mock.calls.at(-1)![2]).toBe(1);
+        expect(screen.getByText("Trang 1/1 · 1 đơn")).toBeVisible();
+    });
+
+    it("does not export items for selected orders the server has since excluded", () => {
+        render(<OrderPreparation teamId="team-a" />);
+        choose("OIY-001");
+        state.summaryCount = 0;
+        fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn OIY-002" }));
+        expect(screen.getByText(/Các đơn đã chọn không còn phù hợp/)).toBeVisible();
+        expect(screen.getByRole("button", { name: "Sao chép danh sách" })).toBeDisabled();
+    });
+
+    it.each(["resolve", "reject"])("ignores outdated clipboard %s after the selected orders change", async (result) => {
+        let settle!: () => void;
+        state.clipboard.mockImplementationOnce(() => new Promise<void>((resolve, reject) => { settle = () => result === "resolve" ? resolve() : reject(new Error("denied")); }));
+        render(<OrderPreparation teamId="team-a" />);
+        choose("OIY-001");
+        fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách" }));
+        choose("OIY-002");
+        await act(async () => settle());
+        expect(screen.queryByText("Đã sao chép danh sách mặt hàng.")).not.toBeInTheDocument();
+        expect(screen.queryByText(/Chưa sao chép được danh sách/)).not.toBeInTheDocument();
+        expect(latestSelection().orderIds).toEqual(["001", "002"]);
+        expect(screen.getByRole("button", { name: "Sao chép danh sách" })).toBeEnabled();
+    });
+
+    it("ignores an old clipboard success while the selected summary is refreshing", async () => {
+        let settle!: () => void;
+        state.clipboard.mockImplementationOnce(() => new Promise<void>(resolve => { settle = resolve; }));
+        const view = render(<OrderPreparation teamId="team-a" />);
+        choose("OIY-001");
+        fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách" }));
+        state.summaryFetching = true;
+        view.rerender(<OrderPreparation teamId="team-a" />);
+        await act(async () => settle());
+        expect(screen.queryByText("Đã sao chép danh sách mặt hàng.")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Sao chép danh sách" })).toBeDisabled();
     });
 });
