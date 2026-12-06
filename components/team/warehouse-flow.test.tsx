@@ -48,7 +48,7 @@ beforeEach(() => {
         if (url.endsWith("/orders")) return Promise.resolve({ data: [{ ...mine, phase: "CANCELLED" }], total: 1 });
         if (url.endsWith("/batches")) return Promise.resolve({ data: [summary], total: 1 });
         if (url.endsWith("/batches/batch-1")) return Promise.resolve({
-            ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", items: [{ ...item, volunteerHeld: 0 }] }],
+            ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", items: [{ ...item, leaderHeld: 2, volunteerHeld: 0 }] }],
         });
         return Promise.reject(new Error("Unexpected request: " + url));
     });
@@ -301,7 +301,7 @@ describe("team custody workspace", () => {
         expect(network.mock.calls.some(([request]) => request.url.endsWith("/delivered"))).toBe(false);
     });
 
-    it("hands orders from an opened batch to a selected team member", async () => {
+    it("shows item quantities and confirms handing over all goods to a selected team member", async () => {
         renderWorkspace(<TeamWarehouse />);
         expect(network.mock.calls.some(([request]) => request.url.endsWith("/batches/batch-1"))).toBe(false);
         fireEvent.click(await screen.findByRole("button", { name: "Xem đợt Đợt sáng" }));
@@ -309,12 +309,61 @@ describe("team custody workspace", () => {
         fireEvent.click(await within(batch).findByRole("button", { name: "Bàn giao ORD-001" }));
         const dialog = screen.getByRole("dialog", { name: "Bàn giao cho TNV" });
         await within(dialog).findByRole("option", { name: "Minh An" });
+        const confirm = within(dialog).getByRole("button", { name: "Xác nhận bàn giao đủ hàng" });
+        const quantities = within(dialog).getByRole("list", { name: "Món cần kiểm đếm" });
+        expect(quantities).toHaveTextContent("Trà đào");
+        expect(quantities).toHaveTextContent("2/2");
+        expect(confirm).toBeDisabled();
         fireEvent.change(within(dialog).getByLabelText("TNV nhận hàng"), { target: { value: "staff-1" } });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận bàn giao" }));
+        fireEvent.click(confirm);
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/batches/batch-1/handover", method: "POST", params: { teamId: "team-1" },
             data: { orderIds: ["order-1"], volunteerId: "staff-1" },
         })));
+    });
+
+    it("keeps incomplete quantities from being handed over in a batch", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/batches/batch-1")
+            ? Promise.resolve({ ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", items: [{ ...item, leaderHeld: 1, volunteerHeld: 0 }] }] })
+            : respond(config));
+
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đợt Đợt sáng" }));
+        const batch = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
+        expect(await batch.findByText("Chưa đủ hàng để bàn giao")).toBeVisible();
+        expect(batch.queryByRole("button", { name: "Bàn giao ORD-001" })).not.toBeInTheDocument();
+        expect(network.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
+    });
+
+    it.each([
+        ["PENDING", "Hủy do khách bom", "Báo admin khách từ chối"],
+        ["SUCCESS", "Báo admin khách từ chối", "Hủy do khách bom"],
+    ])("shows failed delivery separately from %s payment and retained goods", async (paymentStatus, available, unavailable) => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/orders")
+            ? Promise.resolve({ data: [{
+                ...mine, batchId: "batch-1", deliveryStatus: "FAILED", paymentStatus,
+                deliveryAttempts: 2, deliveryFailedReason: "Khách hẹn ngày mai", deliveryFailedAt: "2026-12-05T09:00:00Z",
+            }], total: 1 })
+            : config.url.endsWith("/delivery-history")
+                ? Promise.resolve({ data: [] })
+                : respond(config));
+
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        const open = await screen.findByRole("button", { name: "Xem đơn ORD-001" });
+        const row = within(open.closest("li")!);
+        expect(row.getByText("Giao thất bại")).toBeVisible();
+        expect(row.getByText("2 lần giao thất bại")).toBeVisible();
+        expect(row.getByText("Minh An")).toBeVisible();
+        expect(row.getByText("2 món đang giữ")).toBeVisible();
+        fireEvent.click(open);
+        const detail = within(await screen.findByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Khách hẹn ngày mai")).toBeVisible();
+        expect(detail.getByRole("button", { name: available })).toBeVisible();
+        expect(detail.queryByRole("button", { name: unavailable })).not.toBeInTheDocument();
+        expect(detail.queryByRole("button", { name: "Giao lại" })).not.toBeInTheDocument();
     });
 
     it("does not let a team lead collect more than was held", async () => {
