@@ -64,6 +64,37 @@ describe('team order payment preference filter', () => {
     });
 });
 
+describe('filtered team order totals', () => {
+    function totalsQuery(extra = {}) {
+        return { data: { data: [responsibilityOrder(null)], total: 37, totalAmountVnd: 2450000, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0, ...extra };
+    }
+
+    it('uses totals of all server matches rather than the visible row and preserves them across pages', () => {
+        list.mockReturnValue(totalsQuery());
+        render(<TeamOrdersPage />);
+        const summary = screen.getByRole('region', { name: 'Tổng quan danh sách đơn' });
+        expect(summary).toHaveTextContent('Tổng số đơn');
+        expect(summary).toHaveTextContent('37');
+        expect(summary).toHaveTextContent(/2[.\s]450[.\s]000/);
+        fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+        expect(summary).toHaveTextContent(/2[.\s]450[.\s]000/);
+        fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'CASH' } });
+        list.mockReturnValue(totalsQuery({ data: { data: [], total: 0, totalAmountVnd: 0, limit: 20, page: 1 } }));
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'TRANSFER' } });
+        expect(summary).toHaveTextContent(/0\s*[đ₫]/);
+        expect(summary).not.toHaveTextContent(/2[.\s]450[.\s]000/);
+    });
+
+    it.each([{ isFetching: true }, { isLoading: true }, { isError: true }])('hides old aggregate values while unavailable: %j', (state) => {
+        list.mockReturnValue(totalsQuery(state));
+        render(<TeamOrdersPage />);
+        const summary = screen.getByRole('region', { name: 'Tổng quan danh sách đơn' });
+        expect(summary).not.toHaveTextContent(/2[.\s]450[.\s]000/);
+        expect(summary).not.toHaveTextContent('37');
+    });
+});
+
 function responsibilityOrder(shipment: TeamOrder['shipment']): TeamOrder {
     return {
         code: 'OIY-OWNER', full_name: 'Khách kiểm thử cột phụ trách', phone: '0901234567',

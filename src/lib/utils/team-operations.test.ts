@@ -52,6 +52,10 @@ describe('staff responsibility and pickup context', () => {
 });
 
 describe('shipment response contract', () => {
+    it.each([9750000, 0, null])('keeps the unpaginated server amount %s when normalizing shipments', (totalAmountVnd) => {
+        expect(normalizeShipmentPage({ total: 25, page: 2, limit: 12, data: [], totalAmountVnd } as Parameters<typeof normalizeShipmentPage>[0])).toMatchObject({ total: 25, totalAmountVnd });
+    });
+
     it('reads the order nested in my shipments and keeps shipment status separate', () => {
         const result = normalizeShipmentPage({ total: 25, page: 2, limit: 20, data: [{
             id: 'shipment-1', status: 'IN_TRANSIT', assigned_user_id: 'shipper-1', assigned_name: 'Nguyễn Minh An',

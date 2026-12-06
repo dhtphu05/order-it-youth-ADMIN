@@ -47,6 +47,33 @@ beforeEach(() => {
 });
 
 describe('shipper workflow', () => {
+    it('shows filtered full-result totals for assigned and unassigned lists, rather than page values', () => {
+        mocks.my.mockReturnValue({ ...query(), data: { data: [order], total: 25, totalAmountVnd: 9750000, page: 1, limit: 12 } });
+        mocks.unassigned.mockReturnValue({ ...query(), data: { data: [order], total: 4, totalAmountVnd: 890000, page: 1, limit: 12 } });
+        render(<ShipperOrdersList />);
+        const summary = screen.getByRole('region', { name: 'Tổng quan danh sách đơn' });
+        expect(summary).toHaveTextContent('25');
+        expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
+        fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+        expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
+        fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'CASH' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Đơn chưa nhận' }));
+        expect(summary).toHaveTextContent('4');
+        expect(summary).toHaveTextContent(/890[.\s]000/);
+        expect(summary).not.toHaveTextContent(/9[.\s]750[.\s]000/);
+    });
+
+    it('hides old shipment totals during refresh or an error', () => {
+        const old = { ...query(), data: { data: [order], total: 25, totalAmountVnd: 9750000, page: 1, limit: 12 } };
+        mocks.my.mockReturnValue({ ...old, isFetching: true });
+        const view = render(<ShipperOrdersList />);
+        const summary = screen.getByRole('region', { name: 'Tổng quan danh sách đơn' });
+        expect(summary).not.toHaveTextContent(/9[.\s]750[.\s]000/);
+        mocks.my.mockReturnValue({ ...old, isError: true });
+        view.rerender(<ShipperOrdersList />);
+        expect(summary).not.toHaveTextContent(/9[.\s]750[.\s]000/);
+    });
+
     it('filters assigned orders by payment preference while keeping search and status', () => {
         render(<ShipperOrdersList />);
         fireEvent.change(screen.getByRole('textbox', { name: 'Tìm đơn hàng' }), { target: { value: 'OIY' } });

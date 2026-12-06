@@ -57,6 +57,88 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("team custody workspace", () => {
+    it("shows my server totals across all filtered pages and updates them for receipt and transfer", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? Promise.resolve({ data: [{ ...mine, amountVnd: 25000 }], ...(config.params.paymentMethod === "CASH"
+                ? { total: 18, totalAmountVnd: 1800000 }
+                : config.params.paymentMethod === "TRANSFER"
+                    ? { total: 22, totalAmountVnd: 900000 }
+                    : { total: 40, totalAmountVnd: 2700000 }) })
+            : respond(config));
+        renderWorkspace(<TeamMyWarehouseOrders />);
+        const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
+        await waitFor(() => expect(totals.getByText("40")).toBeVisible());
+        expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible();
+        expect(totals.queryByText(/25\.000\s*đ/)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ page: 2 }) })));
+        await waitFor(() => expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible());
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
+        await waitFor(() => expect(totals.getByText("18")).toBeVisible());
+        expect(totals.getByText(/1\.800\.000\s*đ/)).toBeVisible();
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
+        await waitFor(() => expect(totals.getByText("22")).toBeVisible());
+        expect(totals.getByText(/900\.000\s*đ/)).toBeVisible();
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "" } });
+        await waitFor(() => expect(totals.getByText("40")).toBeVisible());
+        expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible();
+    });
+
+    it.each(["TNV", "Thu hồi"])("uses full server totals in the lead %s queue when filtering and paging", async tab => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/orders")
+            ? Promise.resolve({ data: [{ ...mine, amountVnd: 10000 }], ...(config.params.paymentMethod === "CASH"
+                ? { total: 25, totalAmountVnd: 1800000 }
+                : { total: 40, totalAmountVnd: 3400000 }) })
+            : respond(config));
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: tab }));
+        const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
+        await waitFor(() => expect(totals.getByText("40")).toBeVisible());
+        expect(totals.getByText(/3\.400\.000\s*đ/)).toBeVisible();
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
+        await waitFor(() => expect(totals.getByText("25")).toBeVisible());
+        expect(totals.getByText(/1\.800\.000\s*đ/)).toBeVisible();
+        expect(totals.queryByText(/10\.000\s*đ/)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders", params: expect.objectContaining({ page: 2, paymentMethod: "CASH", ...(tab === "Thu hồi" && { pendingRecovery: true }) }),
+        })));
+        await waitFor(() => expect(totals.getByText(/1\.800\.000\s*đ/)).toBeVisible());
+    });
+
+    it("keeps a warehouse legacy amount unknown instead of showing the current page value or zero", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? Promise.resolve({ data: [{ ...mine, amountVnd: 25000 }], total: 40, totalAmountVnd: null })
+            : respond(config));
+        renderWorkspace(<TeamMyWarehouseOrders />);
+        const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
+        await waitFor(() => expect(totals.getByText("40")).toBeVisible());
+        expect(totals.getByText("Chưa đủ dữ liệu")).toBeVisible();
+        expect(totals.queryByText(/25\.000\s*đ|^0\s*đ$/)).not.toBeInTheDocument();
+    });
+
+    it("hides previous warehouse totals while the new filter loads and after it fails", async () => {
+        const respond = network.getMockImplementation()!;
+        let rejectFilter!: (reason: Error) => void;
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? config.params.paymentMethod
+                ? new Promise((_, reject) => { rejectFilter = reject; })
+                : Promise.resolve({ data: [mine], total: 40, totalAmountVnd: 2700000 })
+            : respond(config));
+        renderWorkspace(<TeamMyWarehouseOrders />);
+        const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
+        await waitFor(() => expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible());
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
+        await waitFor(() => expect(totals.queryByText(/2\.700\.000\s*đ/)).not.toBeInTheDocument());
+        await waitFor(() => expect(rejectFilter).toBeTypeOf("function"));
+        rejectFilter(new Error("Offline"));
+        await waitFor(() => expect(totals.getByText("Chưa tải được thống kê.")).toBeVisible());
+        expect(totals.queryByText("40")).not.toBeInTheDocument();
+    });
+
     it("filters my orders by payment preference before pagination while keeping the search and focus", async () => {
         const respond = network.getMockImplementation()!;
         network.mockImplementation(config => config.url.endsWith("/mine")

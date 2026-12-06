@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   payment: "SUCCESS",
   empty: false,
   total: 30,
+  totalAmountVnd: 9750000 as number | null | undefined,
   loading: false,
   error: false,
   fetching: false,
@@ -86,6 +87,7 @@ vi.mock("@/src/lib/hooks/useAdminOrders", () => ({
               ]
             : [makeOrder()],
         total: state.total,
+        totalAmountVnd: state.totalAmountVnd,
         page: params.page,
         limit: 10,
       },
@@ -145,6 +147,7 @@ beforeEach(() => {
     payment: "SUCCESS",
     empty: false,
     total: 30,
+    totalAmountVnd: 9750000,
     loading: false,
     error: false,
     fetching: false,
@@ -184,6 +187,62 @@ function openAction(name: string) {
 }
 
 describe("admin order lifecycle", () => {
+  it("shows server totals for all matching orders and keeps them when paging", () => {
+    render(<AdminOrders />);
+    const summary = screen.getByRole("region", { name: "Tổng quan danh sách đơn" });
+    expect(summary).toHaveTextContent("Tổng số đơn");
+    expect(summary).toHaveTextContent(/\b30\b/);
+    expect(summary).toHaveTextContent("Tổng tiền");
+    expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
+    expect(summary).not.toHaveTextContent(/30[.\s]000/);
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
+    expect(summary).toHaveTextContent(/\b30\b/);
+  });
+
+  it.each(["CASH", "TRANSFER"])("updates the summary for %s and restores totals when clearing the method", (method) => {
+    render(<AdminOrders />);
+    state.total = 8;
+    state.totalAmountVnd = 990000;
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" }), { target: { value: method } });
+    const summary = screen.getByRole("region", { name: "Tổng quan danh sách đơn" });
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ paymentMethod: method, page: 1 }));
+    expect(summary).toHaveTextContent(/\b8\b/);
+    expect(summary).toHaveTextContent(/990[.\s]000/);
+    state.total = 30;
+    state.totalAmountVnd = 9750000;
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc phương thức thanh toán" }));
+    expect(summary).toHaveTextContent(/\b30\b/);
+    expect(summary).toHaveTextContent(/9[.\s]750[.\s]000/);
+  });
+
+  it.each(["fetching", "placeholder", "loading", "error"] as const)("hides stale aggregate values while %s", (flag) => {
+    const view = render(<AdminOrders />);
+    expect(screen.getByRole("region", { name: "Tổng quan danh sách đơn" })).toHaveTextContent(/9[.\s]750[.\s]000/);
+    state[flag] = true;
+    view.rerender(<AdminOrders />);
+    expect(screen.getByRole("region", { name: "Tổng quan danh sách đơn" })).not.toHaveTextContent(/9[.\s]750[.\s]000/);
+  });
+
+  it.each([undefined, null])("does not turn a missing aggregate amount %s into zero or a page sum", (amount) => {
+    state.totalAmountVnd = amount;
+    render(<AdminOrders />);
+    const summary = screen.getByRole("region", { name: "Tổng quan danh sách đơn" });
+    expect(summary).toHaveTextContent(/\b30\b/);
+    expect(within(summary).queryByText(/^0\s*[đ₫]$/)).not.toBeInTheDocument();
+    expect(summary).not.toHaveTextContent(/30[.\s]000/);
+  });
+
+  it("renders zero server totals for an empty filtered list", () => {
+    state.total = 0;
+    state.totalAmountVnd = 0;
+    state.empty = true;
+    render(<AdminOrders />);
+    const summary = screen.getByRole("region", { name: "Tổng quan danh sách đơn" });
+    expect(within(summary).getByText(/^0\s*[đ₫]$/)).toBeVisible();
+  });
+
   it.each([
     ["CASH", "Thanh toán khi nhận hàng"],
     ["TRANSFER", "Chuyển khoản"],
