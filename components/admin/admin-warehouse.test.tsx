@@ -87,6 +87,7 @@ beforeEach(() => {
         ],
       };
     }
+    if (url?.endsWith("/candidates/volunteers")) return { volunteers: [{ id: "volunteer-1", name: "Nguyễn Bình" }] };
     if (url?.endsWith("/candidates")) {
       const index = params.page === 1 ? 1 : 2;
       return { data: [{ id: `candidate-${index}`, code: `ORD-00${index}`, customerName: "Khách đặt", paymentStatus: "PENDING", legacy: index === 1 }], total: 16 };
@@ -258,6 +259,74 @@ describe("warehouse team workflow for admins", () => {
       method: "POST", data: { name: "Đợt sáng", teamId: team.id, leaderId: summary.leaderId, orderIds: ["candidate-1", "candidate-2"] },
     })));
     expect(await screen.findByRole("dialog", { name: "Đợt sáng" })).toBeInTheDocument();
+  });
+
+  it("selects and clears the current page without losing selections on other pages", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Chốt đợt" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Chốt đợt gom đơn" }));
+    fireEvent.change(dialog.getByLabelText("Đội bán hàng"), { target: { value: team.id } });
+    fireEvent.click(await dialog.findByRole("button", { name: "Chọn cả trang" }));
+    expect(dialog.getByRole("checkbox", { name: "Chọn đơn ORD-001" })).toBeChecked();
+    fireEvent.click(dialog.getByRole("button", { name: "Sau" }));
+    await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-002" });
+    fireEvent.click(dialog.getByRole("button", { name: "Chọn cả trang" }));
+    expect(dialog.getByText("Đã chọn 2 đơn")).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Bỏ chọn cả trang" }));
+    expect(dialog.getByText("Đã chọn 1 đơn")).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Trước" }));
+    expect(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-001" })).toBeChecked();
+  });
+
+  it("submits all filtered orders across pages with per-order exceptions, including more than 200", async () => {
+    const fetch = request.getMockImplementation()!;
+    request.mockImplementation(async (config: AxiosRequestConfig) => {
+      const response = await fetch(config);
+      return config.url?.endsWith("/candidates") ? { ...response, total: 205 } : response;
+    });
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Chốt đợt" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Chốt đợt gom đơn" }));
+    fireEvent.change(dialog.getByLabelText("Tên đợt"), { target: { value: "Đợt sáng" } });
+    fireEvent.change(dialog.getByLabelText("Đội bán hàng"), { target: { value: team.id } });
+    fireEvent.change(dialog.getByLabelText("Trưởng nhóm nhận"), { target: { value: summary.leaderId } });
+    fireEvent.change(dialog.getByLabelText("Thanh toán"), { target: { value: "PENDING" } });
+    await dialog.findByRole("option", { name: "Nguyễn Bình" });
+    fireEvent.change(dialog.getByLabelText("Tình nguyện viên"), { target: { value: "volunteer-1" } });
+    fireEvent.change(dialog.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-06" } });
+    fireEvent.change(dialog.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-07" } });
+    const filters = { paymentStatus: "PENDING", volunteerId: "volunteer-1", from: "2026-12-05T17:00:00.000Z", to: "2026-12-07T16:59:59.999Z" };
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/warehouse/team-flow/candidates",
+      params: expect.objectContaining({ ...filters, teamId: team.id, page: 1 }),
+    })));
+    fireEvent.click(await dialog.findByRole("button", { name: "Chọn tất cả đơn phù hợp" }));
+    expect(dialog.getByText("Đã chọn 205 đơn")).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Sau" }));
+    const order = await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-002" });
+    expect(order).toBeChecked();
+    fireEvent.click(order);
+    expect(dialog.getByText("Đã chọn 204 đơn")).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Chốt đợt" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      method: "POST", data: { name: "Đợt sáng", teamId: team.id, leaderId: summary.leaderId,
+        selection: { mode: "ALL", filters, excludedOrderIds: ["candidate-2"], expectedCount: 204, requestId: expect.any(String) } },
+    })));
+  });
+
+  it("clears filter-wide selections when filters change and blocks an inverted date range", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Chốt đợt" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Chốt đợt gom đơn" }));
+    fireEvent.change(dialog.getByLabelText("Đội bán hàng"), { target: { value: team.id } });
+    fireEvent.click(await dialog.findByRole("button", { name: "Chọn tất cả đơn phù hợp" }));
+    expect(dialog.getByText("Đã chọn 16 đơn")).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-07" } });
+    expect(dialog.getByText("Đã chọn 0 đơn")).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-06" } });
+    expect(dialog.getByText("Ngày kết thúc phải từ ngày bắt đầu trở đi.")).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Chốt đợt" })).toBeDisabled();
+    expect(dialog.queryByRole("button", { name: "Chọn tất cả đơn phù hợp" })).not.toBeInTheDocument();
   });
 
   it("opens details only on click and excludes shortages from dispatching ready orders", async () => {

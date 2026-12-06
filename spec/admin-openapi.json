@@ -2113,6 +2113,74 @@
               "maxLength": 160,
               "type": "string"
             }
+          },
+          {
+            "name": "paymentStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "SUCCESS"
+              ]
+            }
+          },
+          {
+            "name": "volunteerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "admin-jwt": []
+          }
+        ],
+        "tags": [
+          "Admin – Team warehouse"
+        ]
+      }
+    },
+    "/api/admin/warehouse/team-flow/candidates/volunteers": {
+      "get": {
+        "operationId": "AdminTeamWarehouseController_candidateVolunteers",
+        "parameters": [
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6348,16 +6416,81 @@
           }
         }
       },
+      "WarehouseCandidateFiltersDto": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SUCCESS"
+            ]
+          },
+          "volunteerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WarehouseAllCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ALL"
+            ]
+          },
+          "filters": {
+            "$ref": "#/components/schemas/WarehouseCandidateFiltersDto"
+          },
+          "excludedOrderIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedCount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "mode",
+          "filters",
+          "excludedOrderIds",
+          "expectedCount",
+          "requestId"
+        ]
+      },
       "CreateTeamWarehouseBatchDto": {
         "type": "object",
         "properties": {
           "orderIds": {
-            "maxItems": 200,
             "minItems": 1,
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "selection": {
+            "$ref": "#/components/schemas/WarehouseAllCandidatesDto"
           },
           "name": {
             "type": "string",
@@ -6373,7 +6506,6 @@
           }
         },
         "required": [
-          "orderIds",
           "name",
           "teamId",
           "leaderId"
@@ -6775,7 +6907,6 @@
         "type": "object",
         "properties": {
           "orderIds": {
-            "maxItems": 200,
             "minItems": 1,
             "type": "array",
             "items": {
@@ -6931,7 +7062,6 @@
         "type": "object",
         "properties": {
           "orderIds": {
-            "maxItems": 200,
             "minItems": 1,
             "type": "array",
             "items": {
