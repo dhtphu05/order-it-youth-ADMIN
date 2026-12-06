@@ -52,7 +52,7 @@ describe('shipper workflow', () => {
         render(<ShipperOrdersList />);
         fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
         const dialog = within(screen.getByRole('dialog'));
-        expect(dialog.getByText('Tiền mặt')).toBeVisible();
+        expect(dialog.getByText('Thanh toán khi nhận hàng')).toBeVisible();
         expect(dialog.getByRole('button', { name: 'QR của đơn' })).toBeEnabled();
         expect(mocks.complete).not.toHaveBeenCalled();
     });
@@ -62,7 +62,7 @@ describe('shipper workflow', () => {
         render(<ShipperOrdersList />);
         fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
         const dialog = within(screen.getByRole('dialog'));
-        expect(dialog.getByText('Tiền mặt')).toBeVisible();
+        expect(dialog.getByText('Thanh toán khi nhận hàng')).toBeVisible();
         expect(dialog.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
     });
 

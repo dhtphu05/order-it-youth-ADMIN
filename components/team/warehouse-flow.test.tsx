@@ -74,7 +74,7 @@ describe("team custody workspace", () => {
         const batch = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
         fireEvent.click(await batch.findByRole("button", { name: "Xem đơn ORD-001" }));
         const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
-        expect(detail.getByText("Tiền mặt")).toBeVisible();
+        expect(detail.getByText("Thanh toán khi nhận hàng")).toBeVisible();
         expect(detail.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
         expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
     });
@@ -85,7 +85,7 @@ describe("team custody workspace", () => {
         renderWorkspace(<TeamMyWarehouseOrders />);
         fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
         const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
-        expect(dialog.getByText("Tiền mặt")).toBeVisible();
+        expect(dialog.getByText("Thanh toán khi nhận hàng")).toBeVisible();
         expect(dialog.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
     });
 
@@ -95,7 +95,7 @@ describe("team custody workspace", () => {
         renderWorkspace(<TeamMyWarehouseOrders />);
         fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
         const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
-        expect(dialog.getByText("Tiền mặt")).toBeVisible();
+        expect(dialog.getByText("Thanh toán khi nhận hàng")).toBeVisible();
         expect(dialog.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
         expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
     });

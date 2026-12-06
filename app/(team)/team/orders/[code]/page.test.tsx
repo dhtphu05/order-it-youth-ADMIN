@@ -98,7 +98,7 @@ describe('team order assignment', () => {
     it('keeps the cash label and QR access for a fulfilled paid team order', () => {
         orderHook.mockReturnValue({ data: { ...order, payment_status: 'SUCCESS', order_status: 'FULFILLED' }, refetch: refetchOrder });
         render(<TeamOrderDetailPage />);
-        expect(screen.getByText('Tiền mặt')).toBeVisible();
+        expect(screen.getByText('Thanh toán khi nhận hàng')).toBeVisible();
         expect(screen.getByRole('button', { name: 'QR của đơn' })).toBeEnabled();
         expect(screen.getByRole('group', { name: 'Sửa phương thức OIY-001' })).toBeInTheDocument();
         expect(assign).not.toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe('team order assignment', () => {
     it('keeps the cash label without asking a TNV to remit a refunded order', () => {
         orderHook.mockReturnValue({ data: { ...order, payment_status: 'REFUNDED' }, refetch: refetchOrder });
         render(<TeamOrderDetailPage />);
-        expect(screen.getByText('Tiền mặt')).toBeVisible();
+        expect(screen.getByText('Thanh toán khi nhận hàng')).toBeVisible();
         expect(screen.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
     });
 
@@ -332,10 +332,10 @@ describe('team order assignment', () => {
 
     it('shows the actual cash due only while payment is pending', () => {
         const view = render(<TeamOrderDetailPage />);
-        expect(screen.getByText('Cần thu tiền mặt')).toBeInTheDocument();
+        expect(screen.getByText('Chờ thanh toán khi nhận hàng')).toBeInTheDocument();
         orderHook.mockReturnValue({ data: { ...order, payment_status: 'REFUNDED' } });
         view.rerender(<TeamOrderDetailPage />);
-        expect(screen.queryByText('Cần thu tiền mặt')).not.toBeInTheDocument();
+        expect(screen.queryByText('Chờ thanh toán khi nhận hàng')).not.toBeInTheDocument();
     });
 
     it('does not infer a delivered shipment from a fulfilled order when shipment data is missing', () => {

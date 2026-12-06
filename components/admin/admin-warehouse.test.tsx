@@ -295,8 +295,8 @@ describe("warehouse team workflow for admins", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Đợt bàn giao cũ 0/1 đã giao" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Đợt bàn giao cũ" }));
     expect(await dialog.findByText("ORD-V1")).toBeInTheDocument();
-    expect(dialog.getByText("Tiền mặt")).toBeVisible();
-    expect(dialog.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
+    expect(dialog.getByText("Thanh toán khi nhận hàng")).toBeVisible();
+    expect(dialog.getByRole("button", { name: "QR của đơn ORD-V1" })).toBeEnabled();
     expect(dialog.queryByRole("button", { name: /giao|bổ sung/ })).not.toBeInTheDocument();
   });
 

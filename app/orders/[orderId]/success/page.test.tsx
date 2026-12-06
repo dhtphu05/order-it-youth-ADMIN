@@ -89,7 +89,7 @@ describe("order confirmation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "QR của đơn" }));
     expect(await screen.findByAltText("Mã QR đơn IT-001")).toHaveAttribute("src", "blob:legacy-qr");
     const dialog = screen.getByRole("dialog", { name: "Mã QR đơn IT-001" });
-    expect(within(dialog).getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
+    expect(within(dialog).getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm.")).toBeVisible();
     expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ url: "/api/orders/IT-001/payment-intent" }));
     expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ url: "/api/orders/IT-001/payment-qr.png" }));
   });
@@ -98,21 +98,21 @@ describe("order confirmation", () => {
     mocks.query.data = { ...intent, payment_method: "CASH", fulfillment_type: "DELIVERY", order_status: "FULFILLED", payment_status: "SUCCESS" };
     render(<OrderSuccessPage />);
     const summary = await screen.findByRole("region", { name: "Thông tin đơn hàng" });
-    expect(within(summary).getByText("Tiền mặt")).toBeVisible();
+    expect(within(summary).getByText("Thanh toán khi nhận hàng")).toBeVisible();
     expect(within(summary).getByText("Giao cho khách")).toBeVisible();
     expect(screen.queryByText(/Phiên này chưa có thông tin về phương thức/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "QR của đơn" }));
     expect(await screen.findByAltText("Mã QR đơn IT-001")).toBeVisible();
-    expect(screen.getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
+    expect(screen.getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm.")).toBeVisible();
   });
 
   it("uses server payment and receiving metadata ahead of an older browser receipt", async () => {
     storeReceipt("VIETQR");
     mocks.query.data = { ...intent, payment_method: "CASH", fulfillment_type: "PICKUP_SCHOOL" };
     render(<OrderSuccessPage />);
-    expect(await screen.findByText("Thanh toán tiền mặt khi nhận hàng")).toBeVisible();
+    expect(await screen.findByText("Thanh toán khi nhận hàng")).toBeVisible();
     const summary = screen.getByRole("region", { name: "Thông tin đơn hàng" });
-    expect(within(summary).getByText("Tiền mặt")).toBeVisible();
+    expect(within(summary).getByText("Thanh toán khi nhận hàng")).toBeVisible();
     expect(within(summary).getByText("Nhận tại trường")).toBeVisible();
     expect(screen.queryByText("Thông tin chuyển khoản")).not.toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("order confirmation", () => {
     render(<OrderSuccessPage />);
     const payment = await screen.findByRole("region", { name: "Hướng dẫn thanh toán" });
     const summary = screen.getByRole("region", { name: "Thông tin đơn hàng" });
-    expect(within(payment).getByText("Thanh toán tiền mặt khi nhận hàng")).toBeVisible();
+    expect(within(payment).getByText("Thanh toán khi nhận hàng")).toBeVisible();
     expect(within(summary).getByText("Áo – Nhỏ")).toBeVisible();
     expect(within(summary).getByText(/^2 × 25\.000\s*₫$/)).toBeVisible();
     expect(screen.getByRole("banner")).toHaveTextContent("Gây quỹ XTN 2027");
@@ -175,7 +175,7 @@ describe("order confirmation", () => {
     storeReceipt();
     render(<OrderSuccessPage />);
     expect(
-      await screen.findByText("Thanh toán tiền mặt khi nhận hàng"),
+      await screen.findByText("Thanh toán khi nhận hàng"),
     ).toBeVisible();
     expect(
       screen.queryByText("Thông tin chuyển khoản"),
@@ -189,7 +189,7 @@ describe("order confirmation", () => {
     expect(await screen.findByText("Thông tin chuyển khoản")).toBeVisible();
     expect(screen.getByText("123456789")).toBeVisible();
     expect(
-      screen.queryByText("Thanh toán tiền mặt khi nhận hàng"),
+      screen.queryByText("Thanh toán khi nhận hàng"),
     ).not.toBeInTheDocument();
   });
 
@@ -236,7 +236,7 @@ describe("order confirmation", () => {
     render(<OrderSuccessPage />);
     expect(await screen.findByText("Đã hoàn tiền")).toBeVisible();
     expect(
-      screen.queryByText("Thanh toán tiền mặt khi nhận hàng"),
+      screen.queryByText("Thanh toán khi nhận hàng"),
     ).not.toBeInTheDocument();
   });
 

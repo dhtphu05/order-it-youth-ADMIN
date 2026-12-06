@@ -12,7 +12,7 @@ const payment = {
   order_status: "CREATED", amount_vnd: 85000, transfer_content: "OIY0248 SERVER",
   bank: { bank_code: "MB", account_no: "0123456789", account_name: "QUY CHIEN DICH" },
 };
-const reminder = "Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.";
+const reminder = "Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm.";
 const createUrl = vi.fn();
 const revokeUrl = vi.fn();
 
@@ -75,7 +75,7 @@ describe("internal order payment QR", () => {
     expect(dialog.getByText(payment.transfer_content)).toBeVisible();
     expect(dialog.getByText(payment.bank.account_no)).toBeVisible();
     expect(dialog.getByText(payment.bank.account_name)).toBeVisible();
-    expect(dialog.getByText("Tiền mặt")).toBeVisible();
+    expect(dialog.getByText("Thanh toán khi nhận hàng")).toBeVisible();
     expect(dialog.getByText(reminder)).toBeVisible();
     expect(io.intent).toHaveBeenCalledWith(expect.objectContaining({ url: "/api/orders/OIY-0248/payment-intent", method: "GET" }));
     expect(io.png).toHaveBeenCalledWith("OIY-0248");

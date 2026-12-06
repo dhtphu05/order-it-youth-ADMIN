@@ -50,10 +50,20 @@ describe("team order preparation", () => {
     it("keeps unpaid cash orders selectable and labels quantities without exposing product codes", () => {
         render(<OrderPreparation teamId="team-a" teamName="Nhóm Một" />);
         expect(screen.getByRole("checkbox", { name: "Chọn đơn OIY-001" })).toBeEnabled();
-        expect(screen.getAllByText("Tiền mặt").length).toBeGreaterThan(0);
+        expect(screen.getAllByText("Thanh toán khi nhận hàng").length).toBeGreaterThan(0);
         expect(screen.getByText(/chưa trừ tồn kho/)).toBeVisible();
         expect(screen.queryByText("HIDDEN-SKU")).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Sao chép danh sách" })).toBeDisabled();
+    });
+
+    it("filters payment on receipt with the compatible CASH value", async () => {
+        render(<OrderPreparation teamId="team-a" />);
+        filterDetails();
+        const method = screen.getByRole("combobox", { name: "Phương thức" });
+        expect(within(method).getByRole("option", { name: "Thanh toán khi nhận hàng" })).toHaveValue("CASH");
+        fireEvent.change(method, { target: { value: "CASH" } });
+        fireEvent.click(screen.getByRole("button", { name: "Áp dụng bộ lọc" }));
+        await waitFor(() => expect(state.orders.mock.calls.at(-1)![1]).toMatchObject({ paymentMethod: "CASH" }));
     });
 
     it("toggles rows and the current page with an indeterminate page checkbox", () => {

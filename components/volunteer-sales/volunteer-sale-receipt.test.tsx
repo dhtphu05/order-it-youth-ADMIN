@@ -180,15 +180,30 @@ describe("volunteer sale QR receipt", () => {
     },
   );
 
+  it("lets a customer use the unpaid receipt QR for either payment-on-receipt channel", async () => {
+    renderReceipt({ payment_method: "CASH", payment_status: "PENDING" });
+    await screen.findByAltText(/Mã QR thanh toán/);
+    expect(screen.getByRole("button", { name: "Chia sẻ QR cho khách" })).toBeEnabled();
+    expect(screen.getByRole("heading", { name: "QR thanh toán của đơn" })).toBeVisible();
+  });
+
   it.each(["PENDING", "SUCCESS"] as const)(
     "keeps a fulfilled cash order's QR accessible at %s and separates its volunteer reminder from the customer message",
     async (status) => {
       renderReceipt({ payment_method: "CASH", payment_status: status, order_status: "FULFILLED" });
       expect(await screen.findByAltText(/Mã QR thanh toán/)).toBeVisible();
-      expect(screen.getByText("Tiền mặt")).toBeVisible();
-      expect(screen.getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
+      expect(screen.getByText("Thanh toán khi nhận hàng")).toBeVisible();
+      expect(screen.getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm.")).toBeVisible();
       const customerMessage = screen.getByRole("region", { name: "Gửi khách ngay" });
-      expect(within(customerMessage).getByText(/Thanh toán tiền mặt khi nhận hàng/)).toBeVisible();
+      expect(screen.getByRole("heading", { name: "QR thanh toán của đơn" })).toBeVisible();
+      if (status === "PENDING") {
+        expect(within(customerMessage).getByText(/Thanh toán khi nhận hàng bằng tiền mặt hoặc chuyển khoản\./)).toBeVisible();
+        expect(screen.getByRole("button", { name: "Chia sẻ QR cho khách" })).toBeEnabled();
+      } else {
+        expect(within(customerMessage).getByText(/Đơn đã thanh toán.*không cần chuyển khoản thêm/)).toBeVisible();
+        expect(within(customerMessage).queryByText(/Thanh toán khi nhận hàng bằng tiền mặt/)).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Chia sẻ QR cho khách" })).not.toBeInTheDocument();
+      }
       expect(within(customerMessage).queryByText(/Bạn quét mã QR/)).not.toBeInTheDocument();
       expect(within(customerMessage).queryByText(/chuyển lại vào quỹ/)).not.toBeInTheDocument();
       const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});

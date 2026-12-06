@@ -126,7 +126,8 @@ describe("public volunteer sale", () => {
     expect(within(order).getByText("Giao cho khách")).toBeVisible();
     expect(within(order).getByRole("group", { name: "Phương thức thanh toán" })).toBeVisible();
     expect(within(order).getByRole("radio", { name: /Chuyển khoản/ })).toBeChecked();
-    expect(within(order).getByRole("radio", { name: /Tiền mặt/ })).not.toBeChecked();
+    expect(within(order).getByRole("radio", { name: /Thanh toán khi nhận hàng/ })).not.toBeChecked();
+    expect(within(order).getByText(/trước khi nhận hàng/)).toBeVisible();
     expect(within(order).getByText("Chưa có sản phẩm nào")).toBeVisible();
   });
 
@@ -211,10 +212,11 @@ describe("public volunteer sale", () => {
 
     const draftView = render(<VolunteerSaleEntry />);
     fillOrder();
-    fireEvent.click(screen.getByRole("radio", { name: /Tiền mặt/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Thanh toán khi nhận hàng/ }));
     draftView.unmount();
     render(<VolunteerSaleEntry />);
-    expect(screen.getByRole("radio", { name: /Tiền mặt/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Thanh toán khi nhận hàng/ })).toBeChecked();
+    expect(screen.getByText(/tiền mặt hoặc chuyển khoản khi nhận hàng/i)).toBeVisible();
     expect(screen.getByLabelText(/Tên khách hàng/)).toHaveValue("Nguyễn Minh Anh");
     fireEvent.change(screen.getByLabelText(/Mã tình nguyện viên/), { target: { value: "AB123" } });
     fireEvent.click(submitButton());
@@ -281,11 +283,11 @@ describe("public volunteer sale", () => {
     mocks.submit.mockRejectedValueOnce(new Error("offline"));
     render(<VolunteerSaleEntry />);
     fillOrder();
-    fireEvent.click(screen.getByRole("radio", { name: /Tiền mặt/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Thanh toán khi nhận hàng/ }));
     fireEvent.click(submitButton());
     await screen.findByRole("alert");
     expect(screen.getByLabelText(/Tên khách hàng/)).toBeDisabled();
-    expect(screen.getByRole("radio", { name: /Tiền mặt/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Thanh toán khi nhận hàng/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: /Chuyển khoản/ })).toBeDisabled();
     expect(
       screen.getByRole("button", { name: "Thêm Combo sẻ chia" }),

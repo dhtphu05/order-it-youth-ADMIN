@@ -52,7 +52,7 @@ beforeEach(() => {
 describe("shared order detail content", () => {
   it("keeps a cash order's QR available after fulfilment and payment confirmation", () => {
     render(<AdminOrderDetailContent {...props} order={{ ...baseOrder, order_status: "FULFILLED", payment_status: "SUCCESS" }} />);
-    expect(screen.getByText("Tiền mặt")).toBeVisible();
+    expect(screen.getByText("Thanh toán khi nhận hàng")).toBeVisible();
     expect(screen.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
     expect(screen.getByRole("group", { name: "Sửa phương thức ITY-0248" })).toBeInTheDocument();
     expect(onAction).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe("shared order detail content", () => {
     { order_status: "CREATED", payment_status: "FAILED" },
   ] as const)("keeps the cash label without a remittance prompt for %j", (status) => {
     render(<AdminOrderDetailContent {...props} order={{ ...baseOrder, ...status }} />);
-    expect(screen.getByText("Tiền mặt")).toBeVisible();
+    expect(screen.getByText("Thanh toán khi nhận hàng")).toBeVisible();
     expect(screen.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
   });
 
@@ -114,7 +114,7 @@ describe("shared order detail content", () => {
     expect(items.getByText(/^50\.000\s*₫$/)).toBeInTheDocument();
     expect(items.getByText("Trà đào cam sả")).toBeInTheDocument();
     expect(screen.getByText("85.000đ")).toBeInTheDocument();
-    expect(screen.getByText("Tiền mặt")).toBeInTheDocument();
+    expect(screen.getByText("Thanh toán khi nhận hàng")).toBeInTheDocument();
     expect(screen.getByText("Chờ thanh toán")).toBeInTheDocument();
   });
 

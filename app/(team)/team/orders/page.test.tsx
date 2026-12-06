@@ -61,7 +61,7 @@ describe('team list payment and delivery identity', () => {
         mockOrder({ ...responsibilityOrder(null), payment_status: 'SUCCESS', fulfillment_type: 'DELIVERY' });
         render(<TeamOrdersPage />);
         for (const container of [screen.getByRole('table'), screen.getByRole('article')]) {
-            expect(within(container).getByText('Tiền mặt')).toBeVisible();
+            expect(within(container).getByText('Thanh toán khi nhận hàng')).toBeVisible();
             expect(within(container).getByText('Giao cho khách')).toBeVisible();
         }
     });

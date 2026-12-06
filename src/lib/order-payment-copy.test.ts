@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from './order-payment-copy';
+import { CASH_ORDER_REMINDER, getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from './order-payment-copy';
 
 describe('cash reminder guards', () => {
+    it('only asks for cash remittance when neither the customer nor the volunteer has already paid the fund', () => {
+        expect(CASH_ORDER_REMINDER).toBe('Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm.');
+    });
     it.each(['PENDING', 'SUCCESS'])('shows the reminder for active CASH %s', (status) => {
         expect(shouldShowCashReminder('CASH', status, 'FULFILLED')).toBe(true);
     });
