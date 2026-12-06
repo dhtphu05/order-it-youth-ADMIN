@@ -1,17 +1,20 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { WarehouseOrder } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { useTeamWarehouseQuery, useWarehouseTeamAction } from "./warehouse-data";
 import { WarehouseHandoverItems } from "./warehouse-handover-items";
 import { WarehouseDialog, warehouseErrorMessage, warehouseField, WarehouseMessage, useWarehouseTrigger } from "./warehouse-shared";
 
 export type LeadAction =
-    | { kind: "handover"; batchId: string; orders: WarehouseOrder[]; suggestedVolunteer?: string }
+    | { kind: "handover"; batchId: string; batchName?: string; orders: WarehouseOrder[]; suggestedVolunteer?: string; lockRecipient?: boolean }
     | { kind: "cancel" | "recover" | "report"; order: WarehouseOrder };
 
 export type WarehouseMember = { id: string; name: string };
+const number = new Intl.NumberFormat("vi-VN");
 
 export function canHandoverOrder(order: WarehouseOrder) {
     return order.phase === "AT_LEADER" && !order.volunteerId && !order.volunteerHandedOverAt &&
@@ -29,13 +32,16 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
     onClose: () => void;
     onSuccess: (message: string) => void;
 }) {
-    const [memberId, setMemberId] = useState(active.kind === "handover" ? active.suggestedVolunteer ?? "" : "");
+    const handover = active.kind === "handover" ? active : null;
+    const [memberId, setMemberId] = useState(handover?.suggestedVolunteer ?? "");
     const [reason, setReason] = useState("");
     const [amounts, setAmounts] = useState<Record<string, { good: string; damaged: string }>>({});
     const [attempt, setAttempt] = useState<{ key: string; id: string } | null>(null);
+    const submitting = useRef(false);
     const mutation = useWarehouseTeamAction();
-    const members = useTeamWarehouseQuery<{ data: WarehouseMember[] }>("members", { teamId }, active.kind === "handover");
-    const recipient = members.data?.data.find(member => member.id === memberId);
+    const members = useTeamWarehouseQuery<{ data: WarehouseMember[] }>("members", { teamId }, !!handover);
+    const recipientId = handover?.lockRecipient ? handover.suggestedVolunteer : memberId;
+    const recipient = members.data?.data.find(member => member.id === recipientId);
     const eligibleItems = active.kind === "recover" ? active.order.items.filter(item => !!item.variantId && recoverable(item) > 0) : [];
     const recovery = eligibleItems.map(item => {
         const values = amounts[item.variantId] ?? { good: "", damaged: "" };
@@ -50,10 +56,17 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
     const titles = { handover: "Bàn giao cho TNV", cancel: "Hủy do khách bom", recover: "Kiểm đếm hàng thu hồi", report: "Báo admin khách từ chối nhận" };
     const labels = { handover: "Xác nhận bàn giao đủ hàng", cancel: "Xác nhận hủy", recover: "Xác nhận đã nhận", report: "Gửi báo cáo" };
     const description = active.kind === "handover"
-        ? `${active.orders.length} đơn · ${active.orders.length === 1 ? active.orders[0].code : "Cùng một TNV nhận hàng"}`
+        ? handoverDescription(active)
         : `${active.order.code} · ${active.order.customerName}`;
-    const hasFullHandover = active.kind === "handover" && active.orders.length > 0 && active.orders.every(canHandoverOrder);
-    const ready = active.kind === "handover" ? !!recipient && hasFullHandover : (active.kind === "cancel" || active.kind === "report") ? !!reason.trim() : !invalidRecovery && !!filledRecovery.length;
+    const hasFullHandover = !!handover?.orders.length && handover.orders.every(canHandoverOrder);
+    const wrongScope = handover?.orders.some(order =>
+        (order.batchId && order.batchId !== handover.batchId) ||
+        (order.teamId && order.teamId !== teamId) ||
+        (handover.lockRecipient && order.suggestedVolunteerId !== handover.suggestedVolunteer),
+    );
+    const ready = active.kind === "handover"
+        ? !!recipient && hasFullHandover && !wrongScope
+        : (active.kind === "cancel" || active.kind === "report") ? !!reason.trim() : !invalidRecovery && !!filledRecovery.length;
 
     function updateQuantity(variantId: string, field: "good" | "damaged", value: string) {
         setAmounts(current => ({ ...current, [variantId]: { ...current[variantId] ?? { good: "", damaged: "" }, [field]: value } }));
@@ -61,7 +74,8 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!ready || mutation.isPending) return;
+        if (!ready || submitting.current || mutation.isPending) return;
+        submitting.current = true;
 
         try {
             if (active.kind === "handover" && recipient) {
@@ -95,43 +109,44 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
             }
         } catch {
             // Keep the current input and reuse the request ID when retrying the same quantities.
+        } finally {
+            submitting.current = false;
         }
     }
 
     return (
-        <WarehouseDialog title={titles[active.kind]} description={description} onClose={onClose} busy={mutation.isPending} returnFocus={returnFocus}>
+        <WarehouseDialog title={titles[active.kind]} description={description} onClose={onClose} busy={mutation.isPending} returnFocus={returnFocus} confirmation={!!handover}>
             <form className="min-w-0 space-y-4" aria-busy={mutation.isPending} onSubmit={submit}>
-                {active.kind === "handover" && (
+                {handover && (
                     <>
-                        <label className="grid gap-1 text-sm font-medium">
-                            TNV nhận hàng
-                            <select className={warehouseField} value={recipient?.id ?? ""} disabled={mutation.isPending || !members.data?.data.length} onChange={event => setMemberId(event.target.value)}>
-                                <option value="">Chọn TNV trong đội</option>
-                                {members.data?.data.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
-                            </select>
-                        </label>
+                        {handover.lockRecipient ? (
+                            <dl className="rounded-xl border border-border bg-muted/35 px-3 py-2.5">
+                                <dt className="text-xs font-medium text-muted-foreground">TNV nhận hàng</dt>
+                                <dd className="mt-0.5 text-sm font-semibold [overflow-wrap:anywhere]">
+                                    {recipient?.name ?? handover.orders.find(order => order.suggestedVolunteerId === recipientId)?.suggestedVolunteerName ?? "Chưa xác định"}
+                                </dd>
+                            </dl>
+                        ) : (
+                            <label className="grid gap-1 text-sm font-medium">
+                                TNV nhận hàng
+                                <select className={warehouseField} value={recipient?.id ?? ""} disabled={mutation.isPending || !members.data?.data.length} onChange={event => setMemberId(event.target.value)}>
+                                    <option value="">Chọn TNV trong đội</option>
+                                    {members.data?.data.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+                                </select>
+                            </label>
+                        )}
                         {members.isPending && <WarehouseMessage busy>Đang tải thành viên…</WarehouseMessage>}
                         {members.isError && <WarehouseMessage onRetry={() => void members.refetch()}>Chưa tải được thành viên.</WarehouseMessage>}
-                        {members.isSuccess && !members.data.data.length && <WarehouseMessage>Đội chưa có TNV nhận hàng.</WarehouseMessage>}
-                        <section className="space-y-2 rounded-xl border border-border bg-muted/30 p-3" aria-label="Kiểm đếm trước khi bàn giao">
-                            <p className="text-sm leading-6">Kiểm đếm từng món và trao đủ hàng cho TNV đã chọn trước khi xác nhận.</p>
-                            {active.orders.length > 1 && <WarehouseHandoverItems orders={active.orders} />}
-                            <ul aria-label="Món cần kiểm đếm" className="max-h-56 space-y-3 overflow-y-auto text-sm">
-                                {active.orders.map(order => (
-                                    <li key={order.id}>
-                                        <p className="break-all font-mono text-xs font-semibold text-muted-foreground">{order.code}</p>
-                                        <ul className="mt-1 space-y-1">
-                                            {order.items.map(item => (
-                                                <li className="flex items-baseline justify-between gap-3" key={item.variantId}>
-                                                    <span className="min-w-0 break-words">{item.name}</span>
-                                                    <span className="shrink-0 font-medium tabular-nums" aria-label={`Trưởng nhóm giữ ${item.leaderHeld ?? 0} trên ${item.quantity}`}>{item.leaderHeld ?? 0}/{item.quantity}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </li>
-                                ))}
-                            </ul>
-                            {!hasFullHandover && <p role="alert" className="text-sm text-destructive">Chưa đủ hàng để bàn giao.</p>}
+                        {members.isSuccess && (handover.lockRecipient ? !recipient : !members.data.data.length) && (
+                            <WarehouseMessage>{handover.lockRecipient ? "TNV được chọn không còn trong danh sách nhận hàng của đội." : "Đội chưa có TNV nhận hàng."}</WarehouseMessage>
+                        )}
+                        <section className="space-y-3 border-t border-border pt-3" aria-label="Kiểm đếm trước khi bàn giao">
+                            <WarehouseHandoverItems orders={handover.orders} confirmation />
+                            {handover.orders.length > 1 && <HandoverOrderBreakdown orders={handover.orders} />}
+                            <p className="text-sm leading-6 text-muted-foreground">Kiểm đủ từng món và trao hàng cho TNV trước khi xác nhận.</p>
+                            {wrongScope ? (
+                                <p role="alert" className="text-sm text-destructive">Danh sách đơn không khớp với đợt hoặc TNV nhận hàng.</p>
+                            ) : !hasFullHandover && <p role="alert" className="text-sm text-destructive">Chưa đủ hàng để bàn giao.</p>}
                         </section>
                     </>
                 )}
@@ -180,13 +195,49 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
                     </>
                 )}
                 {mutation.isError && <p role="alert" className="text-sm text-destructive">{warehouseErrorMessage(mutation.error)}</p>}
-                <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-                    <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>Quay lại</Button>
-                    <Button type="submit" variant={active.kind === "cancel" ? "destructive" : "default"} className="min-w-0 max-w-full whitespace-normal" disabled={!ready || mutation.isPending}>
+                <div className={cn("flex flex-wrap justify-end gap-2 border-t border-border pt-3",
+                    handover && "max-sm:sticky max-sm:bottom-0 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:bg-card max-sm:pb-1",
+                )}>
+                    <Button type="button" variant={handover ? "outline" : "ghost"} disabled={mutation.isPending} onClick={onClose}>Quay lại</Button>
+                    <Button type="submit" variant={active.kind === "cancel" ? "destructive" : "default"} className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal" disabled={!ready || mutation.isPending}>
                         {mutation.isPending ? "Đang lưu…" : labels[active.kind]}
                     </Button>
                 </div>
             </form>
         </WarehouseDialog>
+    );
+}
+
+function handoverDescription({ batchName, orders }: Extract<LeadAction, { kind: "handover" }>) {
+    const quantity = orders.reduce((sum, order) => sum + order.items.reduce((count, item) => count + item.quantity, 0), 0);
+    const code = orders.length === 1 ? orders[0].code : undefined;
+    return [batchName, code, `${number.format(orders.length)} đơn`, `${number.format(quantity)} món`].filter(Boolean).join(" · ");
+}
+
+function HandoverOrderBreakdown({ orders }: { orders: WarehouseOrder[] }) {
+    return (
+        <details className="group rounded-xl border border-border">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[inherit] px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                Xem món theo từng đơn
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+            </summary>
+            <ul aria-label="Số lượng theo từng đơn" className="divide-y divide-border border-t border-border px-3 text-sm">
+                {orders.map(order => (
+                    <li key={order.id} className="space-y-1 py-2">
+                        <p className="font-semibold text-primary [overflow-wrap:anywhere]">{order.code}</p>
+                        <ul className="space-y-1">
+                            {order.items.map(item => (
+                                <li key={item.variantId} className="flex items-baseline justify-between gap-3">
+                                    <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
+                                    <span className="shrink-0 font-medium tabular-nums" aria-label={`Trưởng nhóm giữ ${item.leaderHeld ?? 0} trên ${item.quantity}`}>
+                                        {number.format(item.leaderHeld ?? 0)}/{number.format(item.quantity)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </li>
+                ))}
+            </ul>
+        </details>
     );
 }
