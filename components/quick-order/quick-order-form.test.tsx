@@ -97,6 +97,16 @@ beforeEach(() => {
 });
 
 describe("quick order form", () => {
+  it("offers payment on receipt with either channel while preserving the legacy CASH payload", async () => {
+    render(<QuickOrderForm items={items} />);
+    expect(screen.getByRole("option", { name: "Thanh toán khi nhận hàng", exact: true })).toHaveValue("CASH");
+    expect(screen.getByText(/tiền mặt hoặc chuyển khoản khi nhận hàng/i)).toBeVisible();
+    chooseTeam();
+    submit();
+    await waitFor(() => expect(mocks.checkout).toHaveBeenCalled());
+    expect(mocks.checkout.mock.calls[0][0].payload.payment_method).toBe("CASH");
+  });
+
   it("creates pickup orders without requiring delivery details and uses the public team code", async () => {
     const onSuccess = vi.fn();
     render(<QuickOrderForm items={items} onSuccess={onSuccess} />);
