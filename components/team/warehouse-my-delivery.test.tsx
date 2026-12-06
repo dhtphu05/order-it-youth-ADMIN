@@ -25,7 +25,7 @@ const order = {
     canReportDeliveryFailure: true,
     canRetryDelivery: false,
     canConfirmPayment: true,
-    items: [],
+    items: [{ variantId: "item-1", name: "Bánh mì", sku: null, quantity: 2, teamSupply: 2, volunteerHeld: 2 }],
 };
 
 const clients: QueryClient[] = [];
@@ -37,6 +37,14 @@ function renderOrders() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     clients.push(client);
     return render(<QueryClientProvider client={client}><TeamMyWarehouseOrders /></QueryClientProvider>);
+}
+
+async function openOrderAction(name: string) {
+    const trigger = await screen.findByRole("button", { name: "Thao tác khác cho đơn ORD-001" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const menu = within(await screen.findByRole("menu"));
+    fireEvent.click(menu.getByRole("menuitem", { name }));
 }
 
 beforeEach(() => {
@@ -85,6 +93,22 @@ afterEach(() => {
 });
 
 describe("TNV warehouse delivery", () => {
+    it("offers a visible detail action and prioritizes delivery on a ready order", async () => {
+        renderOrders();
+        const detailButton = await screen.findByRole("button", { name: "Xem chi tiết đơn ORD-001" });
+        expect(detailButton).toBeVisible();
+        expect(detailButton).toHaveTextContent("Chi tiết");
+        expect(screen.getByRole("button", { name: "Xác nhận giao đơn ORD-001" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Thao tác khác cho đơn ORD-001" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "QR của đơn ORD-001" })).toBeEnabled();
+        expect(screen.queryByRole("button", { name: "Xác nhận tiền đơn ORD-001" })).not.toBeInTheDocument();
+
+        fireEvent.click(detailButton);
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Sẵn sàng giao")).toBeVisible();
+        expect(detail.getByText("Bánh mì")).toBeVisible();
+    });
+
     it("shows why warehouse delivery is waiting and offers no delivery action", async () => {
         current = {
             ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
@@ -93,14 +117,14 @@ describe("TNV warehouse delivery", () => {
         renderOrders();
         expect(await screen.findByText("Chờ trưởng nhóm bàn giao")).toBeVisible();
         expect(screen.getByText("Chờ thanh toán", { selector: "span" })).toBeVisible();
-        expect(screen.queryByRole("button", { name: /Đã giao khách ORD-001|Báo giao thất bại|Giao lại/ })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole("button", { name: "Xem đơn ORD-001" }));
+        expect(screen.queryByRole("button", { name: /Xác nhận giao đơn ORD-001|Báo giao thất bại|Giao lại/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         expect(within(screen.getByRole("dialog", { name: "ORD-001" })).getByText("Nhận đủ hàng từ trưởng nhóm trước khi giao cho khách.")).toBeVisible();
     });
 
     it("shows a success toast once after confirming receipt of payment", async () => {
         renderOrders();
-        fireEvent.click(await screen.findByRole("button", { name: "Xác nhận thanh toán ORD-001" }));
+        await openOrderAction("Xác nhận thanh toán");
         const payment = within(screen.getByRole("dialog", { name: "Xác nhận thanh toán" }));
         expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
         expect(showToast).not.toHaveBeenCalled();
@@ -116,7 +140,7 @@ describe("TNV warehouse delivery", () => {
     it("requires a reason, keeps it on an error, and retries delivery with the latest attempt", async () => {
         deliveryError = new Error("Offline");
         renderOrders();
-        fireEvent.click(await screen.findByRole("button", { name: "Báo giao thất bại ORD-001" }));
+        await openOrderAction("Báo giao thất bại");
         const report = within(screen.getByRole("dialog", { name: "Báo giao thất bại" }));
         expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
         const confirm = report.getByRole("button", { name: "Xác nhận giao thất bại" });
@@ -132,7 +156,7 @@ describe("TNV warehouse delivery", () => {
         fireEvent.click(confirm);
         expect(await screen.findByText("Giao thất bại")).toBeVisible();
         expect(screen.getByText("Khách hẹn giao lại ngày mai")).toBeVisible();
-        expect(screen.queryByRole("button", { name: "Đã giao khách ORD-001" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Xác nhận giao đơn ORD-001" })).not.toBeInTheDocument();
         expect(request).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/orders/order-1/delivery-failed", method: "POST", params: { teamId: "team-1" },
             data: { reason: "Khách hẹn giao lại ngày mai", expectedDeliveryAttempts: 2 },
@@ -143,7 +167,7 @@ describe("TNV warehouse delivery", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Giao lại ORD-001" }));
         fireEvent.click(within(screen.getByRole("dialog", { name: "Giao lại" })).getByRole("button", { name: "Xác nhận giao lại" }));
-        expect(await screen.findByRole("button", { name: "Đã giao khách ORD-001" })).toBeEnabled();
+        expect(await screen.findByRole("button", { name: "Xác nhận giao đơn ORD-001" })).toBeEnabled();
         expect(request).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/orders/order-1/retry-delivery", method: "POST", params: { teamId: "team-1" },
             data: { expectedDeliveryAttempts: 3 },
@@ -157,7 +181,7 @@ describe("TNV warehouse delivery", () => {
     it("refreshes the list after a stale report and keeps the unsaved reason visible", async () => {
         deliveryError = { isAxiosError: true, response: { status: 409, data: { message: "Lần giao đã thay đổi" } } };
         renderOrders();
-        fireEvent.click(await screen.findByRole("button", { name: "Báo giao thất bại ORD-001" }));
+        await openOrderAction("Báo giao thất bại");
         const report = within(screen.getByRole("dialog", { name: "Báo giao thất bại" }));
         const reason = report.getByRole("textbox", { name: "Lý do giao thất bại" });
         fireEvent.change(reason, { target: { value: "Khách hẹn lại" } });
@@ -170,7 +194,7 @@ describe("TNV warehouse delivery", () => {
 
     it("offers an explicit change from transfer to payment on receipt before confirming delivery", async () => {
         renderOrders();
-        fireEvent.click(await screen.findByRole("button", { name: "Đã giao khách ORD-001" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xác nhận giao đơn ORD-001" }));
         const delivery = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
         expect(delivery.getByText(/kiểm tra giao dịch hoặc thu tiền khi khách nhận/i)).toBeVisible();
         fireEvent.click(await delivery.findByRole("button", { name: "Đổi sang thanh toán khi nhận hàng" }));
@@ -183,7 +207,7 @@ describe("TNV warehouse delivery", () => {
         })));
         expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
         fireEvent.click(await delivery.findByRole("button", { name: "Xác nhận đã giao" }));
-        expect(await screen.findByRole("button", { name: "Xác nhận thanh toán ORD-001" })).toBeEnabled();
+        expect(await screen.findByRole("button", { name: "Xác nhận tiền đơn ORD-001" })).toBeEnabled();
         expect(request).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/orders/order-1/delivered", method: "POST", params: { teamId: "team-1" },
             data: { expectedDeliveryAttempts: 2 },
@@ -197,7 +221,7 @@ describe("TNV warehouse delivery", () => {
     it("shows the unpaid transfer reminder and still lets an assignee without edit permission deliver", async () => {
         canEditPayment = false;
         renderOrders();
-        fireEvent.click(await screen.findByRole("button", { name: "Đã giao khách ORD-001" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xác nhận giao đơn ORD-001" }));
         const delivery = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
         expect(delivery.getByText(/kiểm tra giao dịch hoặc thu tiền khi khách nhận/i)).toBeVisible();
         await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
@@ -209,7 +233,7 @@ describe("TNV warehouse delivery", () => {
 
     it("keeps the history accessible after a failed order becomes ready again", async () => {
         renderOrders();
-        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(detail.getByText("Sẵn sàng giao")).toBeVisible();
         const history = within(detail.getByRole("region", { name: "Lịch sử giao khách" }));

@@ -45,6 +45,17 @@ async function openTracking(scope: "all" | "recovery" = "all") {
     }
 }
 
+async function openMyPaymentFilter() {
+    const trigger = await screen.findByRole("button", { name: "Lọc phương thức thanh toán" });
+    await userEvent.click(trigger);
+    return within(await screen.findByRole("menu"));
+}
+
+async function filterMyOrdersByPayment(name: string) {
+    const menu = await openMyPaymentFilter();
+    await userEvent.click(menu.getByRole("menuitemradio", { name }));
+}
+
 beforeEach(() => {
     network.mockReset();
     network.mockImplementation(({ url, method }) => {
@@ -117,20 +128,20 @@ describe("team custody workspace", () => {
             : respond(config));
         renderWorkspace(<TeamMyWarehouseOrders />);
         const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
-        await waitFor(() => expect(totals.getByText("40")).toBeVisible());
+        await waitFor(() => expect(totals.getByText("40 đơn")).toBeVisible());
         expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible();
         expect(totals.queryByText(/25\.000\s*đ/)).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ page: 2 }) })));
         await waitFor(() => expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible());
-        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
-        await waitFor(() => expect(totals.getByText("18")).toBeVisible());
+        await filterMyOrdersByPayment("Thanh toán khi nhận hàng");
+        await waitFor(() => expect(totals.getByText("18 đơn")).toBeVisible());
         expect(totals.getByText(/1\.800\.000\s*đ/)).toBeVisible();
-        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
-        await waitFor(() => expect(totals.getByText("22")).toBeVisible());
+        await filterMyOrdersByPayment("Chuyển khoản");
+        await waitFor(() => expect(totals.getByText("22 đơn")).toBeVisible());
         expect(totals.getByText(/900\.000\s*đ/)).toBeVisible();
-        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "" } });
-        await waitFor(() => expect(totals.getByText("40")).toBeVisible());
+        await filterMyOrdersByPayment("Tất cả phương thức");
+        await waitFor(() => expect(totals.getByText("40 đơn")).toBeVisible());
         expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible();
     });
 
@@ -164,7 +175,7 @@ describe("team custody workspace", () => {
             : respond(config));
         renderWorkspace(<TeamMyWarehouseOrders />);
         const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
-        await waitFor(() => expect(totals.getByText("40")).toBeVisible());
+        await waitFor(() => expect(totals.getByText("40 đơn")).toBeVisible());
         expect(totals.getByText("Chưa đủ dữ liệu")).toBeVisible();
         expect(totals.queryByText(/25\.000\s*đ|^0\s*đ$/)).not.toBeInTheDocument();
     });
@@ -180,12 +191,12 @@ describe("team custody workspace", () => {
         renderWorkspace(<TeamMyWarehouseOrders />);
         const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
         await waitFor(() => expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible());
-        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
+        await filterMyOrdersByPayment("Thanh toán khi nhận hàng");
         await waitFor(() => expect(totals.queryByText(/2\.700\.000\s*đ/)).not.toBeInTheDocument());
         await waitFor(() => expect(rejectFilter).toBeTypeOf("function"));
         rejectFilter(new Error("Offline"));
         await waitFor(() => expect(totals.getByText("Chưa tải được thống kê.")).toBeVisible());
-        expect(totals.queryByText("40")).not.toBeInTheDocument();
+        expect(totals.queryByText("40 đơn")).not.toBeInTheDocument();
     });
 
     it("filters my orders by payment preference before pagination while keeping the search and focus", async () => {
@@ -199,20 +210,21 @@ describe("team custody workspace", () => {
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/mine", params: expect.objectContaining({ page: 2 }),
         })));
-        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
+        await filterMyOrdersByPayment("Thanh toán khi nhận hàng");
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/mine",
             params: expect.objectContaining({ teamId: "team-1", page: 1, q: "ORD", focus: "DELIVERY", paymentMethod: "CASH" }),
         })));
-        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
+        await filterMyOrdersByPayment("Chuyển khoản");
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/mine", params: expect.objectContaining({ paymentMethod: "TRANSFER", q: "ORD", focus: "DELIVERY" }),
         })));
-        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "" } });
-        expect(screen.getByRole("combobox", { name: "Phương thức thanh toán" })).toHaveValue("");
-        expect(screen.getByRole("option", { name: "Tất cả phương thức" })).toBeInTheDocument();
-        expect(screen.getByRole("option", { name: "Thanh toán khi nhận hàng" })).toHaveValue("CASH");
-        expect(screen.getByRole("option", { name: "Chuyển khoản" })).toHaveValue("TRANSFER");
+        await filterMyOrdersByPayment("Tất cả phương thức");
+        const paymentFilter = await openMyPaymentFilter();
+        expect(paymentFilter.getByRole("menuitemradio", { name: "Tất cả phương thức", checked: true })).toBeVisible();
+        expect(paymentFilter.getByRole("menuitemradio", { name: "Thanh toán khi nhận hàng", checked: false })).toBeVisible();
+        expect(paymentFilter.getByRole("menuitemradio", { name: "Chuyển khoản", checked: false })).toBeVisible();
+        await userEvent.keyboard("{Escape}");
         expect(screen.getByRole("searchbox")).toHaveValue("ORD");
         expect(screen.getByRole("button", { name: "Cần giao" })).toHaveAttribute("aria-pressed", "true");
     });
@@ -288,7 +300,7 @@ describe("team custody workspace", () => {
         network.mockImplementationOnce(() => Promise.resolve(access));
         network.mockImplementationOnce(() => Promise.resolve({ data: [{ ...mine, phase: "CANCELLED", canDeliver: false, canConfirmPayment: false }], total: 1 }));
         renderWorkspace(<TeamMyWarehouseOrders />);
-        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(dialog.getByText("Thanh toán khi nhận hàng")).toBeVisible();
         expect(dialog.queryByText(/Nếu đã thu tiền mặt của khách/)).not.toBeInTheDocument();
@@ -298,7 +310,7 @@ describe("team custody workspace", () => {
         network.mockImplementationOnce(() => Promise.resolve(access));
         network.mockImplementationOnce(() => Promise.resolve({ data: [{ ...mine, paymentMethod: "CASH", phase: "DELIVERED", paymentStatus: "SUCCESS", canDeliver: false, canConfirmPayment: false }], total: 1 }));
         renderWorkspace(<TeamMyWarehouseOrders />);
-        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(dialog.getByText("Thanh toán khi nhận hàng")).toBeVisible();
         expect(dialog.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
@@ -327,7 +339,14 @@ describe("team custody workspace", () => {
 
     it("sends customer delivery independently of payment while the order is unpaid", async () => {
         renderWorkspace(<TeamMyWarehouseOrders />);
-        const deliver = await screen.findByRole("button", { name: "Đã giao khách ORD-001" });
+        const deliver = await screen.findByRole("button", { name: "Xác nhận giao đơn ORD-001" });
+        fireEvent.click(deliver);
+        const cancelled = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
+        expect(network.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
+        fireEvent.click(cancelled.getByRole("button", { name: /Hủy|Quay lại/ }));
+        expect(screen.queryByRole("dialog", { name: "Xác nhận đã giao khách" })).not.toBeInTheDocument();
+        expect(network.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
+
         fireEvent.click(deliver);
         const dialog = screen.getByRole("dialog", { name: "Xác nhận đã giao khách" });
         fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã giao" }));
@@ -338,8 +357,12 @@ describe("team custody workspace", () => {
     });
 
     it("records TNV payment with its own confirmation and optional reference", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? Promise.resolve({ data: [{ ...mine, phase: "DELIVERED", canDeliver: false }], total: 1 })
+            : respond(config));
         renderWorkspace(<TeamMyWarehouseOrders />);
-        fireEvent.click(await screen.findByRole("button", { name: "Xác nhận thanh toán ORD-001" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xác nhận tiền đơn ORD-001" }));
         const dialog = screen.getByRole("dialog", { name: "Xác nhận thanh toán" });
         fireEvent.change(within(dialog).getByLabelText("Mã giao dịch (nếu có)"), { target: { value: " BANK123 " } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã thanh toán" }));

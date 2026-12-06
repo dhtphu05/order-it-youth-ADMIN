@@ -1,14 +1,18 @@
 "use client";
 
-import { ArrowRight, CircleAlert, CircleCheck, CreditCard, RotateCcw, ShoppingBag } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert, CreditCard, Ellipsis, SlidersHorizontal } from "lucide-react";
 import { isAxiosError } from "axios";
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/use-toast";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
 import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
-import { OrderDeliveryBadge, OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
+import { getOrderWarehouseLabel, OrderDeliveryBadge, OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
 import { WarehouseDeliveryHistory } from "@/components/orders/warehouse-delivery-history";
 import { OrderListSummary } from "@/components/orders/order-list-summary";
 import { CASH_ORDER_REMINDER, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
@@ -18,20 +22,26 @@ import { formatCurrency } from "@/src/lib/utils/team-operations";
 import { useSelectedWarehouseTeam, useTeamWarehouseQuery, useWarehouseTeamAction } from "./warehouse-data";
 import {
     useCheckWarehousePage, useWarehouseTrigger, WarehouseDialog, warehouseErrorMessage,
-    warehouseField, WarehouseHeading, WarehouseItemList, WarehouseMessage, warehousePanel, WarehousePager,
+    warehouseField, WarehouseItemList, WarehouseMessage, warehousePanel, WarehousePager,
     WarehousePayment, WarehouseSearch, WarehouseTeamPicker,
 } from "./warehouse-shared";
 
 type Focus = "DELIVERY" | "PAYMENT" | "ALL";
 type OrderAction = { order: WarehouseOrder; kind: "detail" | "deliver" | "pay" | "fail" | "retry" };
+type OpenOrderAction = (kind: OrderAction["kind"], control: HTMLButtonElement | null) => void;
 
 const filters: { id: Focus; name: string }[] = [
     { id: "ALL", name: "Tất cả" },
     { id: "DELIVERY", name: "Cần giao" },
     { id: "PAYMENT", name: "Chờ thanh toán" },
 ];
+const paymentOptions = [
+    { value: "", label: "Tất cả phương thức" },
+    { value: "CASH", label: "Thanh toán khi nhận hàng" },
+    { value: "TRANSFER", label: "Chuyển khoản" },
+];
 const pageSize = 16;
-const orderGrid = "lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.75fr)_minmax(0,.8fr)_minmax(0,1.15fr)_minmax(0,10rem)] lg:items-center lg:gap-0";
+const orderGrid = "lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,.92fr)_minmax(5.75rem,.57fr)_16.5rem] lg:items-center lg:gap-x-4 lg:px-5 xl:gap-x-6";
 
 function deliveryStatusOf(order: WarehouseOrder) {
     if (order.deliveryStatus) return order.deliveryStatus;
@@ -42,7 +52,7 @@ function deliveryStatusOf(order: WarehouseOrder) {
 function OrderFact({ label, children, compact }: { label: string; children: ReactNode; compact?: boolean }) {
     return (
         <dl className="min-w-0 space-y-1.5">
-            <dt className={cn("text-xs font-medium text-muted-foreground", compact && "lg:sr-only")}>{label}</dt>
+            <dt className={compact ? "sr-only" : "text-xs font-medium text-muted-foreground"}>{label}</dt>
             <dd className="min-w-0">{children}</dd>
         </dl>
     );
@@ -67,14 +77,11 @@ export function TeamMyWarehouseOrders({ initialSearch = "", initialTeamId = "" }
     const { access, teams, selected, setTeamId } = useSelectedWarehouseTeam(false, initialTeamId);
 
     return (
-        <div className="min-w-0 space-y-5">
-            <WarehouseHeading
-                title="Đơn của tôi"
-                description="Theo dõi các đơn bạn bán hoặc nhận giao. Cập nhật việc giao khách và thanh toán ngay trên từng đơn."
-                icon={<ShoppingBag />}
-            >
+        <div className="min-w-0 space-y-4 sm:space-y-5">
+            <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Đơn của tôi</h1>
                 {selected && <WarehouseTeamPicker teams={teams} value={selected.id} onChange={setTeamId} />}
-            </WarehouseHeading>
+            </header>
             {access.isPending && <WarehouseMessage busy>Đang tải đội bán hàng…</WarehouseMessage>}
             {access.isError && <WarehouseMessage onRetry={() => void access.refetch()}>Chưa tải được quyền truy cập.</WarehouseMessage>}
             {access.isSuccess && !selected && <WarehouseMessage>Bạn chưa tham gia đội bán hàng nào.</WarehouseMessage>}
@@ -90,19 +97,20 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
     const [paymentMethod, setPaymentMethod] = useState("");
     const [active, setActive] = useState<OrderAction | null>(null);
     const q = useDeferredValue(query.trim());
+    const paymentFilterLabel = paymentOptions.find(option => option.value === paymentMethod)?.label;
     const trigger = useWarehouseTrigger();
     const orders = useTeamWarehouseQuery<WarehousePage<WarehouseOrder>>("mine", { teamId, page, limit: pageSize, focus, q: q || undefined, paymentMethod: paymentMethod || undefined }, true);
     useCheckWarehousePage(page, orders.data?.total, pageSize, setPage);
 
-    const open = (order: WarehouseOrder, kind: OrderAction["kind"]) => {
-        trigger.remember();
+    const open = (order: WarehouseOrder, kind: OrderAction["kind"], control: HTMLButtonElement | null) => {
+        trigger.returnFocus.current = control;
         setActive({ order, kind });
     };
 
     return (
         <section aria-label="Danh sách đơn của tôi" className="space-y-4">
-            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div role="group" aria-label="Lọc đơn của tôi" className="flex flex-wrap gap-1.5">
+            <div className="flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                <div role="group" aria-label="Lọc đơn của tôi" className="grid min-w-0 grid-cols-[.75fr_1fr_1.45fr] rounded-xl border border-border bg-card p-0.5 lg:flex">
                     {filters.map(filter => (
                         <Button
                             key={filter.id}
@@ -110,73 +118,66 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                             variant={focus === filter.id ? "secondary" : "ghost"}
                             aria-pressed={focus === filter.id}
                             size="sm"
+                            className="h-auto min-h-11 min-w-0 rounded-[0.625rem] px-1.5 text-center text-xs leading-tight whitespace-normal sm:px-4 sm:text-sm"
                             onClick={() => { setFocus(filter.id); setPage(1); }}
                         >
                             {filter.name}
                         </Button>
                     ))}
                 </div>
-                <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:w-full lg:max-w-lg">
-                    <label className="min-w-0">
-                        <span className="sr-only">Phương thức thanh toán</span>
-                        <select className={warehouseField} value={paymentMethod} onChange={event => { setPaymentMethod(event.target.value); setPage(1); }}>
-                            <option value="">Tất cả phương thức</option>
-                            <option value="CASH">Thanh toán khi nhận hàng</option>
-                            <option value="TRANSFER">Chuyển khoản</option>
-                        </select>
-                    </label>
-                    <WarehouseSearch value={query} onChange={value => { setQuery(value); setPage(1); }} />
+                <div className="-order-1 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:order-none lg:w-full lg:max-w-lg lg:grid-cols-[auto_minmax(0,1fr)]">
+                    <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+                        <WarehouseSearch placeholder="Tìm mã đơn, tên khách" value={query} onChange={value => { setQuery(value); setPage(1); }} />
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                type="button"
+                                variant={paymentMethod ? "secondary" : "outline"}
+                                className="border border-border shadow-none lg:col-start-1 lg:row-start-1"
+                                aria-label="Lọc phương thức thanh toán"
+                                aria-description={paymentFilterLabel}
+                            >
+                                <SlidersHorizontal className="lg:hidden" aria-hidden="true" />
+                                <span className="lg:hidden">Lọc</span>
+                                {paymentMethod && <span className="size-1.5 rounded-full bg-current lg:hidden" aria-hidden="true" />}
+                                <span className="hidden lg:inline">{paymentMethod ? paymentFilterLabel : "Phương thức"}</span>
+                                <ChevronDown className="hidden lg:block" aria-hidden="true" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="rounded-xl">
+                            <DropdownMenuRadioGroup value={paymentMethod} onValueChange={value => { setPaymentMethod(value); setPage(1); }}>
+                                {paymentOptions.map(option => (
+                                    <DropdownMenuRadioItem key={option.value} value={option.value} className="min-h-11 rounded-lg">
+                                        {option.label}
+                                    </DropdownMenuRadioItem>
+                                ))}
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </div>
-            <OrderListSummary data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
+            <OrderListSummary variant="compact" data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
             {orders.isPending && <WarehouseMessage busy>Đang tải đơn hàng…</WarehouseMessage>}
             {orders.isError && <WarehouseMessage onRetry={() => void orders.refetch()}>Chưa tải được danh sách đơn.</WarehouseMessage>}
             {orders.isSuccess && !orders.data.data.length && <WarehouseMessage>Không có đơn phù hợp.</WarehouseMessage>}
             {!!orders.data?.data.length && (
                 <div className="min-w-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border lg:bg-card">
-                    <div className={cn("hidden border-b border-border bg-muted/70 text-xs font-semibold text-muted-foreground lg:[&>*]:p-3", orderGrid)} aria-hidden="true">
-                        <span>Đơn hàng</span><span>Bàn giao hàng</span><span>Giao khách</span><span>Thanh toán</span><span>Thao tác</span>
+                    <div className={cn("hidden border-b border-border bg-muted/55 py-3 text-xs font-semibold text-muted-foreground", orderGrid)} aria-hidden="true">
+                        <span>Đơn hàng</span>
+                        <span>Giao khách</span>
+                        <span>Thanh toán</span>
+                        <span className="text-right">Tổng tiền</span>
+                        <span className="text-right">Thao tác</span>
                     </div>
-                    <ul className="grid min-w-0 gap-2 lg:gap-0 lg:divide-y lg:divide-border">
-                        {orders.data.data.map(order => {
-                            const deliveryStatus = deliveryStatusOf(order);
-                            const canDeliver = Boolean(order.canDeliver && ["READY", "IN_TRANSIT"].includes(deliveryStatus));
-                            const canReport = Boolean(order.canReportDeliveryFailure && canDeliver);
-                            const canRetry = Boolean(order.canRetryDelivery && deliveryStatus === "FAILED");
-                            return (
-                                <li
-                                    key={order.id}
-                                    data-payment-method={order.paymentMethod}
-                                    className={cn(warehousePanel, "cash-order-row grid grid-cols-2 gap-3 p-3 lg:rounded-none lg:border-0 lg:p-0 lg:[&>*]:h-full lg:[&>*]:p-3", orderGrid)}
-                                >
-                                    <div className="col-span-2 flex min-w-0 items-start justify-between gap-2 lg:col-span-1 lg:block">
-                                        <div className="min-w-0">
-                                            <button className="min-h-11 break-all text-left font-mono text-sm font-bold text-primary hover:underline" onClick={() => open(order, "detail")} aria-label={`Xem đơn ${order.code}`}>{order.code}</button>
-                                            <p className="break-words text-sm font-medium">{order.customerName}</p>
-                                        </div>
-                                        {typeof order.amountVnd === "number" && <p className="pt-3 text-sm font-semibold tabular-nums lg:pt-1">{formatCurrency(order.amountVnd)}</p>}
-                                    </div>
-                                    <OrderFact label="Bàn giao hàng" compact><OrderWarehouseBadge phase={order.phase} /></OrderFact>
-                                    <OrderFact label="Giao khách" compact><OrderDelivery order={order} /></OrderFact>
-                                    <div className="col-span-2 grid min-w-0 grid-cols-2 gap-3 lg:col-span-1 lg:flex lg:flex-col lg:gap-2">
-                                        <OrderFact label="Phương thức thanh toán"><OrderPaymentMethodBadge method={order.paymentMethod} /></OrderFact>
-                                        <OrderFact label="Trạng thái thanh toán"><WarehousePayment order={{ ...order, paymentMethod: null }} /></OrderFact>
-                                    </div>
-                                    <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 lg:col-span-1 lg:flex-col lg:items-start">
-                                        <OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
-                                        {canDeliver && <Button variant="outline" size="sm" className="min-h-11" aria-label={`Đã giao khách ${order.code}`} onClick={() => open(order, "deliver")}><CircleCheck aria-hidden="true" />Đã giao khách</Button>}
-                                        {canReport && <Button variant="outline" size="sm" className="min-h-11 max-w-full whitespace-normal text-left" aria-label={`Báo giao thất bại ${order.code}`} onClick={() => open(order, "fail")}><CircleAlert aria-hidden="true" />Báo giao thất bại</Button>}
-                                        {canRetry && <Button variant="outline" size="sm" className="min-h-11" aria-label={`Giao lại ${order.code}`} onClick={() => open(order, "retry")}><RotateCcw aria-hidden="true" />Giao lại</Button>}
-                                        {order.canConfirmPayment && <Button variant="secondary" size="sm" className="min-h-11 max-w-full whitespace-normal text-left" aria-label={`Xác nhận thanh toán ${order.code}`} onClick={() => open(order, "pay")}><CreditCard aria-hidden="true" />Xác nhận thanh toán</Button>}
-                                        {!canDeliver && !canRetry && !order.canConfirmPayment && <Button variant="ghost" size="sm" className="min-h-11" onClick={() => open(order, "detail")}>Xem chi tiết<ArrowRight aria-hidden="true" /></Button>}
-                                    </div>
-                                </li>
-                            );
-                        })}
+                    <ul className="grid min-w-0 gap-3 lg:gap-0">
+                        {orders.data.data.map(order => (
+                            <MyOrderRow key={order.id} order={order} onOpen={(kind, control) => open(order, kind, control)} />
+                        ))}
                     </ul>
                 </div>
             )}
-            {orders.data && <WarehousePager page={page} total={orders.data.total} limit={pageSize} onChange={setPage} />}
+            {orders.data && <WarehousePager numbered page={page} total={orders.data.total} limit={pageSize} onChange={setPage} />}
             {active && <MyOrderAction
                 active={active}
                 teamId={teamId}
@@ -189,6 +190,134 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                 }}
             />}
         </section>
+    );
+}
+
+function MyOrderRow({ order, onOpen }: { order: WarehouseOrder; onOpen: OpenOrderAction }) {
+    const handoff = getOrderWarehouseLabel(order.phase);
+
+    return (
+        <li
+            data-payment-method={order.paymentMethod}
+            className={cn(
+                warehousePanel,
+                "cash-order-row grid grid-cols-2 items-start gap-x-3 gap-y-2 p-3 lg:min-h-20 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:py-2.5 lg:last:border-b-0 lg:hover:bg-muted/25",
+                "[grid-template-areas:'identity_total'_'delivery_payment'_'actions_actions'] lg:[grid-template-areas:'identity_delivery_payment_total_actions']",
+                orderGrid,
+            )}
+        >
+            <div className="min-w-0 [grid-area:identity]">
+                <p className="line-clamp-2 font-semibold leading-snug break-words" title={order.customerName}>{order.customerName}</p>
+                <button
+                    type="button"
+                    className="-mb-2 inline-flex min-h-11 max-w-full items-center gap-1 rounded-md text-left text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
+                    aria-label={`Xem chi tiết đơn ${order.code}`}
+                    onClick={event => onOpen("detail", event.currentTarget)}
+                >
+                    <span className="min-w-0 truncate">{order.code}</span>
+                    <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="shrink-0">Chi tiết</span>
+                </button>
+            </div>
+            <div className="min-w-0 [grid-area:delivery]">
+                <OrderFact label="Giao khách" compact>
+                    <div className="space-y-1">
+                        <OrderDelivery order={order} />
+                        {handoff && order.phase !== "CANCELLED" && <p className="text-xs leading-5 text-muted-foreground">{handoff}</p>}
+                    </div>
+                </OrderFact>
+            </div>
+            <div className="min-w-0 [grid-area:payment]">
+                <OrderFact label="Thanh toán" compact>
+                    <div className="space-y-1">
+                        <WarehousePayment order={{ paymentStatus: order.paymentStatus, paymentMethod: null, paymentSource: null }} />
+                        {order.paymentMethod === "CASH" ? (
+                            <p className="text-xs font-medium leading-5 text-primary"><span aria-hidden="true">Khi nhận hàng</span><span className="sr-only">Thanh toán khi nhận hàng</span></p>
+                        ) : <OrderPaymentMethodBadge method={order.paymentMethod} />}
+                    </div>
+                </OrderFact>
+            </div>
+            <p className="text-right text-sm font-bold tabular-nums break-words [grid-area:total] sm:text-base">
+                <span className="sr-only">Tổng tiền </span>{formatCurrency(order.amountVnd ?? undefined)}
+            </p>
+            <MyOrderRowActions order={order} onOpen={onOpen} />
+        </li>
+    );
+}
+
+const primaryOrderActions = {
+    deliver: { label: "Xác nhận giao", accessibleLabel: "Xác nhận giao đơn" },
+    retry: { label: "Giao lại", accessibleLabel: "Giao lại" },
+    pay: { label: "Xác nhận tiền", accessibleLabel: "Xác nhận tiền đơn" },
+};
+
+function MyOrderRowActions({ order, onOpen }: { order: WarehouseOrder; onOpen: OpenOrderAction }) {
+    const status = deliveryStatusOf(order);
+    const canDeliver = order.canDeliver && (status === "READY" || status === "IN_TRANSIT");
+    const canReport = order.canReportDeliveryFailure && canDeliver;
+    const canRetry = order.canRetryDelivery && status === "FAILED";
+    const primary = canDeliver ? "deliver" : canRetry ? "retry" : order.canConfirmPayment ? "pay" : null;
+    const canPayFromMenu = order.canConfirmPayment && primary !== "pay";
+    const moreButton = useRef<HTMLButtonElement>(null);
+    const openingDialog = useRef(false);
+
+    function selectAction(kind: OrderAction["kind"]) {
+        openingDialog.current = true;
+        onOpen(kind, moreButton.current);
+    }
+
+    return (
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 border-t border-border/70 pt-2.5 [grid-area:actions] sm:gap-2 lg:flex-nowrap lg:border-0 lg:pt-0">
+            {primary && (
+                <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="mr-auto text-xs min-[360px]:text-sm lg:mr-0 lg:text-xs xl:text-sm"
+                    aria-label={`${primaryOrderActions[primary].accessibleLabel} ${order.code}`}
+                    onClick={event => onOpen(primary, event.currentTarget)}
+                >
+                    {primaryOrderActions[primary].label}
+                </Button>
+            )}
+            <OrderPaymentQr
+                compact
+                showLabel
+                buttonVariant={order.paymentStatus === "PENDING" && order.phase !== "CANCELLED" ? "secondary" : "outline"}
+                code={order.code}
+                method={order.paymentMethod}
+                paymentStatus={order.paymentStatus}
+                orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined}
+                className="border border-border shadow-none lg:text-xs xl:text-sm"
+            />
+            <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        ref={moreButton}
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        className="border border-border shadow-none"
+                        aria-label={`Thao tác khác cho đơn ${order.code}`}
+                    >
+                        <Ellipsis className="size-5" aria-hidden="true" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                    align="end"
+                    className="min-w-48 rounded-xl"
+                    onCloseAutoFocus={event => {
+                        if (openingDialog.current) event.preventDefault();
+                        openingDialog.current = false;
+                    }}
+                >
+                    {canPayFromMenu && <DropdownMenuItem className="min-h-11 rounded-lg" onSelect={() => selectAction("pay")}><CreditCard aria-hidden="true" />Xác nhận thanh toán</DropdownMenuItem>}
+                    {canReport && <DropdownMenuItem variant="destructive" className="min-h-11 rounded-lg" onSelect={() => selectAction("fail")}><CircleAlert aria-hidden="true" />Báo giao thất bại</DropdownMenuItem>}
+                    {(canPayFromMenu || canReport) && <DropdownMenuSeparator />}
+                    <DropdownMenuItem className="min-h-11 rounded-lg" onSelect={() => selectAction("detail")}><ChevronRight aria-hidden="true" />Xem chi tiết</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
     );
 }
 
