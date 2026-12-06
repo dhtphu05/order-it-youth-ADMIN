@@ -8,6 +8,9 @@ const network = vi.hoisted(() => vi.fn());
 vi.mock("@/src/lib/hooks/useWarehouseTeamFlow", () => ({
     warehouseRequest: network,
 }));
+vi.mock("./order-preparation", () => ({
+    OrderPreparation: ({ teamId, teamName }: { teamId: string; teamName: string }) => <p>Chuẩn bị cho {teamName} · {teamId}</p>,
+}));
 
 const item = {
     variantId: "tea", name: "Trà đào", sku: "TRA001", quantity: 2,
@@ -50,6 +53,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("team custody workspace", () => {
+    it("opens the preparation workspace only inside a managed team", async () => {
+        renderWorkspace(<TeamWarehouse />);
+        const tab = await screen.findByRole("tab", { name: "Chuẩn bị đặt đồ" });
+        fireEvent.click(tab);
+        expect(tab).toHaveAttribute("aria-selected", "true");
+        expect(within(screen.getByRole("tabpanel")).getByText("Chuẩn bị cho Đội A · team-1")).toBeVisible();
+        expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+    });
+
     it("offers the same order QR when a team lead opens an order from its batch", async () => {
         renderWorkspace(<TeamWarehouse />);
         fireEvent.click(await screen.findByRole("button", { name: "Xem đợt Đợt sáng" }));
