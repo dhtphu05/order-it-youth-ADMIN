@@ -7,7 +7,8 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { CashOrderBadge } from '@/components/orders/cash-order-badge';
+import { OrderPaymentMethodBadge } from '@/components/orders/cash-order-badge';
+import { OrderDeliveryBadge, OrderWarehouseBadge } from '@/components/orders/order-delivery-badge';
 import { OrderPaymentQr } from '@/components/orders/order-payment-qr';
 import { OrderListSummary } from '@/components/orders/order-list-summary';
 import { getFulfillmentLabel } from '@/src/lib/order-payment-copy';
@@ -20,19 +21,35 @@ import { formatCurrency, formatDateTime, getOrderAssigneeName, statusLabel } fro
 const PAGE_SIZE = 20;
 const controlClass = 'min-h-11 w-full rounded-2xl border-0 bg-background px-4 text-sm text-slate-900 shadow-none focus:outline-none focus:ring-2 focus:ring-ring';
 
+function TeamDelivery({ order }: { order: TeamOrder }) {
+    const shipment = order.shipment?.status;
+    const outcome = order.order_status === 'FULFILLED' ? 'DELIVERED' : order.order_status === 'CANCELLED' ? 'CANCELLED' : order.order_status === 'DELIVERY_FAILED' ? 'FAILED' : undefined;
+    return order.delivery_status || outcome
+        ? <OrderDeliveryBadge status={order.delivery_status ?? outcome} fulfillmentType={order.fulfillment_type} />
+        : <StatusBadge status={shipment} label={shipment ? statusLabel(shipment, order.fulfillment_type) : 'Chưa phân công'} kind="shipment" />;
+}
+
 function MobileOrder({ order }: { order: TeamOrder }) {
     return (
         <article data-payment-method={order.payment_method} className="surface order-card cash-order-card group space-y-2.5 p-4 transition-colors focus-within:bg-primary/8 sm:p-5">
             <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 min-w-0 items-center break-all text-base font-bold tracking-tight text-slate-950 underline-offset-4 hover:text-primary hover:underline">{order.code}</Link>
-                    <StatusBadge status={order.shipment?.status ?? order.order_status} label={statusLabel(order.shipment?.status ?? order.order_status, order.fulfillment_type)} kind={order.shipment?.status ? 'shipment' : 'order'} className="shrink-0 px-2 py-0.5" />
+                    <TeamDelivery order={order} />
                 </div>
                 <p className="shrink-0 text-base font-bold tracking-tight tabular-nums text-primary sm:text-lg">{formatCurrency(order.grand_total_vnd)}</p>
             </div>
             <p className="flex min-w-0 items-center gap-2.5 text-[15px] text-slate-800"><UserRound className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="line-clamp-2 min-w-0 break-words" title={order.full_name}>{order.full_name || 'Chưa có tên khách hàng'}</span></p>
             <p className="flex min-w-0 items-start gap-2 text-sm text-slate-500"><span className="shrink-0">Người phụ trách:</span><span className="line-clamp-2 min-w-0 break-words font-medium text-slate-800" title={getOrderAssigneeName(order)}>{getOrderAssigneeName(order)}</span></p>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600"><span>{getFulfillmentLabel(order.fulfillment_type)}</span><CashOrderBadge method={order.payment_method} /></div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <StatusBadge status={order.payment_status} kind="payment" />
+                <OrderPaymentMethodBadge method={order.payment_method} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <span>{getFulfillmentLabel(order.fulfillment_type)}</span>
+                {order.warehouse_phase && <OrderWarehouseBadge phase={order.warehouse_phase} />}
+            </div>
+            {order.delivery_attempts > 0 && order.delivery_failed_reason && (order.delivery_status === 'FAILED' || order.order_status === 'DELIVERY_FAILED') && <p className="break-words text-xs text-rose-800">{order.delivery_attempts} lần thất bại · {order.delivery_failed_reason}</p>}
             <a href={`tel:${order.phone}`} className="-my-1 inline-flex min-h-11 items-center gap-2.5 text-[15px] text-slate-800 underline-offset-4 hover:text-primary hover:underline"><Phone className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />{order.phone}</a>
             {order.note && <p className="line-clamp-1 text-xs text-slate-500">Ghi chú: {order.note}</p>}
             <div className="flex items-center justify-between gap-2 pt-1">
@@ -125,15 +142,18 @@ export default function TeamOrdersPage() {
                             <table className="data-table order-table w-full min-w-[1200px] table-fixed text-left text-sm">
                                 <caption className="sr-only">Đơn hàng của đội, trạng thái thanh toán và thông tin nhận hàng</caption>
                                 <colgroup><col style={{ width: 176 }} /><col style={{ width: 192 }} /><col style={{ width: 160 }} /><col style={{ width: 160 }} /><col style={{ width: 152 }} /><col style={{ width: 156 }} /><col style={{ width: 144 }} /><col style={{ width: 60 }} /></colgroup>
-                                <thead className="text-xs text-slate-600"><tr><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Đơn hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Khách hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Người phụ trách</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Thanh toán</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Trạng thái đơn</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Nhận hàng</th><th scope="col" className="table-money whitespace-nowrap px-4 py-3 text-right align-middle">Tổng tiền</th><th scope="col" className="table-action whitespace-nowrap px-2 py-3 text-center align-middle"><span className="sr-only">Thao tác</span></th></tr></thead>
+                                <thead className="text-xs text-slate-600"><tr><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Đơn hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Khách hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Người phụ trách</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Thanh toán</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Giao khách</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Bàn giao hàng</th><th scope="col" className="table-money whitespace-nowrap px-4 py-3 text-right align-middle">Tổng tiền</th><th scope="col" className="table-action whitespace-nowrap px-2 py-3 text-center align-middle"><span className="sr-only">Thao tác</span></th></tr></thead>
                                 <tbody>{orders.map((order) => (
                                     <tr key={order.code} data-payment-method={order.payment_method} className="cash-order-row transition-colors hover:bg-primary/5 focus-within:bg-primary/5">
                                         <td className="px-4 py-3 text-left align-middle"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 items-center break-all font-mono font-semibold text-primary hover:underline">{order.code}</Link><p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p></td>
                                         <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-900" title={order.full_name}>{order.full_name}</p><a href={`tel:${order.phone}`} className="inline-flex min-h-11 items-center text-slate-500 hover:text-primary">{order.phone}</a>{order.note && <p className="line-clamp-1 text-xs text-slate-500" title={order.note}>{order.note}</p>}</td>
                                         <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-800" title={getOrderAssigneeName(order)}>{getOrderAssigneeName(order)}</p></td>
-                                        <td className="px-4 py-3 text-left align-middle"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><CashOrderBadge method={order.payment_method} /></div></td>
-                                        <td className="px-4 py-3 text-left align-middle"><StatusBadge status={order.order_status} kind="order" /></td>
-                                        <td className="px-4 py-3 text-left align-middle text-slate-600">{getFulfillmentLabel(order.fulfillment_type)}{order.shipment?.status && <div className="mt-2"><StatusBadge status={order.shipment.status} kind="shipment" label={statusLabel(order.shipment.status, order.fulfillment_type)} /></div>}</td>
+                                        <td className="px-4 py-3 text-left align-middle"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" /><OrderPaymentMethodBadge method={order.payment_method} /></div></td>
+                                        <td className="px-4 py-3 text-left align-middle">
+                                            <TeamDelivery order={order} />
+                                            {order.delivery_attempts > 0 && order.delivery_failed_reason && (order.delivery_status === 'FAILED' || order.order_status === 'DELIVERY_FAILED') && <p className="mt-2 line-clamp-2 break-words text-xs text-rose-800" title={order.delivery_failed_reason}>{order.delivery_attempts} lần thất bại · {order.delivery_failed_reason}</p>}
+                                        </td>
+                                        <td className="px-4 py-3 text-left align-middle text-slate-600">{getFulfillmentLabel(order.fulfillment_type)}{order.warehouse_phase && <div className="mt-2"><OrderWarehouseBadge phase={order.warehouse_phase} /></div>}</td>
                                         <td className="table-money whitespace-nowrap px-4 py-3 text-right align-middle font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td>
                                         <td className="table-action px-2 py-3 text-center align-middle"><div className="inline-flex flex-col gap-1"><OrderPaymentQr compact code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} /><Link href={`/team/orders/${encodeURIComponent(order.code)}`} aria-label={`Xem đơn ${order.code}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-primary/8 hover:text-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Link></div></td>
                                     </tr>

@@ -166,8 +166,8 @@ describe('shipper workflow', () => {
         mocks.my.mockReturnValue(query([{ ...order, shipment }]));
         render(<ShipperOrdersList />);
         const table = within(screen.getByRole('table', { name: 'Đơn phụ trách và tiến trình xử lý' }));
-        expect(table.getByText(label)).toBeInTheDocument();
-        expect(within(screen.getByRole('article')).getByText(label)).toBeInTheDocument();
+        expect(within(table.getAllByRole('cell')[2]).getByText(label)).toBeInTheDocument();
+        expect(within(screen.getByRole('article')).getByText('Người phụ trách:', { exact: false })).toHaveTextContent(label);
     });
 
     it('starts preparation for an assigned pickup without phone or map links', async () => {
@@ -295,7 +295,7 @@ describe('shipper workflow', () => {
         expect(screen.queryByLabelText('Trạng thái xử lý')).not.toBeInTheDocument();
         expect(mocks.unassigned).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, status: undefined }), true);
         expect(mocks.my).toHaveBeenLastCalledWith(expect.anything(), false);
-        fireEvent.click(screen.getByRole('button', { name: 'Đơn của tôi' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Đơn được phân công' }));
         expect(screen.getByText('Bạn chưa có đơn phụ trách')).toBeInTheDocument();
     });
 
@@ -334,7 +334,7 @@ describe('shipper workflow', () => {
         render(<ShipperOrdersList />);
         fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
         fireEvent.click(screen.getByRole('button', { name: 'Đã giao hàng' }));
-        expect(screen.getByText(/Xác nhận bạn đã trao đủ hàng cho khách và thu tiền theo đơn/)).toBeInTheDocument();
+        expect(screen.getByText(/Đơn vẫn chờ thanh toán. Kiểm tra giao dịch hoặc thu tiền và xác nhận riêng/)).toBeInTheDocument();
         expect(mocks.complete).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
         expect(screen.getByRole('button', { name: 'Đã giao hàng' })).toBeInTheDocument();

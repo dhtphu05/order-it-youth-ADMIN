@@ -17,6 +17,11 @@ export type OperationalOrder = OrderResponseDto & {
     note?: string | null;
     referral_code?: string | null;
     shipment?: ShipmentInfo | null;
+    delivery_status?: string | null;
+    warehouse_phase?: string | null;
+    warehouse_workflow_version?: number;
+    warehouse_batch_id?: string | null;
+    legacy_delivery_blocked?: boolean;
 };
 
 export function getOrderAssigneeName(order: Pick<OperationalOrder, 'shipment'>) {
@@ -133,7 +138,7 @@ export function statusLabel(status?: string, fulfillmentType?: string) {
         CREATED: 'Mới tạo', PAID: 'Đã thanh toán', FULFILLING: 'Đang xử lý',
         DELIVERY_FAILED: 'Giao thất bại', FULFILLED: 'Hoàn tất', CANCELLED: 'Đã hủy',
         PENDING: 'Đang chờ', SUCCESS: 'Đã thanh toán', FAILED: 'Thất bại', REFUNDED: 'Đã hoàn tiền',
-        ASSIGNED: 'Đã nhận', IN_TRANSIT: 'Đang giao', DELIVERED: 'Đã giao',
+        ASSIGNED: 'Đã phân công', IN_TRANSIT: 'Đang giao', DELIVERED: 'Đã giao',
         DELIVERY: 'Giao cho khách', PICKUP_SCHOOL: 'Nhận tại trường',
         VIETQR: 'VietQR', CASH: 'Thanh toán khi nhận hàng', MANUAL_TRANSFER: 'Chuyển khoản',
     };

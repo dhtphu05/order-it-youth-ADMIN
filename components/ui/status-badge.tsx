@@ -16,7 +16,7 @@ const labels: Record<StatusKind, Record<string, string>> = {
     FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền',
   },
   shipment: {
-    PENDING: 'Chờ nhận', ASSIGNED: 'Đã nhận', IN_TRANSIT: 'Đang giao',
+    PENDING: 'Chờ nhận', ASSIGNED: 'Đã phân công', IN_TRANSIT: 'Đang giao',
     DELIVERED: 'Đã giao', FAILED: 'Giao thất bại', CANCELLED: 'Đã hủy',
   },
 };

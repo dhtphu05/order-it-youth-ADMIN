@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import { OrderItems } from '@/components/orders/order-items';
 import { OrderPaymentQr } from '@/components/orders/order-payment-qr';
 import { OrderPaymentMethodControl } from '@/components/orders/order-payment-method-control';
-import { CashOrderBadge } from '@/components/orders/cash-order-badge';
+import { OrderPaymentMethodBadge } from '@/components/orders/cash-order-badge';
+import { OrderDeliveryBadge, OrderWarehouseBadge } from '@/components/orders/order-delivery-badge';
 import { CASH_ORDER_REMINDER, getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from '@/src/lib/order-payment-copy';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -75,6 +76,7 @@ export default function TeamOrderDetailPage() {
     const isDelivery = order.fulfillment_type === 'DELIVERY';
     const deliveryAddress = getDeliveryAddress(order.address);
     const teamWarehouse = order.warehouse_workflow_version === 2;
+    const waitingForWarehouse = order.legacy_delivery_blocked && !teamWarehouse;
     const canAssign = !teamWarehouse && !['FULFILLED', 'CANCELLED'].includes(order.order_status) && shipment?.status !== 'DELIVERED';
     const currentName = shipment?.assigned_name || currentMember?.fullName || 'Đã phân công người phụ trách';
     const currentPhone = shipment?.assigned_phone || currentMember?.phone;
@@ -102,7 +104,8 @@ export default function TeamOrderDetailPage() {
             </div>
             <h1 className="text-[26px] font-bold tracking-tight text-slate-950 sm:text-3xl">Chi tiết đơn hàng</h1>
 
-            {teamWarehouse && (
+            {waitingForWarehouse && <p className="surface bg-amber-50 px-4 py-3 text-sm text-amber-950">Chờ trưởng nhóm xác nhận bàn giao đủ hàng trước khi giao khách.</p>}
+            {teamWarehouse && (order.created_by_user_id === user?.id || shipment?.assigned_user_id === user?.id) && (
                 <Link href={`/team/my-orders?q=${encodeURIComponent(order.code)}${order.team?.id ? `&teamId=${encodeURIComponent(order.team.id)}` : ''}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary hover:underline">
                     <Package aria-hidden="true" className="size-4" /> Mở trong Đơn của tôi
                 </Link>
@@ -110,7 +113,7 @@ export default function TeamOrderDetailPage() {
             <article className="surface px-4 pb-0 pt-4 sm:px-6 sm:pt-6 lg:p-7">
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 px-3 py-3 sm:px-4">
                     <div className="flex min-w-0 items-center gap-2.5"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-primary"><Package className="h-5 w-5" aria-hidden="true" /></span><p className="min-w-0 break-all text-lg font-bold tracking-tight text-slate-950 sm:text-xl">{order.code}</p></div>
-                    <StatusBadge status={shipment?.status ?? order.order_status} label={statusLabel(shipment?.status ?? order.order_status, order.fulfillment_type)} kind={shipment?.status ? 'shipment' : 'order'} className="shrink-0" />
+                    {order.delivery_status ? <OrderDeliveryBadge status={order.delivery_status} fulfillmentType={order.fulfillment_type} /> : <StatusBadge status={shipment?.status ?? order.order_status} label={statusLabel(shipment?.status ?? order.order_status, order.fulfillment_type)} kind={shipment?.status ? 'shipment' : 'order'} className="shrink-0" />}
                 </div>
                 {order.created_at && <p className="mt-2.5 text-xs text-slate-500">Tạo lúc <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time>{order.team?.name ? ` · ${campaignLabel(order.team.name)}` : ''}</p>}
 
@@ -138,14 +141,16 @@ export default function TeamOrderDetailPage() {
                                     <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-orange-800" aria-hidden="true" />Chờ thanh toán khi nhận hàng</> : 'Tổng thanh toán'}</p>
                                     <p className="text-2xl font-semibold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p>
                                 </div>
-                                <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" />{order.payment_method === 'CASH' ? <CashOrderBadge method={order.payment_method} /> : <span className="text-xs text-slate-600">{statusLabel(order.payment_method)}</span>}</div>
-                                <p className="mt-2 text-xs leading-5 text-slate-600">{order.payment_status === 'SUCCESS' ? 'Đơn hàng đã thanh toán.' : order.payment_status === 'PENDING' ? `Chờ thanh toán ${formatCurrency(order.grand_total_vnd)}.` : statusLabel(order.payment_status)}</p>
+                                <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                                    <div><dt className="text-xs text-muted-foreground">Phương thức thanh toán</dt><dd className="mt-1"><OrderPaymentMethodBadge method={order.payment_method} /></dd></div>
+                                    <div><dt className="text-xs text-muted-foreground">Trạng thái thanh toán</dt><dd className="mt-1"><StatusBadge status={order.payment_status} kind="payment" /></dd></div>
+                                </dl>
                                 {shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">{CASH_ORDER_REMINDER}</p>}
                                 <OrderPaymentMethodControl code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} className="mt-3 w-full" />
                                 <OrderPaymentQr code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} className="mt-3 w-full" />
                             </div>
                         </section>
-                        <DeliveryProgress shipmentStatus={shipment?.status} orderStatus={order.order_status} fulfillmentType={order.fulfillment_type} />
+                        {!order.legacy_delivery_blocked && !teamWarehouse && <DeliveryProgress shipmentStatus={shipment?.status} orderStatus={order.order_status} fulfillmentType={order.fulfillment_type} />}
                     </div>
 
                     <aside className="min-w-0 border-t border-slate-100 pb-5 lg:border-0 lg:pb-0">
@@ -173,7 +178,7 @@ export default function TeamOrderDetailPage() {
 
                         <section className="border-t border-slate-100 py-5" aria-labelledby="status-heading">
                             <h2 id="status-heading" className="mb-3 text-sm font-semibold text-slate-950">Thông tin đơn hàng</h2>
-                            <dl className="space-y-3 text-sm"><div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Trạng thái đơn</dt><dd><StatusBadge status={order.order_status} kind="order" /></dd></div>{order.referral_code && <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Mã giới thiệu</dt><dd className="break-all font-mono text-slate-900">{order.referral_code}</dd></div>}{order.delivery_attempts > 0 && <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Số lần giao thất bại</dt><dd className="font-medium text-slate-900">{order.delivery_attempts}</dd></div>}{order.delivery_failed_reason && <div className="rounded-xl bg-rose-50 px-3 py-3"><dt className="mb-1 font-medium text-rose-700">Lý do giao thất bại</dt><dd className="break-words text-rose-800">{order.delivery_failed_reason}</dd></div>}{order.fulfilled_at && <div><dt className="mb-1 text-slate-500">Hoàn tất lúc</dt><dd className="text-slate-900">{formatDateTime(order.fulfilled_at)}</dd></div>}{order.cancelled_at && <div className="rounded-xl bg-rose-50 px-3 py-3"><dt className="mb-1 font-medium text-rose-700">Đã hủy lúc {formatDateTime(order.cancelled_at)}</dt>{order.cancelled_reason && <dd className="break-words text-rose-800">{order.cancelled_reason}</dd>}</div>}</dl>
+                            <dl className="space-y-3 text-sm"><div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Giao khách</dt><dd>{order.delivery_status ? <OrderDeliveryBadge status={order.delivery_status} fulfillmentType={order.fulfillment_type} /> : <StatusBadge status={order.order_status} kind="order" />}</dd></div>{order.warehouse_phase && <div className="flex flex-wrap items-center justify-between gap-3"><dt className="text-slate-500">Bàn giao hàng</dt><dd><OrderWarehouseBadge phase={order.warehouse_phase} /></dd></div>}{order.referral_code && <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Mã giới thiệu</dt><dd className="break-all font-mono text-slate-900">{order.referral_code}</dd></div>}{order.delivery_attempts > 0 && <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">Số lần giao thất bại</dt><dd className="font-medium text-slate-900">{order.delivery_attempts}</dd></div>}{order.delivery_failed_reason && <div className="rounded-xl bg-rose-50 px-3 py-3"><dt className="mb-1 font-medium text-rose-700">Lý do giao thất bại</dt><dd className="break-words text-rose-800">{order.delivery_failed_reason}</dd></div>}{order.fulfilled_at && <div><dt className="mb-1 text-slate-500">{isDelivery ? 'Đã giao khách lúc' : 'Đã bàn giao lúc'}</dt><dd className="text-slate-900">{formatDateTime(order.fulfilled_at)}</dd></div>}{order.cancelled_at && <div className="rounded-xl bg-rose-50 px-3 py-3"><dt className="mb-1 font-medium text-rose-700">Đã hủy lúc {formatDateTime(order.cancelled_at)}</dt>{order.cancelled_reason && <dd className="break-words text-rose-800">{order.cancelled_reason}</dd>}</div>}</dl>
                         </section>
                     </aside>
                 </div>

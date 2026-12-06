@@ -294,7 +294,7 @@ describe('team order assignment', () => {
         expect(screen.getByText('BAN-IT')).toBeInTheDocument();
         expect(screen.getByText('Không gặp người nhận')).toBeInTheDocument();
         expect(screen.getByText('Số lần giao thất bại')).toBeInTheDocument();
-        expect(screen.getByText('Hoàn tất lúc')).toBeInTheDocument();
+        expect(screen.getByText('Đã giao khách lúc')).toBeInTheDocument();
         expect(screen.getAllByText('Đã hoàn tiền').length).toBeGreaterThan(0);
     });
 
@@ -306,7 +306,8 @@ describe('team order assignment', () => {
         expect(screen.getByText('Chưa có thông tin sản phẩm.')).toBeInTheDocument();
         expect(screen.getByText('Khách yêu cầu hủy')).toBeInTheDocument();
         expect(screen.getByText('Đã phân công người phụ trách')).toBeInTheDocument();
-        expect(screen.getByText('Đơn hàng đã thanh toán.')).toBeInTheDocument();
+        expect(screen.getByText('Trạng thái thanh toán')).toBeInTheDocument();
+        expect(screen.getAllByText('Đã thanh toán').length).toBeGreaterThan(0);
     });
 
     it('allows abandoning a reassignment before any write happens', async () => {

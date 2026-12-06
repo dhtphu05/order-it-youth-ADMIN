@@ -123,7 +123,7 @@ describe('team list payment and delivery identity', () => {
     });
 
     it('shows where the goods are and a separate delivery outcome', () => {
-        const failed = { ...responsibilityOrder({ status: 'FAILED' }), order_status: 'DELIVERY_FAILED', delivery_status: 'FAILED', warehouse_phase: 'AT_VOLUNTEER', delivery_attempts: 2, delivery_failed_reason: 'Khách hẹn lại' } as TeamOrder;
+        const failed = { ...responsibilityOrder({ status: 'FAILED' }), fulfillment_type: 'DELIVERY', order_status: 'DELIVERY_FAILED', delivery_status: 'FAILED', warehouse_phase: 'AT_VOLUNTEER', delivery_attempts: 2, delivery_failed_reason: 'Khách hẹn lại' } as TeamOrder;
         mockOrder(failed);
         render(<TeamOrdersPage />);
         for (const container of [screen.getByRole('table'), screen.getByRole('article')]) {
@@ -168,7 +168,7 @@ describe('team list current responsibility', () => {
         render(<TeamOrdersPage />);
         const table = screen.getByRole('table');
         expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-            'Đơn hàng', 'Khách hàng', 'Người phụ trách', 'Thanh toán', 'Trạng thái đơn', 'Nhận hàng', 'Tổng tiền', 'Thao tác',
+            'Đơn hàng', 'Khách hàng', 'Người phụ trách', 'Thanh toán', 'Giao khách', 'Bàn giao hàng', 'Tổng tiền', 'Thao tác',
         ]);
         const cells = within(table).getAllByRole('row')[1].querySelectorAll('td');
         expect(cells).toHaveLength(8);
@@ -196,8 +196,8 @@ describe('team list current responsibility', () => {
     ] as const)('shows an honest responsibility fallback for %j', (shipment, label) => {
         mockOrder(responsibilityOrder(shipment));
         render(<TeamOrdersPage />);
-        expect(within(screen.getByRole('article')).getByText(label)).toBeInTheDocument();
-        expect(within(screen.getByRole('table')).getByText(label)).toBeInTheDocument();
+        expect(within(screen.getByRole('article')).getByText('Người phụ trách:', { exact: false }).parentElement).toHaveTextContent(label);
+        expect(within(screen.getByRole('table')).getAllByRole('cell')[2]).toHaveTextContent(label);
         expect(screen.queryByText('creator-1')).not.toBeInTheDocument();
     });
 });

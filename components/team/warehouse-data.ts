@@ -52,6 +52,16 @@ export function useWarehouseTeamAction() {
                 client.invalidateQueries({ queryKey: ["team-orders"] }),
                 client.invalidateQueries({ queryKey: ["team-order"] }),
                 client.invalidateQueries({ queryKey: ["team-shipments"] }),
+                client.invalidateQueries({ queryKey: ["admin-warehouse-team"] }),
+                client.invalidateQueries({ queryKey: ["admin-warehouse"] }),
+                client.invalidateQueries({ queryKey: ["order-preparation"] }),
+                client.invalidateQueries({
+                    predicate: ({ queryKey: [path] }) =>
+                        typeof path === "string" &&
+                        (path === "/api/admin/orders" ||
+                            path.startsWith("/api/admin/orders/") ||
+                            (path.startsWith("/api/orders/") && path.endsWith("/payment-intent"))),
+                }),
             ]);
         },
     });

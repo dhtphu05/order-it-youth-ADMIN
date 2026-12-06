@@ -22,6 +22,13 @@ export type WarehouseOrder = {
   paymentMethod?: string | null;
   paymentSource?: string | null;
   phase: WarehouseOrderPhase;
+  deliveryStatus?: string | null;
+  deliveryAttempts?: number;
+  deliveryFailedAt?: string | null;
+  deliveryFailedReason?: string | null;
+  canReportDeliveryFailure?: boolean;
+  canRetryDelivery?: boolean;
+  canReportPaidRefusal?: boolean;
   volunteerId: string | null;
   volunteerName: string | null;
   batchId?: string | null;

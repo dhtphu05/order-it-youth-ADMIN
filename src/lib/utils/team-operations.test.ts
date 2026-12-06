@@ -46,8 +46,8 @@ describe('staff responsibility and pickup context', () => {
         const pickup = getFulfillmentContext('PICKUP_SCHOOL');
         expect(pickup.startLabel).toBe('Bắt đầu chuẩn bị');
         expect(pickup.completeLabel).toBe('Đã bàn giao');
-        expect(pickup.stages.map((stage) => stage.label)).toEqual(['Chờ nhận', 'Đã nhận', 'Đang chuẩn bị', 'Đã bàn giao']);
-        expect(getFulfillmentContext('DELIVERY').stages.map((stage) => stage.label)).toEqual(['Chờ nhận', 'Đã nhận', 'Đang giao', 'Đã giao']);
+        expect(pickup.stages.map((stage) => stage.label)).toEqual(['Chờ nhận', 'Đã phân công', 'Đang chuẩn bị', 'Đã bàn giao']);
+        expect(getFulfillmentContext('DELIVERY').stages.map((stage) => stage.label)).toEqual(['Chờ nhận', 'Đã phân công', 'Đang giao', 'Đã giao']);
     });
 });
 
