@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamOrder } from '@/src/lib/hooks/useTeamOrders';
 import type { TeamMember } from '@/src/lib/hooks/useTeamMembers';
 
+vi.mock("@/components/orders/order-payment-method-control", () => ({
+    OrderPaymentMethodControl: ({ code }: { code: string }) => <div role="group" aria-label={`Sửa phương thức ${code}`} />,
+}));
+
 vi.mock('@/src/lib/hooks/useStorefrontCatalog', () => ({
   useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
 }));
@@ -95,7 +99,8 @@ describe('team order assignment', () => {
         orderHook.mockReturnValue({ data: { ...order, payment_status: 'SUCCESS', order_status: 'FULFILLED' }, refetch: refetchOrder });
         render(<TeamOrderDetailPage />);
         expect(screen.getByText('Tiền mặt')).toBeVisible();
-        expect(screen.getByRole('button', { name: 'Xem mã QR' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'QR của đơn' })).toBeEnabled();
+        expect(screen.getByRole('group', { name: 'Sửa phương thức OIY-001' })).toBeInTheDocument();
         expect(assign).not.toHaveBeenCalled();
     });
 

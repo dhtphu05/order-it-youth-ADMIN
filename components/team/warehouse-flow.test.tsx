@@ -5,6 +5,10 @@ import { TeamMyWarehouseOrders } from "./warehouse-my-orders";
 import { TeamWarehouse } from "./warehouse-team";
 
 const network = vi.hoisted(() => vi.fn());
+vi.mock("@/components/orders/order-payment-method-control", () => ({
+    OrderPaymentMethodControl: ({ code }: { code: string }) => <div role="group" aria-label={`Sửa phương thức ${code}`} />,
+}));
+
 vi.mock("@/src/lib/hooks/useWarehouseTeamFlow", () => ({
     warehouseRequest: network,
 }));
@@ -71,7 +75,7 @@ describe("team custody workspace", () => {
         fireEvent.click(await batch.findByRole("button", { name: "Xem đơn ORD-001" }));
         const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(detail.getByText("Tiền mặt")).toBeVisible();
-        expect(detail.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+        expect(detail.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
         expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
     });
 
@@ -92,7 +96,7 @@ describe("team custody workspace", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
         const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(dialog.getByText("Tiền mặt")).toBeVisible();
-        expect(dialog.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+        expect(dialog.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
         expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
     });
 

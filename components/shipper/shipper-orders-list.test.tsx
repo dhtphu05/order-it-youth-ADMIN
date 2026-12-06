@@ -3,6 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { ShipperOrdersList } from './shipper-orders-list';
 import type { OperationalOrder } from '@/src/lib/utils/team-operations';
 
+vi.mock("@/components/orders/order-payment-method-control", () => ({
+    OrderPaymentMethodControl: ({ code }: { code: string }) => <div role="group" aria-label={`Sửa phương thức ${code}`} />,
+}));
+
 vi.mock('@/src/lib/hooks/useStorefrontCatalog', () => ({
   useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
 }));
@@ -49,7 +53,7 @@ describe('shipper workflow', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
         const dialog = within(screen.getByRole('dialog'));
         expect(dialog.getByText('Tiền mặt')).toBeVisible();
-        expect(dialog.getByRole('button', { name: 'Xem mã QR' })).toBeEnabled();
+        expect(dialog.getByRole('button', { name: 'QR của đơn' })).toBeEnabled();
         expect(mocks.complete).not.toHaveBeenCalled();
     });
 

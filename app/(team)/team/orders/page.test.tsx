@@ -47,6 +47,16 @@ function mockOrder(order: TeamOrder) {
 }
 
 describe('team list payment and delivery identity', () => {
+    it('highlights cash rows and exposes an order-specific QR on desktop and mobile', () => {
+        mockOrder(responsibilityOrder(null));
+        render(<TeamOrdersPage />);
+        const table = screen.getByRole('table');
+        expect(within(table).getAllByRole('row')[1]).toHaveAttribute('data-payment-method', 'CASH');
+        expect(screen.getByRole('article')).toHaveAttribute('data-payment-method', 'CASH');
+        expect(within(table).getByRole('button', { name: 'QR của đơn OIY-OWNER' })).toBeEnabled();
+        expect(within(screen.getByRole('article')).getByRole('button', { name: 'QR của đơn OIY-OWNER' })).toBeEnabled();
+    });
+
     it('keeps the cash label on desktop and mobile after payment succeeds', () => {
         mockOrder({ ...responsibilityOrder(null), payment_status: 'SUCCESS', fulfillment_type: 'DELIVERY' });
         render(<TeamOrdersPage />);

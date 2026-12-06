@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminWarehouse } from "./admin-warehouse";
 
 const request = vi.hoisted(() => vi.fn());
+vi.mock("@/components/orders/order-payment-method-control", () => ({
+    OrderPaymentMethodControl: ({ code }: { code: string }) => <div role="group" aria-label={`Sửa phương thức ${code}`} />,
+}));
+
 vi.mock("@/lib/api/custom-instance", () => ({ customInstance: request }));
 
 const team = { id: "team-1", name: "Đội A", leaders: [{ id: "leader-1", name: "Nguyễn An" }] };
@@ -188,7 +192,7 @@ describe("warehouse team workflow for admins", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
     for (const code of ["ORD-001", "ORD-002", "ORD-003"]) {
       fireEvent.click((await dialog.findAllByRole("button", { name: code }))[0]);
-      expect(dialog.getAllByRole("button", { name: "Xem mã QR" }).length).toBeGreaterThan(0);
+      expect(dialog.getAllByRole("button", { name: "QR của đơn" }).length).toBeGreaterThan(0);
     }
     expect(request.mock.calls.some(([config]) => config.url.endsWith("/payment-intent"))).toBe(false);
   });
@@ -292,7 +296,7 @@ describe("warehouse team workflow for admins", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Đợt bàn giao cũ" }));
     expect(await dialog.findByText("ORD-V1")).toBeInTheDocument();
     expect(dialog.getByText("Tiền mặt")).toBeVisible();
-    expect(dialog.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+    expect(dialog.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
     expect(dialog.queryByRole("button", { name: /giao|bổ sung/ })).not.toBeInTheDocument();
   });
 

@@ -86,7 +86,7 @@ describe("order confirmation", () => {
   it("opens the server QR for a legacy pending cash receipt with the volunteer reminder", async () => {
     storeReceipt("CASH");
     render(<OrderSuccessPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Xem mã QR" }));
+    fireEvent.click(await screen.findByRole("button", { name: "QR của đơn" }));
     expect(await screen.findByAltText("Mã QR đơn IT-001")).toHaveAttribute("src", "blob:legacy-qr");
     const dialog = screen.getByRole("dialog", { name: "Mã QR đơn IT-001" });
     expect(within(dialog).getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
@@ -101,7 +101,7 @@ describe("order confirmation", () => {
     expect(within(summary).getByText("Tiền mặt")).toBeVisible();
     expect(within(summary).getByText("Giao cho khách")).toBeVisible();
     expect(screen.queryByText(/Phiên này chưa có thông tin về phương thức/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Xem mã QR" }));
+    fireEvent.click(screen.getByRole("button", { name: "QR của đơn" }));
     expect(await screen.findByAltText("Mã QR đơn IT-001")).toBeVisible();
     expect(screen.getByText("Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.")).toBeVisible();
   });

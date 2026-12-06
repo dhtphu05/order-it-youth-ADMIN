@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderListItem } from "./admin-order-display";
 import { AdminOrders } from "./admin-orders";
 
+vi.mock("@/components/orders/order-payment-method-control", () => ({
+    OrderPaymentMethodControl: ({ code }: { code: string }) => <div role="group" aria-label={`Sửa phương thức ${code}`} />,
+}));
+
 vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
   useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
 }));
@@ -130,6 +134,7 @@ vi.mock("@/lib/api/generated/endpoints/orderITYouthAdminAPI", () => ({
   }),
 }));
 vi.mock("@/components/ui/use-toast", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/api/custom-instance", () => ({ customInstance: vi.fn(() => new Promise(() => {})) }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -177,6 +182,18 @@ function openAction(name: string) {
 }
 
 describe("admin order lifecycle", () => {
+  it("opens a cash row's QR without selecting or opening the admin order detail", () => {
+    render(<AdminOrders />);
+    const table = screen.getByRole("table");
+    const row = within(table).getAllByRole("row")[1];
+    expect(row).toHaveAttribute("data-payment-method", "CASH");
+    fireEvent.click(within(row).getByRole("button", { name: "QR của đơn IT001" }));
+    expect(screen.getByRole("dialog", { name: "Mã QR đơn IT001" })).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: "Chi tiết đơn hàng" })).not.toBeInTheDocument();
+    expect(row).not.toHaveAttribute("aria-current", "true");
+    expect(mocks.payment).not.toHaveBeenCalled();
+  });
+
   it("submits trimmed delivery notes for the selected order and announces success", async () => {
     render(<AdminOrders />);
     const dialog = openAction("Bắt đầu giao");
@@ -330,7 +347,7 @@ describe("admin order lifecycle", () => {
     const detail = openDetail();
     expect(within(detail).getByText("Đã xóa")).toBeVisible();
     expect(within(detail).queryByRole("button", { name: "Xóa đơn" })).not.toBeInTheDocument();
-    expect(within(detail).queryByRole("button", { name: "Xem mã QR" })).not.toBeInTheDocument();
+    expect(within(detail).queryByRole("button", { name: "QR của đơn" })).not.toBeInTheDocument();
   });
 
   it("keeps payment and deletion actions inside the detail dialog", () => {

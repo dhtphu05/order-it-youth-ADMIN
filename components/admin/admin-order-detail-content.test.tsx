@@ -4,6 +4,10 @@ import { AdminOrderDetailContent } from "./admin-order-detail-content";
 import type { OrderListItem } from "./admin-order-display";
 import type { OrderAction } from "@/src/lib/utils/admin-ux";
 
+vi.mock("@/components/orders/order-payment-method-control", () => ({
+    OrderPaymentMethodControl: ({ code }: { code: string }) => <div role="group" aria-label={`Sửa phương thức ${code}`} />,
+}));
+
 vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
   useStorefrontCatalog: () => ({ products: [], combos: [], isLoading: false, isFetching: false, error: null }),
 }));
@@ -49,7 +53,8 @@ describe("shared order detail content", () => {
   it("keeps a cash order's QR available after fulfilment and payment confirmation", () => {
     render(<AdminOrderDetailContent {...props} order={{ ...baseOrder, order_status: "FULFILLED", payment_status: "SUCCESS" }} />);
     expect(screen.getByText("Tiền mặt")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
+    expect(screen.getByRole("group", { name: "Sửa phương thức ITY-0248" })).toBeInTheDocument();
     expect(onAction).not.toHaveBeenCalled();
   });
 

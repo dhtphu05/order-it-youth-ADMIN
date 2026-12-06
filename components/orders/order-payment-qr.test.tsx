@@ -24,7 +24,7 @@ function setup(props: Partial<React.ComponentProps<typeof OrderPaymentQr>> = {})
 }
 
 async function openQr() {
-  fireEvent.click(screen.getByRole("button", { name: "Xem mã QR" }));
+  fireEvent.click(screen.getByRole("button", { name: "QR của đơn" }));
   return within(screen.getByRole("dialog"));
 }
 
@@ -38,9 +38,31 @@ beforeEach(() => {
 });
 
 describe("internal order payment QR", () => {
+  it("opens compact list QR without activating its containing order row", () => {
+    const rowClick = vi.fn();
+    render(<div onClick={rowClick}><OrderPaymentQr code="OIY-0248" compact method="CASH" /></div>);
+    fireEvent.click(screen.getByRole("button", { name: "QR của đơn OIY-0248" }));
+    expect(screen.getByRole("dialog", { name: "Mã QR đơn OIY-0248" })).toBeVisible();
+    expect(rowClick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("dialog"));
+    expect(rowClick).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the open intent when its payment label changes", async () => {
+    io.intent.mockResolvedValueOnce({ ...payment, payment_method: "VIETQR", payment_status: "SUCCESS" });
+    const view = setup({ method: "VIETQR", paymentStatus: "SUCCESS" });
+    const dialog = await openQr();
+    await dialog.findByRole("img", { name: /QR/ });
+    expect(dialog.queryByText(reminder)).not.toBeInTheDocument();
+    io.intent.mockResolvedValue({ ...payment, payment_status: "SUCCESS" });
+    view.rerenderQr({ method: "CASH" });
+    expect(await dialog.findByText(reminder)).toBeVisible();
+    expect(io.intent).toHaveBeenCalledTimes(2);
+  });
+
   it("renders closed without a QueryClient and makes no payment requests", () => {
     render(<OrderPaymentQr code="OIY-0248" method="CASH" paymentStatus="SUCCESS" orderStatus="FULFILLED" />);
-    expect(screen.getByRole("button", { name: "Xem mã QR" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "QR của đơn" })).toBeEnabled();
     expect(io.intent).not.toHaveBeenCalled();
     expect(io.png).not.toHaveBeenCalled();
   });
