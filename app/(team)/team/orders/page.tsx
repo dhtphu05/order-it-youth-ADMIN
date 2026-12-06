@@ -47,9 +47,10 @@ export default function TeamOrdersPage() {
     const [search, setSearch] = useState('');
     const [q, setQ] = useState('');
     const [paymentStatus, setPaymentStatus] = useState('');
+    const [paymentMethod, setPaymentMethod] = useState<'' | 'CASH' | 'TRANSFER'>('');
     const [fulfillmentType, setFulfillmentType] = useState('');
     const [range, setRange] = useState<StatsRange>('7d');
-    const listQuery = useTeamOrdersList({ page, limit: PAGE_SIZE, q: q || undefined, paymentStatus: paymentStatus || undefined, fulfillmentType: fulfillmentType || undefined });
+    const listQuery = useTeamOrdersList({ page, limit: PAGE_SIZE, q: q || undefined, paymentStatus: paymentStatus || undefined, paymentMethod: paymentMethod || undefined, fulfillmentType: fulfillmentType || undefined });
     const rangeWindow = useMemo(() => getStatsRangeDates(range), [range]);
     const stats = useTeamStats(rangeWindow);
     const orders = listQuery.data?.data ?? [];
@@ -59,8 +60,8 @@ export default function TeamOrdersPage() {
     useEffect(() => {
         if (listQuery.data && !listQuery.isFetching && !listQuery.isError && page > pages) setPage(pages);
     }, [listQuery.data, listQuery.isFetching, listQuery.isError, page, pages]);
-    const hasFilters = Boolean(q || paymentStatus || fulfillmentType);
-    const clearFilters = () => { setSearch(''); setQ(''); setPaymentStatus(''); setFulfillmentType(''); setPage(1); };
+    const hasFilters = Boolean(q || paymentStatus || paymentMethod || fulfillmentType);
+    const clearFilters = () => { setSearch(''); setQ(''); setPaymentStatus(''); setPaymentMethod(''); setFulfillmentType(''); setPage(1); };
     const statsCards = [
         ['Tổng số đơn', stats.overview.totalOrders.toLocaleString('vi-VN')],
         ['Doanh thu đã thanh toán', formatCurrency(stats.overview.totalRevenue)],
@@ -92,9 +93,10 @@ export default function TeamOrdersPage() {
                         <Button type="submit" variant="ghost" className="absolute right-0 top-0 min-h-11 min-w-11 rounded-2xl px-2 text-slate-500" aria-label="Tìm đơn hàng"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
                     </div>
                     <Popover>
-                        <PopoverTrigger asChild><Button type="button" variant="outline" className={`min-h-11 gap-2 rounded-2xl bg-white px-3 shadow-sm sm:px-4 ${paymentStatus || fulfillmentType ? 'text-primary' : 'text-slate-700'}`} aria-label="Lọc đơn hàng"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span>Bộ lọc</span><ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></Button></PopoverTrigger>
+                        <PopoverTrigger asChild><Button type="button" variant="outline" className={`min-h-11 gap-2 rounded-2xl bg-white px-3 shadow-sm sm:px-4 ${paymentStatus || paymentMethod || fulfillmentType ? 'text-primary' : 'text-slate-700'}`} aria-label="Lọc đơn hàng"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /><span>Bộ lọc</span><ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></Button></PopoverTrigger>
                         <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] space-y-4 rounded-2xl border-0 p-5 shadow-xl">
                             <div><label htmlFor="team-payment" className="mb-2 block text-sm font-medium text-slate-700">Thanh toán</label><select id="team-payment" value={paymentStatus} onChange={(event) => { setPaymentStatus(event.target.value); setPage(1); }} className={controlClass}><option value="">Tất cả thanh toán</option><option value="PENDING">Chờ thanh toán</option><option value="SUCCESS">Đã thanh toán</option><option value="FAILED">Thanh toán thất bại</option><option value="REFUNDED">Đã hoàn tiền</option></select></div>
+                            <div><label htmlFor="team-payment-method" className="mb-2 block text-sm font-medium text-slate-700">Phương thức thanh toán</label><select id="team-payment-method" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value as typeof paymentMethod); setPage(1); }} className={controlClass}><option value="">Tất cả phương thức</option><option value="CASH">Thanh toán khi nhận hàng</option><option value="TRANSFER">Chuyển khoản</option></select></div>
                             <div><label htmlFor="team-fulfillment" className="mb-2 block text-sm font-medium text-slate-700">Hình thức nhận</label><select id="team-fulfillment" value={fulfillmentType} onChange={(event) => { setFulfillmentType(event.target.value); setPage(1); }} className={controlClass}><option value="">Tất cả hình thức</option><option value="DELIVERY">Giao tận nơi</option><option value="PICKUP_SCHOOL">Nhận tại trường</option></select></div>
                         </PopoverContent>
                     </Popover>

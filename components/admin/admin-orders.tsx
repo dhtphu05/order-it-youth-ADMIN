@@ -49,6 +49,12 @@ import {
 } from "@/src/lib/hooks/useAdminOrders";
 
 const PAGE_SIZE = 10;
+const PAYMENT_METHOD_OPTIONS = [
+  { value: "all", label: "Tất cả phương thức" },
+  { value: "CASH", label: "Thanh toán khi nhận hàng" },
+  { value: "TRANSFER", label: "Chuyển khoản" },
+] as const;
+type PaymentMethodFilter = (typeof PAYMENT_METHOD_OPTIONS)[number]["value"];
 
 export function AdminOrders() {
   const searchParams = useSearchParams();
@@ -57,13 +63,15 @@ export function AdminOrders() {
     PAYMENT_STATUS_OPTIONS.find((option) => option.value === searchParams?.get("paymentStatus"))
       ?.value ?? "all";
   const urlVisibility = searchParams?.get("visibility") === "deleted" ? "deleted" : "active";
-  const navigationKey = `${urlVisibility}:${urlPaymentStatus}:${urlSearchQuery}`;
+  const urlPaymentMethod = PAYMENT_METHOD_OPTIONS.find((option) => option.value === searchParams?.get("paymentMethod"))?.value ?? "all";
+  const navigationKey = `${urlVisibility}:${urlPaymentStatus}:${urlPaymentMethod}:${urlSearchQuery}`;
   const [appliedNavigationKey, setAppliedNavigationKey] = useState(navigationKey);
   const [searchQuery, setSearchQuery] = useState(urlSearchQuery);
   const [statusFilter, setStatusFilter] = useState<"all" | AdminOrdersControllerListPaymentStatus>(
     urlPaymentStatus,
   );
   const [visibility, setVisibility] = useState<"active" | "deleted">(urlVisibility);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodFilter>(urlPaymentMethod);
   const viewingDeleted = visibility === "deleted";
   const [page, setPage] = useState(1);
   const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(null);
@@ -96,9 +104,10 @@ export function AdminOrders() {
     setSearchQuery(urlSearchQuery);
     setStatusFilter(urlPaymentStatus);
     setVisibility(urlVisibility);
+    setPaymentMethod(urlPaymentMethod);
     setPage(1);
     setAppliedNavigationKey(navigationKey);
-  }, [urlSearchQuery, urlPaymentStatus, urlVisibility, navigationKey]);
+  }, [urlSearchQuery, urlPaymentStatus, urlPaymentMethod, urlVisibility, navigationKey]);
 
   const listParams = useMemo<AdminOrdersListParams>(
     () => ({
@@ -106,9 +115,10 @@ export function AdminOrders() {
       limit: PAGE_SIZE,
       q: searchQuery || undefined,
       paymentStatus: viewingDeleted || statusFilter === "all" ? undefined : statusFilter,
+      paymentMethod: paymentMethod === "all" ? undefined : paymentMethod,
       ...(viewingDeleted && { visibility }),
     }),
-    [page, searchQuery, statusFilter, viewingDeleted, visibility],
+    [page, searchQuery, statusFilter, paymentMethod, viewingDeleted, visibility],
   );
 
   const {
@@ -457,6 +467,14 @@ export function AdminOrders() {
               </option>
             ))}
           </select>}
+          <select
+            aria-label="Lọc phương thức thanh toán"
+            value={paymentMethod}
+            onChange={(event) => { setPaymentMethod(event.target.value as PaymentMethodFilter); setPage(1); }}
+            className="min-h-11 max-w-full rounded-xl bg-card px-3 text-sm shadow-[var(--shadow-control)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+          >
+            {PAYMENT_METHOD_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
           <Button
             variant="outline"
             size="icon"
@@ -467,6 +485,9 @@ export function AdminOrders() {
             <RefreshCcw aria-hidden="true" className={isFetching ? "animate-spin" : ""} />
           </Button>
         </div>
+        {paymentMethod !== "all" && <Button type="button" variant="secondary" aria-label="Bỏ lọc phương thức thanh toán" className="max-w-full whitespace-normal rounded-2xl text-left" onClick={() => { setPaymentMethod("all"); setPage(1); }}>
+          {PAYMENT_METHOD_OPTIONS.find((option) => option.value === paymentMethod)?.label}<X className="size-4 shrink-0" aria-hidden="true" />
+        </Button>}
         {isFetching && !isLoading && (
           <p role="status" className="text-xs text-slate-500">
             Đang đồng bộ dữ liệu…

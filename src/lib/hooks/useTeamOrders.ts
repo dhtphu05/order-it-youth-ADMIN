@@ -12,6 +12,7 @@ export interface TeamOrdersListParams {
     limit?: number;
     q?: string;
     paymentStatus?: string;
+    paymentMethod?: 'CASH' | 'TRANSFER';
     fulfillmentType?: string;
     from?: string;
     to?: string;

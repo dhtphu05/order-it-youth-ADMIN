@@ -8,6 +8,7 @@ export interface ShipmentListParams {
     page?: number;
     limit?: number;
     status?: string;
+    paymentMethod?: 'CASH' | 'TRANSFER';
     q?: string;
 }
 

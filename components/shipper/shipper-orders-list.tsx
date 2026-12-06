@@ -60,12 +60,13 @@ export function ShipperOrdersList() {
     const [search, setSearch] = useState('');
     const [q, setQ] = useState('');
     const [status, setStatus] = useState('');
+    const [paymentMethod, setPaymentMethod] = useState<'' | 'CASH' | 'TRANSFER'>('');
     const [selected, setSelected] = useState<OperationalOrder | null>(null);
     const [confirmation, setConfirmation] = useState<'complete' | 'fail' | null>(null);
     const [reason, setReason] = useState('');
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
-    const params = { page, limit: PAGE_SIZE, q: q || undefined, status: tab === 'my' ? status || undefined : undefined };
+    const params = { page, limit: PAGE_SIZE, q: q || undefined, status: tab === 'my' ? status || undefined : undefined, paymentMethod: paymentMethod || undefined };
     const myQuery = useMyShipments(params, tab === 'my');
     const unassignedQuery = useUnassignedShipments(params, tab === 'unassigned');
     const query = tab === 'my' ? myQuery : unassignedQuery;
@@ -106,7 +107,8 @@ export function ShipperOrdersList() {
     const closeDetail = () => { setSelected(null); setConfirmation(null); setReason(''); setError(''); };
     const openDetail = (order: OperationalOrder) => { setSelected(order); setError(''); setConfirmation(null); setReason(''); };
     const switchTab = (value: typeof tab) => { setTab(value); setPage(1); setStatus(''); setNotice(''); };
-    const resetFilters = () => { setSearch(''); setQ(''); setStatus(''); setPage(1); };
+    const resetFilters = () => { setSearch(''); setQ(''); setStatus(''); setPaymentMethod(''); setPage(1); };
+    const hasFilters = Boolean(q || status || paymentMethod);
 
     const handleAction = async (action: 'assign' | 'start' | 'complete' | 'fail') => {
         if (!selected || pending || requestInFlight.current || actionDisabled) return;
@@ -158,17 +160,18 @@ export function ShipperOrdersList() {
                 <Button type="button" variant="outline" className="h-12 w-12 shrink-0 p-0" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="Làm mới danh sách đơn phụ trách"><RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} /></Button>
             </div>
 
-            <form onSubmit={(event) => { event.preventDefault(); setQ(search.trim()); setPage(1); }} className={`grid gap-2 ${tab === 'my' ? 'grid-cols-[minmax(0,1fr)_148px] sm:grid-cols-[minmax(0,1fr)_180px]' : 'grid-cols-1'}`}>
-                <div className="relative min-w-0"><label htmlFor="shipment-search" className="sr-only">Tìm đơn hàng</label><Input id="shipment-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm mã đơn, tên, SĐT…" className="h-12 rounded-2xl bg-white pl-4 pr-12" /><Button type="submit" variant="ghost" className="absolute right-1 top-0.5 h-11 w-11 p-0 text-slate-500" aria-label="Tìm kiếm"><Search className="h-5 w-5" /></Button></div>
+            <form onSubmit={(event) => { event.preventDefault(); setQ(search.trim()); setPage(1); }} className={`grid min-w-0 gap-2 ${tab === 'my' ? 'sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_240px]' : 'sm:grid-cols-[minmax(0,1fr)_240px]'}`}>
+                <div className={`relative min-w-0 ${tab === 'my' ? 'sm:col-span-2 lg:col-span-1' : ''}`}><label htmlFor="shipment-search" className="sr-only">Tìm đơn hàng</label><Input id="shipment-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm mã đơn, tên, SĐT…" className="h-12 rounded-2xl bg-white pl-4 pr-12" /><Button type="submit" variant="ghost" className="absolute right-1 top-0.5 h-11 w-11 p-0 text-slate-500" aria-label="Tìm kiếm"><Search className="h-5 w-5" /></Button></div>
                 {tab === 'my' && <div><label htmlFor="shipment-status" className="sr-only">Trạng thái xử lý</label><select id="shipment-status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} className="h-12 w-full rounded-2xl border border-border/60 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"><option value="">Tất cả trạng thái</option>{STATUS_OPTIONS.map((value) => <option key={value} value={value}>{value === 'IN_TRANSIT' ? 'Đang chuẩn bị / giao' : value === 'DELIVERED' ? 'Đã bàn giao / giao' : statusLabel(value)}</option>)}</select></div>}
+                <div><label htmlFor="shipment-payment-method" className="sr-only">Phương thức thanh toán</label><select id="shipment-payment-method" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value as typeof paymentMethod); setPage(1); }} className="h-12 w-full min-w-0 rounded-2xl border border-border/60 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"><option value="">Tất cả phương thức</option><option value="CASH">Thanh toán khi nhận hàng</option><option value="TRANSFER">Chuyển khoản</option></select></div>
             </form>
-            {(q || status) && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500"><span>Đang lọc{q ? `: “${q}”` : ''}{status ? ` · ${statusLabel(status)}` : ''}</span><Button type="button" variant="ghost" className="min-h-11 text-primary" onClick={resetFilters}>Xóa bộ lọc</Button></div>}
+            {hasFilters && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500"><span>Đang lọc{q ? `: “${q}”` : ''}{status ? ` · ${statusLabel(status)}` : ''}{paymentMethod ? ` · ${paymentMethod === 'CASH' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản'}` : ''}</span><Button type="button" variant="ghost" className="min-h-11 text-primary" onClick={resetFilters}>Xóa bộ lọc</Button></div>}
 
             {notice && <div role="status" className="flex items-start gap-2 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
             <div id="shipment-panel" aria-labelledby={`shipment-tab-${tab}`} aria-busy={query.isFetching}>
                 {query.isError ? <div role="alert" className="surface p-8 text-center"><AlertCircle className="mx-auto mb-3 h-8 w-8 text-red-500" /><p className="font-medium text-slate-900">Chưa tải được danh sách đơn phụ trách</p><p className="mt-2 text-sm text-slate-600">Kiểm tra kết nối rồi thử lại. Dữ liệu chưa được cập nhật.</p><Button variant="outline" className="mt-4 min-h-11" onClick={() => void query.refetch()}>Thử lại</Button></div>
                     : query.isLoading ? <div role="status" className="surface flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" />Đang tải đơn phụ trách...</div>
-                    : orders.length === 0 ? <div className="surface px-5 py-12 text-center"><Package className="mx-auto mb-3 h-10 w-10 text-slate-300" /><h2 className="font-semibold text-slate-900">{q || status ? 'Không có đơn khớp bộ lọc' : tab === 'my' ? 'Bạn chưa có đơn phụ trách' : 'Chưa có đơn cần nhận'}</h2><p className="mx-auto mt-2 max-w-md text-sm text-slate-500">{q || status ? 'Thử tìm bằng từ khóa khác hoặc xóa bộ lọc.' : tab === 'my' ? 'Chuyển sang “Đơn chưa nhận” để xem các đơn mới của đội.' : 'Làm mới danh sách để kiểm tra các đơn mới.'}</p>{q || status ? <Button variant="outline" className="mt-4 min-h-11" onClick={resetFilters}>Xóa bộ lọc</Button> : tab === 'my' ? <Button variant="outline" className="mt-4 min-h-11" onClick={() => switchTab('unassigned')}>Xem đơn chưa nhận</Button> : null}</div>
+                    : orders.length === 0 ? <div className="surface px-5 py-12 text-center"><Package className="mx-auto mb-3 h-10 w-10 text-slate-300" /><h2 className="font-semibold text-slate-900">{hasFilters ? 'Không có đơn khớp bộ lọc' : tab === 'my' ? 'Bạn chưa có đơn phụ trách' : 'Chưa có đơn cần nhận'}</h2><p className="mx-auto mt-2 max-w-md text-sm text-slate-500">{hasFilters ? 'Thử tìm bằng từ khóa khác hoặc xóa bộ lọc.' : tab === 'my' ? 'Chuyển sang “Đơn chưa nhận” để xem các đơn mới của đội.' : 'Làm mới danh sách để kiểm tra các đơn mới.'}</p>{hasFilters ? <Button variant="outline" className="mt-4 min-h-11" onClick={resetFilters}>Xóa bộ lọc</Button> : tab === 'my' ? <Button variant="outline" className="mt-4 min-h-11" onClick={() => switchTab('unassigned')}>Xem đơn chưa nhận</Button> : null}</div>
                     : <>
                     <div className="surface hidden overflow-x-auto p-4 lg:block">
                         <table className="data-table order-table w-full min-w-[1152px] table-fixed text-left text-sm">
