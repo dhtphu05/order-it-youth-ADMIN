@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, Package, Undo2, UsersRound } from "lucide-react";
+import { ClipboardCheck, ListChecks, Package, Undo2, UsersRound } from "lucide-react";
 import { useDeferredValue, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import type { WarehouseBatchSummary, WarehouseOrder, WarehousePage, WarehouseStockLine } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -8,6 +8,7 @@ import { useSelectedWarehouseTeam, useTeamWarehouseQuery } from "./warehouse-dat
 import { WarehouseLeadActions, type LeadAction, type WarehouseMember } from "./warehouse-lead-actions";
 import { LeadBatchList, WarehouseBatchDetails } from "./warehouse-lead-batches";
 import { LeadOrderDetails, LeadOrderRows } from "./warehouse-lead-orders";
+import { OrderPreparation } from "./order-preparation";
 import { StockOrdersDetails, TeamStockOverview, TeamStockTable } from "./warehouse-lead-stock";
 import {
     useCheckWarehousePage, useWarehouseTrigger, warehouseField, WarehouseHeading, WarehouseMessage,
@@ -15,6 +16,7 @@ import {
 } from "./warehouse-shared";
 
 const tabs = [
+    { id: "preparation", title: "Chuẩn bị đặt đồ", icon: ListChecks },
     { id: "batches", title: "Đợt hàng", icon: ClipboardCheck },
     { id: "volunteers", title: "TNV", icon: UsersRound },
     { id: "recovery", title: "Thu hồi", icon: Undo2 },
@@ -29,7 +31,7 @@ export function TeamWarehouse() {
         <div className="min-w-0 space-y-5">
             <WarehouseHeading
                 title="Kho đội"
-                description="Xem hàng từ kho tổng, bàn giao cho TNV và kiểm đếm các đơn cần thu hồi."
+                description="Chuẩn bị đặt đồ theo đơn của nhóm, nhận hàng và bàn giao cho TNV."
                 icon={<Package />}
             >
                 {selected && <WarehouseTeamPicker teams={teams} value={selected.id} onChange={setTeamId} />}
@@ -37,12 +39,12 @@ export function TeamWarehouse() {
             {access.isPending && <WarehouseMessage busy>Đang tải quyền truy cập…</WarehouseMessage>}
             {access.isError && <WarehouseMessage onRetry={() => void access.refetch()}>Chưa tải được quyền truy cập.</WarehouseMessage>}
             {access.isSuccess && !selected && <WarehouseMessage>Kho đội dành cho trưởng nhóm đang phụ trách một đội bán hàng.</WarehouseMessage>}
-            {selected && <TeamWarehouseContent key={selected.id} teamId={selected.id} />}
+            {selected && <TeamWarehouseContent key={selected.id} teamId={selected.id} teamName={selected.name} />}
         </div>
     );
 }
 
-function TeamWarehouseContent({ teamId }: { teamId: string }) {
+function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: string }) {
     const [tab, setTab] = useState<Tab>("batches");
     const [batch, setBatch] = useState<WarehouseBatchSummary | null>(null);
     const [variantId, setVariantId] = useState<string | null>(null);
@@ -52,7 +54,7 @@ function TeamWarehouseContent({ teamId }: { teamId: string }) {
     const openDetail = useWarehouseTrigger();
     const openOrder = useWarehouseTrigger();
     const openAction = useWarehouseTrigger();
-    const stock = useTeamWarehouseQuery<{ data: WarehouseStockLine[] }>("stock", { teamId }, true);
+    const stock = useTeamWarehouseQuery<{ data: WarehouseStockLine[] }>("stock", { teamId }, tab !== "preparation");
     const stockLine = stock.data?.data.find(line => line.variantId === variantId);
 
     const selectOrder = (value: WarehouseOrder) => { openOrder.remember(); setOrder(value); };
@@ -70,13 +72,13 @@ function TeamWarehouseContent({ teamId }: { teamId: string }) {
 
     return (
         <div className="space-y-4">
-            {stock.isPending && <WarehouseMessage busy>Đang tải số hàng đội đang giữ…</WarehouseMessage>}
-            {stock.isError && <WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage>}
-            {stock.data && <TeamStockOverview lines={stock.data.data} onOpenRecovery={() => {
+            {tab !== "preparation" && stock.isPending && <WarehouseMessage busy>Đang tải số hàng đội đang giữ…</WarehouseMessage>}
+            {tab !== "preparation" && stock.isError && <WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage>}
+            {tab !== "preparation" && stock.data && <TeamStockOverview lines={stock.data.data} onOpenRecovery={() => {
                 setTab("recovery");
                 document.getElementById("warehouse-tab-recovery")?.focus();
             }} />}
-            <div role="tablist" aria-label="Kho đội" className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-muted/45 p-1">
+            <div role="tablist" aria-label="Kho đội" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted/45 p-1 sm:grid-cols-4">
                 {tabs.map(({ id, title, icon: Icon }, index) => (
                     <button
                         key={id}
@@ -96,7 +98,7 @@ function TeamWarehouseContent({ teamId }: { teamId: string }) {
             </div>
             <p role="status" aria-live="polite" className={cn("text-sm font-medium text-emerald-800", !message && "sr-only")}>{message}</p>
             <section id={`warehouse-panel-${tab}`} aria-labelledby={`warehouse-tab-${tab}`} role="tabpanel" tabIndex={0} className="min-w-0 space-y-4">
-                {tab === "batches" ? (
+                {tab === "preparation" ? <OrderPreparation key={teamId} teamId={teamId} teamName={teamName} /> : tab === "batches" ? (
                     <>
                         <LeadBatchList teamId={teamId} onOpen={selectBatch} />
                         {stock.data && (
