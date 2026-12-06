@@ -1,13 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AxiosRequestConfig } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminWarehouse } from "./admin-warehouse";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/custom-instance", () => ({ customInstance: request }));
 
 const team = { id: "team-1", name: "Đội A", leaders: [{ id: "leader-1", name: "Nguyễn An" }] };
+const secondTeam = {
+  id: "team-2", name: "Đội B",
+  leaders: [{ id: "leader-2", name: "Lê Mai" }, { id: "leader-3", name: "Phạm Tâm" }],
+};
+
+function previewLine(quantity: number, teamSupply: number) {
+  return { variantId: "tea", name: "Trà đào", sku: "TRA-01", quantity, teamSupply, centralRequired: quantity - teamSupply };
+}
+
 const summary = {
   id: "batch-1", name: "Đợt sáng", createdAt: "2026-12-05T08:00:00.000Z",
   teamId: team.id, teamName: team.name, leaderId: team.leaders[0].id,
@@ -32,7 +41,7 @@ function setup() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  request.mockImplementation(async ({ url, method, params }: AxiosRequestConfig) => {
+  request.mockImplementation(async ({ url, method, params, data }: AxiosRequestConfig) => {
     if (url === "/api/admin/warehouse/batches") {
       return { data: [{ id: "legacy-1", name: "Đợt bàn giao cũ", total_orders: 1, handed_over: 0 }], total: 1, page: 1, limit: 6 };
     }
@@ -42,7 +51,38 @@ beforeEach(() => {
         team_name: team.name, status: "WAITING", payment_status: "SUCCESS", paymentMethod: "CASH", items: [],
       }] };
     }
-    if (url?.endsWith("/options")) return { teams: [team] };
+    if (url?.endsWith("/options")) return { teams: [team, secondTeam] };
+    if (url?.endsWith("/preview") && method === "POST") {
+      const leaderSelected = data.leaders.some(({ leaderId }: { leaderId: string }) => leaderId === "leader-2");
+      return {
+        computedAt: "2026-12-05T08:00:00.000Z",
+        totalOrders: 4, paidOrders: 2, pendingOrders: 2,
+        items: [previewLine(9, leaderSelected ? 3 : 2), {
+          ...previewLine(1, 1), variantId: "water", name: "Nước", sku: "NUOC-01",
+        }],
+        teams: [
+          { teamId: team.id, teamName: team.name, leaderId: "leader-1", leaderName: "Nguyễn An",
+            totalOrders: 2, paidOrders: 1, pendingOrders: 1, invalidOrderCodes: [], items: [previewLine(6, 2)] },
+          { teamId: secondTeam.id, teamName: secondTeam.name,
+            leaderId: leaderSelected ? "leader-2" : null, leaderName: leaderSelected ? "Lê Mai" : null,
+            totalOrders: 2, paidOrders: 1, pendingOrders: 1, invalidOrderCodes: ["ORD-CŨ"],
+            items: [previewLine(3, leaderSelected ? 1 : 0)] },
+        ],
+      };
+    }
+    if (url === "/api/admin/statistics/items") {
+      return {
+        teams: [
+          { id: team.id, name: team.name, isActive: true },
+          { id: secondTeam.id, name: secondTeam.name, isActive: true },
+          { id: "retired-team", name: "Đội cũ", isActive: false },
+        ],
+        items: [
+          { id: "variant:tea", kind: "variant", name: "Trà đào", sku: "TRA-01", paidQuantity: 8, pendingQuantity: 3, totalQuantity: 11 },
+          { id: "combo:set", kind: "combo", name: "Combo trà", sku: null, paidQuantity: 2, pendingQuantity: 0, totalQuantity: 2 },
+        ],
+      };
+    }
     if (url?.endsWith("/candidates")) {
       const index = params.page === 1 ? 1 : 2;
       return { data: [{ id: `candidate-${index}`, code: `ORD-00${index}`, customerName: "Khách đặt", paymentStatus: "PENDING", legacy: index === 1 }], total: 16 };
@@ -57,6 +97,87 @@ beforeEach(() => {
     if (url?.endsWith("/stock")) return { data: [{ ...pick, teamId: team.id, teamName: team.name, leaderId: summary.leaderId, leaderName: summary.leaderName, atLeader: 4, available: 2, atVolunteer: 3, pendingRecovery: 1, damaged: 1 }] };
     if (url?.endsWith("/dispatch") || url?.endsWith("/stock/settle")) return { ok: true };
     throw new Error(`Unexpected request ${method} ${url}`);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("warehouse preparation and item sales", () => {
+  it("copies only the positive quantities shown in the all-team preview with unresolved notes", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    const table = await screen.findByRole("table", { name: "Số lượng cần chuẩn bị" });
+    const tea = within(table).getByRole("row", { name: /Trà đào/ });
+    expect(within(tea).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Trà đàoTRA-01", "9", "2", "7"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách đặt hàng" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    const [text] = writeText.mock.calls[0];
+    expect(text).toContain("TRA-01");
+    expect(text).toContain("ORD-CŨ");
+    expect(text).toContain("Chưa trừ hàng dư");
+    expect(text).not.toContain("NUOC-01");
+  });
+
+  it("keeps each catalog item on one copyable row when the clipboard is unavailable", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("Clipboard unavailable"));
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    const originalRequest = request.getMockImplementation()!;
+    request.mockImplementation(async (config: AxiosRequestConfig) => {
+      const result = await originalRequest(config);
+      return config.url?.endsWith("/preview") ? {
+        ...result,
+        items: [{ ...previewLine(2, 0), sku: "-SALE", name: "=Trà\nĐào\tLớn" }],
+      } : result;
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sao chép danh sách đặt hàng" }));
+    const fallback = await screen.findByRole("textbox", { name: "Chọn nội dung để sao chép" });
+    expect((fallback as HTMLTextAreaElement).value).toContain("'-SALE\t'=Trà Đào Lớn\t2");
+  });
+
+  it("drills into a team, recalculates after selecting a leader, and prefills the existing batch picker", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Xem đội Đội B/ }));
+    expect(screen.getByLabelText("Phạm vi xem")).toHaveValue("team-2");
+    fireEvent.change(screen.getByLabelText("Trưởng nhóm nhận"), { target: { value: "leader-2" } });
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/warehouse/team-flow/preview",
+      method: "POST",
+      data: { leaders: [{ teamId: "team-2", leaderId: "leader-2" }] },
+    })));
+    await waitFor(() => {
+      const table = screen.getByRole("table", { name: "Số lượng cần chuẩn bị" });
+      const tea = within(table).getByRole("row", { name: /Trà đào/ });
+      expect(within(tea).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Trà đàoTRA-01", "3", "1", "2"]);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Chốt đợt" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Chốt đợt gom đơn" }));
+    expect(dialog.getByLabelText("Đội bán hàng")).toHaveValue("team-2");
+    expect(dialog.getByLabelText("Trưởng nhóm nhận")).toHaveValue("leader-2");
+    expect(request.mock.calls.some(([config]) => config.url.endsWith("/batches") && config.method === "POST")).toBe(false);
+  });
+
+  it("shows paid and pending item counts separately and filters sales by complete dates and team", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Số lượng bán" }));
+    const table = await screen.findByRole("table", { name: "Số lượng bán theo mặt hàng" });
+    expect(within(table).getByRole("row", { name: /Trà đào/ })).toHaveTextContent("8311");
+    expect(within(table).getByRole("row", { name: /Combo trà/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Đội cũ · Ngừng hoạt động" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Đội bán hàng"), { target: { value: "retired-team" } });
+    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-12-01" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Chọn cả ngày bắt đầu và ngày kết thúc");
+    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-12-05" } });
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/statistics/items", params: { teamId: "retired-team", from: "2026-12-01", to: "2026-12-05" },
+    })));
   });
 });
 
