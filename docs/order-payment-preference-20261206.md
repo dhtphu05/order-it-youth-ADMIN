@@ -28,7 +28,7 @@ Sáu GET API nhận `paymentMethod?: CASH | TRANSFER`: `/api/team/orders`, `/api
 
 Đổi phương thức quay về trang 1 và giữ các bộ lọc khác. Chọn Tất cả phương thức hoặc xóa bộ lọc phục hồi danh sách; admin hỗ trợ lọc trong thùng rác và tham số URL. Query cache có phương thức để không dùng nhầm kết quả. Bảng chuẩn bị hàng đã có bộ lọc tương tự, không đổi quy trình gom đơn.
 
-Kiểm tra bổ sung: 750 test FE, 662 test BE và 9 HTTP e2e đạt; FE coverage dòng 92,37%, nhánh 86,04%. Trong đó 103 test BE mới kiểm tra DTO, phạm vi/truy vấn, count/phân trang và HTTP validation/auth trên sáu route. Kiểm tra browser bằng ba đơn mẫu trong bộ nhớ cho thấy CASH trả một đơn, TRANSFER trả hai đơn (có MANUAL_TRANSFER); mobile 390px ở admin và Tôi phụ trách không tràn ngang. Typecheck, build và Orval đạt; không có migration hoặc thay dependency.
+Kiểm tra bổ sung sau khi gộp cập nhật tiến trình giao hàng trên main: 757 test FE, 662 test BE và 9 HTTP e2e đạt; FE coverage dòng 92,39%, nhánh 86,08%. Hai test kho có điều kiện DB được skip do chưa cấu hình TEAM_WAREHOUSE_TEST_DATABASE_URL. Trong đó 103 test BE mới kiểm tra DTO, phạm vi/truy vấn, count/phân trang và HTTP validation/auth trên sáu route. Kiểm tra browser bằng ba đơn mẫu trong bộ nhớ cho thấy CASH trả một đơn, TRANSFER trả hai đơn (có MANUAL_TRANSFER); mobile 390px ở admin và Tôi phụ trách không tràn ngang. Typecheck, build và Orval đạt; không có migration hoặc thay dependency.
 
 ## Kiểm tra và phát hành
 
