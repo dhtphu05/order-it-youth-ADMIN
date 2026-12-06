@@ -56,9 +56,11 @@ describe("team custody workspace", () => {
     it("opens the preparation workspace only inside a managed team", async () => {
         renderWorkspace(<TeamWarehouse />);
         const tab = await screen.findByRole("tab", { name: "Chuẩn bị đặt đồ" });
+        expect(await screen.findByRole("region", { name: "Số món đội đang giữ" })).toBeVisible();
         fireEvent.click(tab);
         expect(tab).toHaveAttribute("aria-selected", "true");
         expect(within(screen.getByRole("tabpanel")).getByText("Chuẩn bị cho Đội A · team-1")).toBeVisible();
+        expect(screen.queryByRole("region", { name: "Số món đội đang giữ" })).not.toBeInTheDocument();
         expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
     });
 
