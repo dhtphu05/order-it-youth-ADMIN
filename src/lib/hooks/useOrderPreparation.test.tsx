@@ -13,7 +13,7 @@ function wrapper() {
     clients.push(client);
     return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 afterEach(() => clients.splice(0).forEach(client => client.clear()));
 
 describe('preparation query boundaries', () => {
