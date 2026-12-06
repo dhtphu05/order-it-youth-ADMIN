@@ -27,29 +27,31 @@ describe('team list fulfillment status', () => {
         const order: TeamOrder = { code: 'OIY-1', full_name: 'Khách kiểm thử', phone: '0901234567', fulfillment_type: fulfillmentType, payment_method: 'VIETQR', payment_status: 'SUCCESS', order_status: 'FULFILLING', grand_total_vnd: 50000, delivery_attempts: 0, items: [], shipment: { status: shipmentStatus } };
         list.mockReturnValue({ data: { data: [order], total: 1, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0 });
         render(<TeamOrdersPage />);
-        expect(within(screen.getByRole('article')).getByText(label)).toBeInTheDocument();
-        expect(within(screen.getByRole('table')).getByText(label)).toBeInTheDocument();
-        expect(within(screen.getByRole('article')).getByRole('link', { name: 'Xem chi tiết' })).toHaveAttribute('href', '/team/orders/OIY-1');
+        for (const container of [screen.getByRole('article'), screen.getByRole('table')]) {
+            expect(within(container).getByText(label)).toBeInTheDocument();
+        }
     });
 });
 
 describe('team order payment preference filter', () => {
     beforeEach(() => {
-        list.mockReset().mockReturnValue({ data: { data: [], total: 45, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0 });
+        list.mockReset().mockReturnValue({ data: { data: [], total: 0, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0 });
     });
 
     it.each(['CASH', 'TRANSFER'])('sends %s with existing filters and resets pagination', (method) => {
+        mockOrder(responsibilityOrder(null), 45);
         render(<TeamOrdersPage />);
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm đơn hàng' }), { target: { value: 'KH-1' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm đơn hàng' }), { target: { value: '0901234567' } });
         fireEvent.click(screen.getByRole('button', { name: 'Tìm đơn hàng' }));
         fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
         fireEvent.change(screen.getByLabelText('Thanh toán'), { target: { value: 'SUCCESS' } });
         fireEvent.change(screen.getByLabelText('Hình thức nhận'), { target: { value: 'DELIVERY' } });
         fireEvent.keyDown(screen.getByLabelText('Hình thức nhận'), { key: 'Escape' });
-        fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
         fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
         fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: method } });
-        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: 'KH-1', paymentStatus: 'SUCCESS', fulfillmentType: 'DELIVERY', paymentMethod: method }));
+        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: '0901234567', paymentStatus: 'SUCCESS', fulfillmentType: 'DELIVERY', paymentMethod: method }));
     });
 
     it('shows an active preference for an empty result and clears it', () => {
@@ -74,9 +76,13 @@ describe('filtered team order totals', () => {
         render(<TeamOrdersPage />);
         const summary = screen.getByRole('region', { name: 'Tổng quan danh sách đơn' });
         expect(summary).toHaveTextContent('Tổng số đơn');
-        expect(summary).toHaveTextContent('37');
+        expect(within(summary).getByText('37 đơn')).toBeVisible();
         expect(summary).toHaveTextContent(/2[.\s]450[.\s]000/);
-        fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+        expect(screen.getByRole('button', { name: 'Trang 1' })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('button', { name: 'Trang trước' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Trang 2' }));
+        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+        expect(screen.getByRole('button', { name: 'Trang 2' })).toHaveAttribute('aria-current', 'page');
         expect(summary).toHaveTextContent(/2[.\s]450[.\s]000/);
         fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
         fireEvent.change(screen.getByLabelText('Phương thức thanh toán'), { target: { value: 'CASH' } });
@@ -104,8 +110,8 @@ function responsibilityOrder(shipment: TeamOrder['shipment']): TeamOrder {
     };
 }
 
-function mockOrder(order: TeamOrder) {
-    list.mockReturnValue({ data: { data: [order], total: 1, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0 });
+function mockOrder(order: TeamOrder, total = 1) {
+    list.mockReturnValue({ data: { data: [order], total, limit: 20, page: 1 }, isFetching: false, isLoading: false, isError: false, dataUpdatedAt: 0 });
 }
 
 describe('team list payment and delivery identity', () => {
@@ -117,7 +123,8 @@ describe('team list payment and delivery identity', () => {
             const view = within(container);
             expect(view.getByText('Đã giao khách')).toBeVisible();
             expect(view.getByText('Chờ thanh toán')).toBeVisible();
-            expect(view.getByText('Thanh toán khi nhận hàng')).toBeVisible();
+            expect(view.getByText('Khi nhận hàng')).toBeVisible();
+            expect(view.getByText('Thanh toán khi nhận hàng')).toBeInTheDocument();
             expect(view.queryByText('Hoàn tất')).not.toBeInTheDocument();
         }
     });
@@ -133,21 +140,29 @@ describe('team list payment and delivery identity', () => {
         }
     });
 
-    it('highlights cash rows and exposes an order-specific QR on desktop and mobile', () => {
+    it('highlights cash rows and exposes separate QR and detail actions on desktop and mobile', () => {
         mockOrder(responsibilityOrder(null));
         render(<TeamOrdersPage />);
-        const table = screen.getByRole('table');
-        expect(within(table).getAllByRole('row')[1]).toHaveAttribute('data-payment-method', 'CASH');
-        expect(screen.getByRole('article')).toHaveAttribute('data-payment-method', 'CASH');
-        expect(within(table).getByRole('button', { name: 'QR của đơn OIY-OWNER' })).toBeEnabled();
-        expect(within(screen.getByRole('article')).getByRole('button', { name: 'QR của đơn OIY-OWNER' })).toBeEnabled();
+        const row = within(screen.getByRole('table')).getAllByRole('row')[1];
+        for (const container of [row, screen.getByRole('article')]) {
+            const view = within(container);
+            expect(container).toHaveAttribute('data-payment-method', 'CASH');
+            const qr = view.getByRole('button', { name: 'QR của đơn OIY-OWNER' });
+            expect(qr).toBeEnabled();
+            expect(qr).toHaveTextContent('QR');
+            const detail = view.getByRole('link', { name: 'Chi tiết đơn OIY-OWNER' });
+            expect(detail).toHaveAttribute('href', '/team/orders/OIY-OWNER');
+            expect(detail).toHaveTextContent('Chi tiết');
+            expect(detail).not.toContainElement(qr);
+            expect(view.getAllByRole('link').filter(link => link.getAttribute('href') === '/team/orders/OIY-OWNER')).toEqual([detail]);
+        }
     });
 
     it('keeps the cash label on desktop and mobile after payment succeeds', () => {
         mockOrder({ ...responsibilityOrder(null), payment_status: 'SUCCESS', fulfillment_type: 'DELIVERY' });
         render(<TeamOrdersPage />);
         for (const container of [screen.getByRole('table'), screen.getByRole('article')]) {
-            expect(within(container).getByText('Thanh toán khi nhận hàng')).toBeVisible();
+            expect(within(container).getByText('Khi nhận hàng')).toBeVisible();
             expect(within(container).getByText('Giao cho khách')).toBeVisible();
         }
     });
@@ -163,20 +178,20 @@ describe('team list payment and delivery identity', () => {
 });
 
 describe('team list current responsibility', () => {
-    it('keeps the responsible person between customer and payment with matching table columns', () => {
+    it('aligns six desktop columns with the customer under the order and the separate assignee', () => {
         mockOrder(responsibilityOrder({ assigned_user_id: 'staff-2', assigned_name: 'Nguyễn Minh Anh' }));
         render(<TeamOrdersPage />);
         const table = screen.getByRole('table');
         expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-            'Đơn hàng', 'Khách hàng', 'Người phụ trách', 'Thanh toán', 'Giao khách', 'Bàn giao hàng', 'Tổng tiền', 'Thao tác',
+            'Đơn hàng', 'Người phụ trách', 'Giao khách', 'Thanh toán', 'Tổng tiền', 'Thao tác',
         ]);
         const cells = within(table).getAllByRole('row')[1].querySelectorAll('td');
-        expect(cells).toHaveLength(8);
-        expect(cells[2]).toHaveTextContent('Nguyễn Minh Anh');
-        expect(table.querySelectorAll('col')).toHaveLength(8);
-        expect(Array.from(table.querySelectorAll('col')).map((column) => column.style.width)).toEqual([
-            '176px', '192px', '160px', '160px', '152px', '156px', '144px', '60px',
-        ]);
+        expect(cells).toHaveLength(6);
+        expect(cells[0]).toHaveTextContent('Khách kiểm thử cột phụ trách');
+        expect(cells[1]).toHaveTextContent('Nguyễn Minh Anh');
+        expect(cells[2]).toHaveTextContent('Nhận tại trường');
+        expect(cells[3]).toHaveTextContent('Chờ thanh toán');
+        expect(table.querySelectorAll('col')).toHaveLength(6);
     });
 
     it('updates desktop and mobile to the current assignee after a handover', () => {
@@ -196,8 +211,10 @@ describe('team list current responsibility', () => {
     ] as const)('shows an honest responsibility fallback for %j', (shipment, label) => {
         mockOrder(responsibilityOrder(shipment));
         render(<TeamOrdersPage />);
-        expect(within(screen.getByRole('article')).getByText('Người phụ trách:', { exact: false }).parentElement).toHaveTextContent(label);
-        expect(within(screen.getByRole('table')).getAllByRole('cell')[2]).toHaveTextContent(label);
+        const card = within(screen.getByRole('article'));
+        const responsibility = card.getByText('Phụ trách');
+        expect(within(responsibility).getByText(label)).toBeVisible();
+        expect(within(screen.getByRole('table')).getAllByRole('cell')[1]).toHaveTextContent(label);
         expect(screen.queryByText('creator-1')).not.toBeInTheDocument();
     });
 });
