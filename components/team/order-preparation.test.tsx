@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderPreparation } from "./order-preparation";
 
 const state = vi.hoisted(() => ({
-    orders: vi.fn(), summary: vi.fn(), refreshOrders: vi.fn(), refreshSummary: vi.fn(), clipboard: vi.fn(),
+    orders: vi.fn(), summary: vi.fn(), refreshOrders: vi.fn(), refreshSummary: vi.fn(), clipboard: vi.fn(), toast: vi.fn(),
     listLoading: false, listError: false, listFetching: false, total: 140,
     summaryLoading: false, summaryError: false, summaryFetching: false, unresolved: false, empty: false,
     summaryCount: undefined as number | undefined,
@@ -22,6 +22,7 @@ vi.mock("./warehouse-data", () => ({
 vi.mock("@/src/lib/hooks/useStorefrontCatalog", () => ({
     useStorefrontCatalog: () => ({ products: [{ id: "product-rice", name: item.name, imageUrl: "/rice.webp", variants: [{ id: "rice", label: item.name, sku: item.sku }] }], combos: [], isLoading: false, error: null }),
 }));
+vi.mock("@/components/ui/use-toast", () => ({ toast: state.toast }));
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -44,7 +45,7 @@ beforeEach(() => {
 
 function choose(code: string) { fireEvent.click(screen.getByRole("checkbox", { name: `Chọn đơn ${code}` })); }
 function latestSelection() { return state.summary.mock.calls.at(-1)![2]; }
-function filterDetails() { fireEvent.click(screen.getByText("Bộ lọc chi tiết")); }
+function filterDetails() { fireEvent.click(screen.getByRole("button", { name: "Bộ lọc chi tiết" })); }
 
 describe("team order preparation", () => {
     it("keeps unpaid cash orders selectable and labels quantities without exposing product codes", () => {
@@ -85,6 +86,22 @@ describe("team order preparation", () => {
         expect(latestSelection().orderIds).toEqual(["001", "016"]);
         fireEvent.click(screen.getByRole("button", { name: "Trang trước" }));
         expect(screen.getByRole("checkbox", { name: "Chọn đơn OIY-001" })).toBeChecked();
+    });
+
+    it("links to selected product totals without displaying a stale quantity", () => {
+        const view = render(<OrderPreparation teamId="team-a" />);
+        expect(screen.queryByRole("link", { name: "Xem tổng món" })).not.toBeInTheDocument();
+        choose("OIY-001");
+
+        const shortcut = screen.getByRole("region", { name: "Tổng món đã chọn" });
+        expect(within(shortcut).getByRole("link", { name: "Xem tổng món" })).toHaveAttribute("href", "#preparation-summary");
+        expect(shortcut).toHaveTextContent("1 đơn · 2 món");
+        expect(screen.getByRole("complementary", { name: "Mặt hàng chuẩn bị" })).toHaveAttribute("id", "preparation-summary");
+
+        state.summaryFetching = true;
+        view.rerender(<OrderPreparation teamId="team-a" />);
+        expect(shortcut).toHaveTextContent("1 đơn");
+        expect(shortcut).not.toHaveTextContent("2 món");
     });
 
     it("selects every matching order beyond 100 rows and can exclude a row on another page", () => {
@@ -165,6 +182,7 @@ describe("team order preparation", () => {
         expect(within(summary).getByText("Giá trị đơn hàng")).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách" }));
         await waitFor(() => expect(state.clipboard).toHaveBeenCalledOnce());
+        expect(state.toast).toHaveBeenCalledExactlyOnceWith({ variant: "success", title: "Đã sao chép danh sách mặt hàng", description: "1 đơn · 2 món" });
         expect(state.clipboard.mock.calls[0][0]).toContain("Nhóm Một");
         expect(state.clipboard.mock.calls[0][0]).toContain(item.name);
         expect(state.clipboard.mock.calls[0][0]).not.toContain("HIDDEN-SKU");
@@ -230,7 +248,7 @@ describe("team order preparation", () => {
         fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách" }));
         choose("OIY-002");
         await act(async () => settle());
-        expect(screen.queryByText("Đã sao chép danh sách mặt hàng.")).not.toBeInTheDocument();
+        expect(state.toast).not.toHaveBeenCalled();
         expect(screen.queryByText(/Chưa sao chép được danh sách/)).not.toBeInTheDocument();
         expect(latestSelection().orderIds).toEqual(["001", "002"]);
         expect(screen.getByRole("button", { name: "Sao chép danh sách" })).toBeEnabled();
@@ -245,7 +263,7 @@ describe("team order preparation", () => {
         state.summaryFetching = true;
         view.rerender(<OrderPreparation teamId="team-a" />);
         await act(async () => settle());
-        expect(screen.queryByText("Đã sao chép danh sách mặt hàng.")).not.toBeInTheDocument();
+        expect(state.toast).not.toHaveBeenCalled();
         expect(screen.getByRole("button", { name: "Sao chép danh sách" })).toBeDisabled();
     });
 });
