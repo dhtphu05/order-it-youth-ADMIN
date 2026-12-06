@@ -68,6 +68,9 @@ function makeOrder(): OrderListItem {
     seller_name_snapshot: state.publicSale ? "TNV A" : null,
     seller_team_name_snapshot: state.publicSale ? "Đội A lúc bán" : null,
     delivery_attempts: 1,
+    delivery_status: state.deliveryStatus,
+    legacy_delivery_blocked: state.legacyDeliveryBlocked,
+    warehouse_phase: state.warehousePhase,
     grand_total_vnd: 30000,
     note: "Gọi trước khi giao",
     created_at: "2026-12-01T08:00:00Z",
@@ -75,14 +78,7 @@ function makeOrder(): OrderListItem {
     shipment: { assigned_name: "Nguyễn Lan", status: state.shipmentStatus },
     items: [{ title: "Áo gây quỹ", quantity: 2, unit_price_vnd: 15000, line_total_vnd: 30000 }],
   };
-  return {
-    ...order,
-    ...Object.fromEntries([
-      ["delivery_status", state.deliveryStatus],
-      ["warehouse_phase", state.warehousePhase],
-      ["legacy_delivery_blocked", state.legacyDeliveryBlocked || undefined],
-    ]),
-  };
+  return order;
 }
 vi.mock("@/src/lib/hooks/useAdminOrders", () => ({
   useAdminOrdersList: (params: { page: number }) => {
@@ -564,7 +560,7 @@ describe("admin order lists", () => {
       "tel:0901234567",
     );
     expect(within(list).getByText("30.000đ")).toBeInTheDocument();
-    expect(within(list).getByText("Thanh toán")).toBeInTheDocument();
+    expect(within(list).getByText("Trạng thái thanh toán")).toBeInTheDocument();
     expect(within(list).getByText("Đội A")).toBeInTheDocument();
     expect(within(list).getByText("Nguyễn Lan")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -771,7 +767,8 @@ describe("orders master-detail workspace", () => {
       "Đội",
       "Người phụ trách",
       "Thanh toán",
-      "Trạng thái",
+      "Bàn giao hàng",
+      "Giao khách",
       "Tổng tiền",
     ]);
     expect(screen.queryByRole("region", { name: "Chi tiết đơn hàng" })).not.toBeInTheDocument();

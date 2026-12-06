@@ -61,7 +61,7 @@ describe("shared order detail content", () => {
     };
     render(<AdminOrderDetailContent {...props} order={order} />);
     expect(screen.getAllByText("Chờ trưởng nhóm bàn giao").length).toBeGreaterThan(0);
-    expect(screen.getByText("Trưởng nhóm đang giữ")).toBeVisible();
+    expect(screen.getByText("Trưởng nhóm đang giữ hàng")).toBeVisible();
     expect(screen.getByRole("link", { name: "Xem bàn giao trong kho" })).toHaveAttribute("href", "/admin/warehouse");
     expect(screen.queryByRole("button", { name: "Bắt đầu giao" })).not.toBeInTheDocument();
   });

@@ -1,7 +1,8 @@
 "use client";
 
 import { StatusBadge } from "@/components/ui/status-badge";
-import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
+import { OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { getFulfillmentLabel } from "@/src/lib/order-payment-copy";
 import { Button } from "@/components/ui/button";
@@ -72,17 +73,22 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                     {getAssigneeName(order) ?? "Chưa phân công"}
                   </dd>
                 </div>
-                <div>
-                  <dt className="mb-1 text-xs text-slate-500">Đơn hàng</dt>
+                <div className="min-w-0">
+                  <dt className="mb-1 text-xs text-slate-500">Phương thức thanh toán</dt>
+                  <dd><OrderPaymentMethodBadge method={order.payment_method} /></dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="mb-1 text-xs text-slate-500">Trạng thái thanh toán</dt>
+                  <dd><StatusBadge status={order.payment_status} kind="payment" /></dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="mb-1 text-xs text-slate-500">Bàn giao hàng</dt>
+                  <dd><OrderWarehouseBadge phase={order.warehouse_phase} /></dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="mb-1 text-xs text-slate-500">Giao khách</dt>
                   <dd>
                     <StatusBadge {...getAdminOrderStatus(order)} />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="mb-1 text-xs text-slate-500">Thanh toán</dt>
-                  <dd className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={order.payment_status} kind="payment" />
-                    <CashOrderBadge method={order.payment_method} />
                   </dd>
                 </div>
               </dl>

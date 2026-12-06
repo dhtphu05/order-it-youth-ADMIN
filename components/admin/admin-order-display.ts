@@ -1,24 +1,18 @@
 import { campaignLabel } from "@/src/lib/campaign-brand";
+import { getOrderDeliveryLabel } from "@/components/orders/order-delivery-badge";
 import type {
   AdminOrdersControllerListPaymentStatus,
   ErrorResponseDto,
   OrderResponseDto,
   OrderResponseDtoFulfillmentType,
-  OrderResponseDtoPaymentMethod,
 } from "@/lib/api/generated/models";
 import { AdminOrdersControllerListPaymentStatus as PaymentStatusEnum } from "@/lib/api/generated/models/adminOrdersControllerListPaymentStatus";
 import type { AdminOrder } from "@/src/lib/hooks/useAdminOrders";
-import { ORDER_STATUS_LABELS } from "@/src/lib/utils/admin-ux";
+import { canRunOrderAction, ORDER_STATUS_LABELS, type OrderAction } from "@/src/lib/utils/admin-ux";
 
 export const FULFILLMENT_LABELS: Record<OrderResponseDtoFulfillmentType, string> = {
   DELIVERY: "Giao cho khách",
   PICKUP_SCHOOL: "Nhận tại trường",
-};
-
-export const PAYMENT_METHOD_LABELS: Record<OrderResponseDtoPaymentMethod, string> = {
-  VIETQR: "VietQR",
-  CASH: "Thanh toán khi nhận hàng",
-  MANUAL_TRANSFER: "Chuyển khoản",
 };
 
 export const PAYMENT_STATUS_OPTIONS: {
@@ -53,8 +47,29 @@ export type OrderListItem = AdminOrder & {
   shipper_name?: string;
 };
 
-export function getAdminOrderStatus(order: Pick<OrderListItem, "deleted_at" | "order_status" | "shipment">) {
-  const { deleted_at, order_status, shipment } = order;
+export function isAdminOrderRoutedToWarehouse(order: OrderListItem) {
+  return order.legacy_delivery_blocked === true ||
+    order.warehouse_workflow_version === 2 ||
+    order.delivery_status === "WAITING_HANDOVER";
+}
+
+export function canRunAdminOrderAction(action: OrderAction, order: OrderListItem) {
+  if (action === "delete" && order.warehouse_workflow_version) return false;
+  if (["start", "fail", "retry", "complete"].includes(action) && isAdminOrderRoutedToWarehouse(order)) {
+    return false;
+  }
+  return canRunOrderAction(action, order);
+}
+
+export function getAdminOrderStatus(order: Pick<OrderListItem, "deleted_at" | "order_status" | "shipment" | "delivery_status" | "fulfillment_type">) {
+  const { deleted_at, order_status, shipment, delivery_status, fulfillment_type } = order;
+  if (!deleted_at && delivery_status) {
+    return {
+      status: delivery_status === "WAITING_HANDOVER" ? "PENDING" : delivery_status === "READY" ? "ASSIGNED" : delivery_status,
+      kind: "shipment",
+      label: getOrderDeliveryLabel(delivery_status, fulfillment_type),
+    } as const;
+  }
   if (!deleted_at && order_status !== "CANCELLED" && order_status !== "FULFILLED") {
     if (shipment?.status === "IN_TRANSIT") {
       return { status: "IN_TRANSIT", kind: "shipment", label: "Đang giao" } as const;

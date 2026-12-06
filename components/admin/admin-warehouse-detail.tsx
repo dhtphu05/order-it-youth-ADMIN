@@ -13,13 +13,15 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderItems as OrderProductItems } from "@/components/orders/order-items";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
-import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
+import { OrderDeliveryBadge, OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
+import { WarehouseDeliveryHistory } from "@/components/orders/warehouse-delivery-history";
 import { CASH_ORDER_REMINDER, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import { cn } from "@/lib/utils";
 import {
   warehouseRequest, type WarehouseBatchDetail, type WarehouseOrder, type WarehouseOrderPhase,
 } from "@/src/lib/hooks/useWarehouseTeamFlow";
-import { getErrorMessage } from "./admin-order-display";
+import { formatDateTime, getErrorMessage } from "./admin-order-display";
 import { adminWarehouseKey, adminWarehousePath } from "./admin-warehouse-picker";
 
 export const warehouseTableClass = "w-full table-fixed border-collapse text-left text-sm [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2.5 [&_th]:font-semibold [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top";
@@ -30,19 +32,8 @@ const detailTable = "w-full table-fixed border-collapse text-left text-sm [&_th]
 const number = new Intl.NumberFormat("vi-VN");
 export const warehouseQuantity = (value: number) => number.format(value);
 
-const phases: Record<WarehouseOrderPhase, { label: string; tone: string }> = {
-  AT_CENTRAL: { label: "Chờ bàn giao", tone: "PENDING" },
-  NEEDS_STOCK: { label: "Chờ bổ sung", tone: "PENDING" },
-  AT_LEADER: { label: "Trưởng nhóm đang giữ", tone: "ASSIGNED" },
-  AT_VOLUNTEER: { label: "TNV đang giữ", tone: "ASSIGNED" },
-  DELIVERED: { label: "Đã giao khách", tone: "DELIVERED" },
-  CANCELLED: { label: "Đã hủy", tone: "CANCELLED" },
-  NOT_BATCHED: { label: "Chưa vào đợt", tone: "CREATED" },
-};
-
 export function AdminWarehousePhase({ phase }: { phase: WarehouseOrderPhase }) {
-  const item = phases[phase];
-  return <StatusBadge status={item?.tone} label={item?.label ?? phase} />;
+  return <OrderWarehouseBadge phase={phase} />;
 }
 
 export function WarehouseLoadError({ children, onRetry }: { children: string; onRetry: () => void }) {
@@ -158,8 +149,17 @@ function OrderActions({ order, controls }: { order: WarehouseOrder; controls: Or
 function OrderItems({ order }: { order: WarehouseOrder }) {
   return (
     <div className="space-y-3 rounded-lg bg-muted/60 p-3">
-      <CashOrderBadge method={order.paymentMethod} />
       {order.cancelledReason && <p className="break-words rounded-lg bg-rose-50 p-2 text-sm text-rose-800"><strong>Lý do hủy</strong> · {order.cancelledReason}</p>}
+      {Boolean(order.deliveryAttempts || order.deliveryFailedReason) && (
+        <div className="space-y-1 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
+          <p className="font-semibold">{order.deliveryAttempts ? `${warehouseQuantity(order.deliveryAttempts)} lần thất bại` : "Ghi nhận giao thất bại"}</p>
+          {order.deliveryFailedReason && <p className="whitespace-pre-wrap break-words">{order.deliveryFailedReason}</p>}
+          {order.deliveryFailedAt && <time className="block text-xs" dateTime={order.deliveryFailedAt}>{formatDateTime(order.deliveryFailedAt)}</time>}
+        </div>
+      )}
+      {order.batchId && order.amountVnd != null && order.deliveryStatus && (
+        <WarehouseDeliveryHistory orderId={order.id} admin />
+      )}
       <section aria-label={`Món của đơn ${order.code}`}>
         <OrderProductItems compact items={order.items.map((item) => ({
           title: item.name,
@@ -224,15 +224,16 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
       <div className="hidden overflow-hidden rounded-2xl border border-border lg:block">
         <table aria-label="Đơn trong đợt" className={detailTable}>
           <colgroup>
-            <col className={hasActions ? "w-[24%]" : "w-[29%]"} />
-            <col className={hasActions ? "w-[22%]" : "w-[29%]"} />
-            <col className={hasActions ? "w-[17%]" : "w-[20%]"} />
-            <col className={hasActions ? "w-[18%]" : "w-[22%]"} />
+            <col className={hasActions ? "w-[20%]" : "w-[25%]"} />
+            <col className={hasActions ? "w-[17%]" : "w-[21%]"} />
+            <col className={hasActions ? "w-[16%]" : "w-[18%]"} />
+            <col className={hasActions ? "w-[15%]" : "w-[18%]"} />
+            <col className={hasActions ? "w-[14%]" : "w-[18%]"} />
             {hasActions && <col />}
           </colgroup>
           <thead>
             <tr className="text-xs text-muted-foreground">
-              <th scope="col">Đơn / Khách</th><th scope="col">TNV</th><th scope="col">Thanh toán</th><th scope="col">Bàn giao</th>
+              <th scope="col">Đơn / Khách</th><th scope="col">TNV</th><th scope="col">Thanh toán</th><th scope="col">Bàn giao hàng</th><th scope="col">Giao khách</th>
               {hasActions && <th scope="col">Thao tác</th>}
             </tr>
           </thead>
@@ -242,11 +243,12 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
                 <tr data-payment-method={order.paymentMethod} className="cash-order-row hover:bg-muted/20">
                   <td><div className="flex items-center justify-between gap-2">{orderButton(order)}<OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} /></div><p className="break-words text-xs text-muted-foreground">{order.customerName}</p></td>
                   <td><OrderVolunteer order={order} /></td>
-                  <td><div className="flex flex-wrap gap-1.5"><StatusBadge status={order.paymentStatus} kind="payment" /><CashOrderBadge method={order.paymentMethod} /></div></td>
+                  <td><div className="flex flex-col items-start gap-1.5"><StatusBadge status={order.paymentStatus} kind="payment" /><OrderPaymentMethodBadge method={order.paymentMethod} /></div></td>
                   <td><AdminWarehousePhase phase={order.phase} /></td>
+                  <td><OrderDeliveryBadge status={order.deliveryStatus} /></td>
                   {hasActions && <td><OrderActions order={order} controls={controls} /></td>}
                 </tr>
-                {expanded === order.id && <tr><td colSpan={hasActions ? 5 : 4}><OrderItems order={order} /></td></tr>}
+                {expanded === order.id && <tr><td colSpan={hasActions ? 6 : 5}><OrderItems order={order} /></td></tr>}
               </Fragment>
             ))}
           </tbody>
@@ -259,11 +261,24 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
               <div className="flex items-center justify-between gap-2">{orderButton(order)}<OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} /></div>
               <p className="break-words text-sm text-muted-foreground">{order.customerName}</p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              <AdminWarehousePhase phase={order.phase} />
-              <StatusBadge status={order.paymentStatus} kind="payment" />
-              <CashOrderBadge method={order.paymentMethod} />
-            </div>
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <dt className="mb-1 text-xs text-muted-foreground">Phương thức thanh toán</dt>
+                <dd><OrderPaymentMethodBadge method={order.paymentMethod} /></dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="mb-1 text-xs text-muted-foreground">Trạng thái thanh toán</dt>
+                <dd><StatusBadge status={order.paymentStatus} kind="payment" /></dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="mb-1 text-xs text-muted-foreground">Bàn giao hàng</dt>
+                <dd><AdminWarehousePhase phase={order.phase} /></dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="mb-1 text-xs text-muted-foreground">Giao khách</dt>
+                <dd><OrderDeliveryBadge status={order.deliveryStatus} /></dd>
+              </div>
+            </dl>
             <div className="border-t border-border/70 pt-3"><OrderVolunteer order={order} /></div>
             {needsWarehouseAction(order) && <OrderActions order={order} controls={controls} />}
             {expanded === order.id && <OrderItems order={order} />}
@@ -282,7 +297,15 @@ function BatchBody({ batch }: { batch: WarehouseBatchDetail }) {
     mutationFn: (data: DispatchInput) => warehouseRequest({
       url: `${adminWarehousePath}/batches/${encodeURIComponent(batch.id)}/dispatch`, method: "POST", data,
     }),
-    onSettled: () => { void client.invalidateQueries({ queryKey: adminWarehouseKey }); },
+    onSettled: (_result, error) => {
+      void client.invalidateQueries({ queryKey: adminWarehouseKey });
+      if (!error) {
+        void client.invalidateQueries({
+          predicate: ({ queryKey: [path] }) =>
+            typeof path === "string" && (path === "/api/admin/orders" || path.startsWith("/api/admin/orders/")),
+        });
+      }
+    },
   });
   const readyIds = batch.orders.filter((order) => order.phase === "AT_CENTRAL").map((order) => order.id);
   const shortCount = batch.orders.filter((order) => order.phase === "NEEDS_STOCK").length;

@@ -9,7 +9,6 @@ import {
   ChevronDown,
   CircleDot,
   CircleX,
-  CreditCard,
   Loader2,
   Mail,
   MapPin,
@@ -25,23 +24,26 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderItems } from "@/components/orders/order-items";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
-import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
+import { OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
+import { WarehouseDeliveryHistory } from "@/components/orders/warehouse-delivery-history";
 import { CASH_ORDER_REMINDER, getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import {
-  canRunOrderAction,
   getOrderCreatedAt,
   ORDER_STATUS_LABELS,
   type OrderAction,
 } from "@/src/lib/utils/admin-ux";
 import {
-  PAYMENT_METHOD_LABELS,
+  canRunAdminOrderAction,
   formatCurrency,
   formatDateTime,
   getAdminOrderStatus,
+  getAssigneeName,
   getItemTitle,
   getReferralCode,
   getTeamName,
   getTeamNote,
+  isAdminOrderRoutedToWarehouse,
   type OrderListItem,
 } from "./admin-order-display";
 
@@ -94,17 +96,23 @@ function recordedProgress(order: OrderListItem): ProgressEvent[] {
     )
     .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
   const display = getAdminOrderStatus(order);
-  const currentIndex = recorded.findIndex((event) => event.status === display.status);
+  const progressLabel = order.deleted_at ? ORDER_STATUS_LABELS[order.order_status] : display.label;
+  const recordedStatus = order.delivery_status === "FAILED" && !order.deleted_at
+    ? "DELIVERY_FAILED"
+    : order.delivery_status === "DELIVERED" && !order.deleted_at
+      ? "FULFILLED"
+      : display.status;
+  const currentIndex = recorded.findIndex((event) => event.status === recordedStatus);
   const events: ProgressEvent[] = recorded.map((event, index) => ({
     ...event,
-    label: ORDER_STATUS_LABELS[event.status],
+    label: index === currentIndex ? progressLabel : ORDER_STATUS_LABELS[event.status],
     current: index === currentIndex,
   }));
   if (currentIndex === -1) {
     const deliveredAt = display.status === "DELIVERED" ? order.shipment?.delivered_at : undefined;
     events.push({
       status: display.status,
-      label: display.kind === "shipment" ? display.label : ORDER_STATUS_LABELS[display.status],
+      label: progressLabel,
       timestamp: deliveredAt && !Number.isNaN(Date.parse(deliveredAt)) ? deliveredAt : undefined,
       current: true,
     });
@@ -113,12 +121,13 @@ function recordedProgress(order: OrderListItem): ProgressEvent[] {
 }
 
 function Progress({ order }: { order: OrderListItem }) {
+  const assignee = getAssigneeName(order);
   return (
     <section className="space-y-4 border-t border-border/70 pt-4">
       <h3 className="text-base font-semibold">Tiến trình đơn hàng</h3>
       <ol aria-label="Tiến trình đơn hàng" className="space-y-4">
         {recordedProgress(order).map((event, index, events) => {
-          const failed = event.status === "DELIVERY_FAILED";
+          const failed = event.status === "DELIVERY_FAILED" || event.status === "FAILED";
           const cancelled = event.status === "CANCELLED";
           const Icon = failed || cancelled ? CircleX : event.current ? CircleDot : CheckCircle2;
           const tone = failed
@@ -171,9 +180,15 @@ function Progress({ order }: { order: OrderListItem }) {
           <dd className="mt-1 font-medium">{getFulfillmentLabel(order.fulfillment_type)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Số lần giao</dt>
+          <dt className="text-xs text-muted-foreground">Số lần giao thất bại</dt>
           <dd className="mt-1 font-medium tabular-nums">{order.delivery_attempts}</dd>
         </div>
+        {assignee && (
+          <div className="col-span-2">
+            <dt className="text-xs text-muted-foreground">{order.warehouse_phase === "AT_VOLUNTEER" ? "Người đang giữ hàng" : "Người phụ trách"}</dt>
+            <dd className="mt-1 break-words font-medium">{assignee}</dd>
+          </div>
+        )}
         {order.delivery_failed_reason && (
           <div className="col-span-2">
             <dt className="text-xs text-muted-foreground">Lý do giao thất bại gần nhất</dt>
@@ -252,31 +267,18 @@ export function AdminOrderDetailContent({
   const note = getTeamNote(order);
   const seller = order.seller_name_snapshot;
   const sellerTeam = order.seller_team_name_snapshot;
-  const teamWarehouse = order.warehouse_workflow_version === 2;
+  const showWarehouse = !order.deleted_at && isAdminOrderRoutedToWarehouse(order);
   const payment = order.payments?.find((record) => record.status === "SUCCESS" && record.provider_payload?.source === "VOLUNTEER_CONFIRMATION");
-  const actions = ACTIONS.filter(({ type }) => {
-    if (teamWarehouse && type !== "payment" && type !== "cancel") return false;
-    if (teamWarehouse && type === "cancel" && order.payment_status !== "PENDING") return false;
-    if (order.warehouse_workflow_version && type === "delete") return false;
-    return canRunOrderAction(type, order);
-  });
+  const actions = ACTIONS.filter(({ type }) => canRunAdminOrderAction(type, order));
   const actionsDisabled = busy || loading || error;
 
   return (
     <div className="min-w-0 space-y-4" aria-busy={busy || loading}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="break-all text-2xl font-bold tracking-tight text-primary">{order.code}</p>
-        <StatusBadge {...getAdminOrderStatus(order)} />
-      </div>
+      <p className="break-all text-2xl font-bold tracking-tight text-primary">{order.code}</p>
       {order.deleted_at && (
         <p className="break-words text-sm text-muted-foreground">
           Đã xóa lúc <time dateTime={order.deleted_at}>{formatDateTime(order.deleted_at)}</time>
         </p>
-      )}
-      {teamWarehouse && (
-        <Link href="/admin/warehouse" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">
-          <Package aria-hidden="true" className="size-4" /> Xem bàn giao trong kho
-        </Link>
       )}
       {loading && (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -285,6 +287,35 @@ export function AdminOrderDetailContent({
         </p>
       )}
       {error && <Failure message={errorMessage} onRetry={onRetry} disabled={retryDisabled} />}
+
+      <section aria-label="Thanh toán và giao nhận" className="space-y-1 rounded-2xl bg-muted/45 p-3 sm:p-4">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-4">
+          <div className="min-w-0">
+            <dt className="mb-1 text-xs text-muted-foreground">Phương thức thanh toán</dt>
+            <dd><OrderPaymentMethodBadge method={order.payment_method} /></dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="mb-1 text-xs text-muted-foreground">Trạng thái thanh toán</dt>
+            <dd><StatusBadge status={order.payment_status} kind="payment" /></dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="mb-1 text-xs text-muted-foreground">Bàn giao hàng</dt>
+            <dd><OrderWarehouseBadge phase={order.warehouse_phase} /></dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="mb-1 text-xs text-muted-foreground">Giao khách</dt>
+            <dd><StatusBadge {...getAdminOrderStatus(order)} /></dd>
+          </div>
+        </dl>
+        {order.delivery_status === "WAITING_HANDOVER" && !order.deleted_at && (
+          <p className="pt-3 text-sm text-muted-foreground">Trưởng nhóm xác nhận bàn giao đủ hàng trong Kho đội để TNV bắt đầu giao.</p>
+        )}
+        {showWarehouse && (
+          <Link href="/admin/warehouse" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">
+            <Package aria-hidden="true" className="size-4 shrink-0" /> Xem bàn giao trong kho
+          </Link>
+        )}
+      </section>
 
       <section
         aria-label="Thông tin khách hàng"
@@ -347,13 +378,6 @@ export function AdminOrderDetailContent({
             </dd>
           </div>
         </dl>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <StatusBadge status={order.payment_status} kind="payment" />
-          {order.payment_method === "CASH" ? <CashOrderBadge method={order.payment_method} /> : <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CreditCard aria-hidden="true" className="size-4" />
-            {PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method}
-          </p>}
-        </div>
         {!order.deleted_at && <OrderPaymentMethodControl code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} />}
         {!order.deleted_at && (
           <OrderPaymentQr
@@ -378,6 +402,9 @@ export function AdminOrderDetailContent({
       </section>
 
       <Progress order={order} />
+      {!order.deleted_at && order.warehouse_workflow_version === 2 && order.id && (
+        <WarehouseDeliveryHistory orderId={order.id} admin />
+      )}
 
       {(seller || sellerTeam || teamName || referral || note || order.email) && (
         <details className="group border-t border-border/70 pt-2">

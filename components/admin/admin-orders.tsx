@@ -2,6 +2,7 @@
 
 import {
   PAYMENT_STATUS_OPTIONS,
+  canRunAdminOrderAction,
   getOrderId,
   getAdminOrderStatus,
   formatCurrency,
@@ -22,7 +23,8 @@ import { Input } from "@/components/ui/input";
 import { AdminOrderMobileList } from "./admin-order-mobile-list";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
+import { OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderListSummary } from "@/components/orders/order-list-summary";
 import { cn } from "@/lib/utils";
@@ -34,7 +36,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { canRunOrderAction, type OrderAction } from "@/src/lib/utils/admin-ux";
+import type { OrderAction } from "@/src/lib/utils/admin-ux";
 import { useAdminOrdersList, useAdminOrderDetail, type AdminOrdersListParams } from "@/src/lib/hooks/useAdminOrders";
 import type { AdminOrdersControllerListPaymentStatus } from "@/lib/api/generated/models/adminOrdersControllerListPaymentStatus";
 import { AdminFailFulfilmentDtoReasonCode } from "@/lib/api/generated/models/adminFailFulfilmentDtoReasonCode";
@@ -232,7 +234,7 @@ export function AdminOrders() {
     selectedOrderCode,
   ]);
   const openAction = (type: OrderAction, order: OrderListItem | null | undefined) => {
-    if (!order || actionBusy || inspectorUnavailable || !canRunOrderAction(type, order)) return;
+    if (!order || actionBusy || inspectorUnavailable || !canRunAdminOrderAction(type, order)) return;
     actionTrigger.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setActionError("");
@@ -253,7 +255,7 @@ export function AdminOrders() {
       detail?.code === order.code
         ? detail
         : (orders.find((item) => item.code === order.code) ?? order);
-    if (!canRunOrderAction(type, current)) {
+    if (!canRunAdminOrderAction(type, current)) {
       setActionError("Trạng thái đơn đã thay đổi. Hãy đóng hộp thoại và kiểm tra lại đơn hàng.");
       return;
     }
@@ -509,16 +511,17 @@ export function AdminOrders() {
           <div className="hidden overflow-x-auto p-3 xl:block">
             <table
               aria-label="Danh sách đơn hàng"
-              className="data-table w-full min-w-[800px] table-fixed [&_th]:border-b [&_th]:border-border [&_th]:px-2 [&_td]:border-b [&_td]:border-border/70 [&_td]:px-2 [&_td]:py-3 [&_tr:last-child_td]:border-b-0"
+              className="data-table w-full min-w-[810px] table-fixed [&_th]:border-b [&_th]:border-border [&_th]:px-2 [&_td]:border-b [&_td]:border-border/70 [&_td]:px-2 [&_td]:py-3 [&_tr:last-child_td]:border-b-0"
             >
               <colgroup>
+                <col style={{ width: "15%" }} />
                 <col style={{ width: "14%" }} />
-                <col style={{ width: "18%" }} />
+                <col style={{ width: "9%" }} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "14%" }} />
                 <col style={{ width: "12%" }} />
-                <col style={{ width: "15%" }} />
-                <col style={{ width: "15%" }} />
-                <col style={{ width: "15%" }} />
-                <col style={{ width: "11%" }} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "10%" }} />
               </colgroup>
               <thead>
                 <tr>
@@ -527,14 +530,15 @@ export function AdminOrders() {
                   <th>Đội</th>
                   <th>Người phụ trách</th>
                   <th>Thanh toán</th>
-                  <th>Trạng thái</th>
+                  <th>Bàn giao hàng</th>
+                  <th>Giao khách</th>
                   <th className="text-right">Tổng tiền</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading && (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
+                    <td colSpan={8} className="py-10 text-center text-sm text-slate-500">
                       <span className="inline-flex items-center gap-2">
                         <Loader2 aria-hidden="true" className="size-4 animate-spin text-primary" />
                         Đang tải danh sách đơn hàng…
@@ -544,7 +548,7 @@ export function AdminOrders() {
                 )}
                 {isError && !isLoading && (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-sm text-red-700">
+                    <td colSpan={8} className="py-8 text-center text-sm text-red-700">
                       Không thể tải danh sách đơn hàng: {getErrorMessage(ordersError)}
                       <Button variant="link" onClick={() => refetchOrders()}>
                         Thử lại
@@ -554,7 +558,7 @@ export function AdminOrders() {
                 )}
                 {!isLoading && !isError && !orders.length && (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
+                    <td colSpan={8} className="py-10 text-center text-sm text-slate-500">
                       Chưa có đơn hàng nào phù hợp với bộ lọc.
                     </td>
                   </tr>
@@ -618,15 +622,16 @@ export function AdminOrders() {
                         {getAssigneeName(order) ?? "Chưa phân công"}
                       </td>
                       <td>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-col items-start gap-1.5">
                           <StatusBadge
                             status={order.payment_status}
                             kind="payment"
                             className="text-[11px]"
                           />
-                          <CashOrderBadge method={order.payment_method} />
+                          <OrderPaymentMethodBadge method={order.payment_method} />
                         </div>
                       </td>
+                      <td><OrderWarehouseBadge phase={order.warehouse_phase} /></td>
                       <td>
                         <StatusBadge
                           {...getAdminOrderStatus(order)}

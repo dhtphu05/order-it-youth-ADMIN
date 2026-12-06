@@ -9,6 +9,7 @@ import {
   useAdminOrdersControllerConfirmPayment,
 } from "@/lib/api/generated/endpoints/orderITYouthAdminAPI";
 import { customInstance } from "@/lib/api/custom-instance";
+import type { WarehouseOrderPhase } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import type {
   AdminCancelOrderDto,
   AdminConfirmPaymentDto,
@@ -33,6 +34,9 @@ export type AdminOrder = Omit<OrderResponseDto, "items" | "team"> & {
   note?: string;
   referral_code?: string;
   warehouse_workflow_version?: number | null;
+  warehouse_phase?: WarehouseOrderPhase | null;
+  delivery_status?: "WAITING_HANDOVER" | "UNASSIGNED" | "READY" | "IN_TRANSIT" | "FAILED" | "DELIVERED" | "CANCELLED" | null;
+  legacy_delivery_blocked?: boolean;
   deleted_at?: string | null;
   can_delete?: boolean;
   payments?: (PaymentRecordDto & {

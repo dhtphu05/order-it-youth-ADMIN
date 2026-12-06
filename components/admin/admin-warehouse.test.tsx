@@ -195,6 +195,8 @@ describe("warehouse team workflow for admins", () => {
           ...detail,
           orders: [{
             ...detail.orders[0],
+            batchId: "batch-1",
+            amountVnd: 45000,
             phase: "AT_VOLUNTEER",
             deliveryStatus: "FAILED",
             deliveryAttempts: 2,
@@ -202,7 +204,15 @@ describe("warehouse team workflow for admins", () => {
           }],
         };
       }
-      if (config.url?.endsWith("/delivery-history")) return { events: [] };
+      if (config.url?.endsWith("/delivery-history")) return {
+        data: [{
+          id: "event-1",
+          kind: "FAILED",
+          reason: "Khách chưa có mặt lần đầu",
+          createdAt: "2026-12-06T05:30:00Z",
+          actorName: "Bình",
+        }],
+      };
       return baseRequest?.(config);
     });
     setup();
@@ -216,6 +226,7 @@ describe("warehouse team workflow for admins", () => {
     fireEvent.click(within(row).getByRole("button", { name: "ORD-001" }));
     expect(within(table).getByText("Khách hẹn chiều mai")).toBeVisible();
     expect(within(table).getByText(/2 lần thất bại/)).toBeVisible();
+    expect(await within(table).findByText("Khách chưa có mặt lần đầu")).toBeVisible();
   });
 
   it("offers each batch order's QR in the expanded product details", async () => {
