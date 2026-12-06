@@ -47,6 +47,30 @@ beforeEach(() => {
 });
 
 describe('shipper workflow', () => {
+    it('gives the next step and removes start for an already assigned order waiting for warehouse handover', () => {
+        const waiting = { ...order, legacy_delivery_blocked: true, delivery_status: 'WAITING_HANDOVER', warehouse_phase: 'NOT_BATCHED' } as OperationalOrder;
+        mocks.my.mockReturnValue(query([waiting]));
+        render(<ShipperOrdersList />);
+        fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+        const dialog = within(screen.getByRole('dialog'));
+        expect(dialog.getByText(/trưởng nhóm xác nhận bàn giao đủ hàng/i)).toBeVisible();
+        expect(dialog.queryByRole('button', { name: 'Bắt đầu giao hàng' })).not.toBeInTheDocument();
+        expect(dialog.getByRole('link', { name: 'Xem chi tiết đơn' })).toHaveAttribute('href', '/team/orders/OIY-123');
+        expect(mocks.start).not.toHaveBeenCalled();
+    });
+
+    it('rejects a latest read that becomes warehouse managed before starting', async () => {
+        const waiting = { ...order, legacy_delivery_blocked: true, delivery_status: 'WAITING_HANDOVER' } as OperationalOrder;
+        const current = query();
+        current.refetch.mockResolvedValue({ ...query([waiting]), isError: false });
+        mocks.my.mockReturnValue(current);
+        render(<ShipperOrdersList />);
+        fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu giao hàng' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(/Thông tin hoặc quyền xử lý đơn đã thay đổi/);
+        expect(mocks.start).not.toHaveBeenCalled();
+    });
+
     it('shows filtered full-result totals for assigned and unassigned lists, rather than page values', () => {
         mocks.my.mockReturnValue({ ...query(), data: { data: [order], total: 25, totalAmountVnd: 9750000, page: 1, limit: 12 } });
         mocks.unassigned.mockReturnValue({ ...query(), data: { data: [order], total: 4, totalAmountVnd: 890000, page: 1, limit: 12 } });

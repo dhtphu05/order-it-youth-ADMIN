@@ -109,6 +109,30 @@ function mockOrder(order: TeamOrder) {
 }
 
 describe('team list payment and delivery identity', () => {
+    it('separates a completed delivery from the outstanding payment on both layouts', () => {
+        const delivered = { ...responsibilityOrder({ status: 'DELIVERED' }), order_status: 'FULFILLED', fulfillment_type: 'DELIVERY', delivery_status: 'DELIVERED', warehouse_phase: 'DELIVERED' } as TeamOrder;
+        mockOrder(delivered);
+        render(<TeamOrdersPage />);
+        for (const container of [screen.getByRole('table'), screen.getByRole('article')]) {
+            const view = within(container);
+            expect(view.getByText('Đã giao khách')).toBeVisible();
+            expect(view.getByText('Chờ thanh toán')).toBeVisible();
+            expect(view.getByText('Thanh toán khi nhận hàng')).toBeVisible();
+            expect(view.queryByText('Hoàn tất')).not.toBeInTheDocument();
+        }
+    });
+
+    it('shows where the goods are and a separate delivery outcome', () => {
+        const failed = { ...responsibilityOrder({ status: 'FAILED' }), order_status: 'DELIVERY_FAILED', delivery_status: 'FAILED', warehouse_phase: 'AT_VOLUNTEER', delivery_attempts: 2, delivery_failed_reason: 'Khách hẹn lại' } as TeamOrder;
+        mockOrder(failed);
+        render(<TeamOrdersPage />);
+        for (const container of [screen.getByRole('table'), screen.getByRole('article')]) {
+            expect(within(container).getByText('TNV đang giữ hàng')).toBeVisible();
+            expect(within(container).getByText('Giao thất bại')).toBeVisible();
+            expect(within(container).getByText('Khách hẹn lại', { exact: false })).toBeVisible();
+        }
+    });
+
     it('highlights cash rows and exposes an order-specific QR on desktop and mobile', () => {
         mockOrder(responsibilityOrder(null));
         render(<TeamOrdersPage />);
