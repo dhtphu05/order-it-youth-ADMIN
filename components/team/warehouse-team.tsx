@@ -32,7 +32,7 @@ export function TeamWarehouse() {
         <div className="min-w-0 space-y-5">
             <WarehouseHeading
                 title="Kho đội"
-                description="Chuẩn bị đặt đồ theo đơn của nhóm, nhận hàng và bàn giao cho TNV."
+                description="Chuẩn bị đơn của đội, xác nhận bàn giao đủ hàng và theo dõi kết quả giao khách."
                 icon={<Package />}
             >
                 {selected && <WarehouseTeamPicker teams={teams} value={selected.id} onChange={setTeamId} />}
@@ -113,7 +113,7 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
             </section>
             {batch && <WarehouseBatchDetails key={batch.id} batch={batch} teamId={teamId} returnFocus={openDetail.returnFocus} onClose={() => setBatch(null)} onOpenOrder={selectOrder} onAction={selectAction} />}
             {stockLine && <StockOrdersDetails key={stockLine.variantId} line={stockLine} teamId={teamId} returnFocus={openDetail.returnFocus} onClose={() => setVariantId(null)} onOpenOrder={selectOrder} onAction={selectAction} />}
-            {order && <LeadOrderDetails order={order} returnFocus={openOrder.returnFocus} onClose={() => setOrder(null)} onAction={selectAction} />}
+            {order && <LeadOrderDetails order={order} teamId={teamId} returnFocus={openOrder.returnFocus} onClose={() => setOrder(null)} onAction={selectAction} />}
             {active && <WarehouseLeadActions
                 active={active}
                 teamId={teamId}
@@ -163,9 +163,9 @@ function LeadOrdersQueue({ teamId, recovery, onOpen, onAction }: { teamId: strin
                 </label>
                 {!recovery && (
                     <label className="min-w-0">
-                        <span className="sr-only">Lọc theo trạng thái</span>
+                        <span className="sr-only">Lọc theo bàn giao hàng</span>
                         <select className={warehouseField} value={phase} onChange={event => { setPhase(event.target.value); setPage(1); }}>
-                            <option value="">Tất cả trạng thái</option>
+                            <option value="">Tất cả bàn giao</option>
                             {leadPhases.map(value => <option key={value.id} value={value.id}>{value.title}</option>)}
                         </select>
                     </label>

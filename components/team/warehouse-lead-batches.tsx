@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { WarehouseBatchDetail, WarehouseBatchSummary, WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { formatDateTime } from "@/src/lib/utils/team-operations";
 import { useTeamWarehouseQuery } from "./warehouse-data";
-import type { LeadAction } from "./warehouse-lead-actions";
+import { canHandoverOrder, type LeadAction } from "./warehouse-lead-actions";
 import { LeadOrderRows } from "./warehouse-lead-orders";
 import {
     useWarehouseTrigger, WarehouseDialog, warehouseField, WarehouseMessage,
@@ -84,6 +84,7 @@ export function WarehouseBatchDetails({ teamId, batch, onClose, onOpenOrder, onA
                                 <option value="ALL">Tất cả trạng thái</option>
                                 <option value="AT_LEADER">Chờ giao TNV</option>
                                 <option value="AT_VOLUNTEER">TNV đang giữ</option>
+                                <option value="FAILED">Giao thất bại</option>
                                 <option value="DELIVERED">Đã giao khách</option>
                                 <option value="CANCELLED">Đã hủy</option>
                             </select>
@@ -127,7 +128,7 @@ function BatchOrders({ detail, filter, onOpenOrder, onAction }: {
     onOpenOrder: (order: WarehouseOrder) => void;
     onAction: (action: LeadAction) => void;
 }) {
-    const rows = detail.orders.filter(order => filter === "ALL" || order.phase === filter);
+    const rows = detail.orders.filter(order => filter === "ALL" || (filter === "FAILED" ? order.deliveryStatus === "FAILED" : order.phase === filter));
 
     return rows.length
         ? <LeadOrderRows orders={rows} batchId={detail.id} onOpen={onOpenOrder} onAction={onAction} />
@@ -137,7 +138,7 @@ function BatchOrders({ detail, filter, onOpenOrder, onAction }: {
 function BatchHandover({ detail, onAction }: { detail: WarehouseBatchDetail; onAction: (action: LeadAction) => void }) {
     const groups = new Map<string, { name: string; orders: WarehouseOrder[] }>();
     for (const order of detail.orders) {
-        if (order.phase !== "AT_LEADER" || !order.suggestedVolunteerId) continue;
+        if (!canHandoverOrder(order) || !order.suggestedVolunteerId) continue;
         const current = groups.get(order.suggestedVolunteerId);
         groups.set(order.suggestedVolunteerId, {
             name: order.suggestedVolunteerName ?? order.volunteerName ?? "TNV",

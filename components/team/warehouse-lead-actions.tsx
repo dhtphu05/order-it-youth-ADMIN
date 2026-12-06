@@ -12,6 +12,11 @@ export type LeadAction =
 
 export type WarehouseMember = { id: string; name: string };
 
+export function canHandoverOrder(order: WarehouseOrder) {
+    return order.phase === "AT_LEADER" && !order.volunteerId && !order.volunteerHandedOverAt &&
+        order.items.length > 0 && order.items.every(item => item.quantity > 0 && item.leaderHeld === item.quantity);
+}
+
 function recoverable(item: WarehouseOrder["items"][number]) {
     return item.recoverableQty ?? item.volunteerHeld;
 }
@@ -42,11 +47,12 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
     );
     const filledRecovery = recovery.filter(item => Number.isFinite(item.good + item.damaged) && item.good + item.damaged > 0);
     const titles = { handover: "Bàn giao cho TNV", cancel: "Hủy do khách bom", recover: "Kiểm đếm hàng thu hồi", report: "Báo admin khách từ chối nhận" };
-    const labels = { handover: "Xác nhận bàn giao", cancel: "Xác nhận hủy", recover: "Xác nhận đã nhận", report: "Gửi báo cáo" };
+    const labels = { handover: "Xác nhận bàn giao đủ hàng", cancel: "Xác nhận hủy", recover: "Xác nhận đã nhận", report: "Gửi báo cáo" };
     const description = active.kind === "handover"
         ? `${active.orders.length} đơn · ${active.orders.length === 1 ? active.orders[0].code : "Cùng một TNV nhận hàng"}`
         : `${active.order.code} · ${active.order.customerName}`;
-    const ready = active.kind === "handover" ? !!recipient : (active.kind === "cancel" || active.kind === "report") ? !!reason.trim() : !invalidRecovery && !!filledRecovery.length;
+    const hasFullHandover = active.kind === "handover" && active.orders.length > 0 && active.orders.every(canHandoverOrder);
+    const ready = active.kind === "handover" ? !!recipient && hasFullHandover : (active.kind === "cancel" || active.kind === "report") ? !!reason.trim() : !invalidRecovery && !!filledRecovery.length;
 
     function updateQuantity(variantId: string, field: "good" | "damaged", value: string) {
         setAmounts(current => ({ ...current, [variantId]: { ...current[variantId] ?? { good: "", damaged: "" }, [field]: value } }));
@@ -63,13 +69,16 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
                     teamId,
                     data: { orderIds: active.orders.map(order => order.id), volunteerId: recipient.id },
                 });
-                onSuccess(`Đã giao ${active.orders.length} đơn cho ${recipient.name}.`);
+                onSuccess(`Đã bàn giao đủ hàng cho ${recipient.name} · ${active.orders.length} đơn sẵn sàng giao.`);
             } else if (active.kind === "cancel" || active.kind === "report") {
                 const cancelling = active.kind === "cancel";
                 await mutation.mutateAsync({
                     path: `orders/${encodeURIComponent(active.order.id)}/${cancelling ? "bomb" : "report-refusal"}`,
                     teamId,
-                    data: { reason: reason.trim() },
+                    data: {
+                        reason: reason.trim(),
+                        ...(!cancelling && active.order.updatedAt && { expectedUpdatedAt: active.order.updatedAt }),
+                    },
                 });
                 onSuccess(cancelling ? `Đã hủy đơn ${active.order.code} do khách bom.` : `Đã báo admin về đơn ${active.order.code}.`);
             } else if (active.kind === "recover") {
@@ -103,12 +112,30 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
                         {members.isPending && <WarehouseMessage busy>Đang tải thành viên…</WarehouseMessage>}
                         {members.isError && <WarehouseMessage onRetry={() => void members.refetch()}>Chưa tải được thành viên.</WarehouseMessage>}
                         {members.isSuccess && !members.data.data.length && <WarehouseMessage>Đội chưa có TNV nhận hàng.</WarehouseMessage>}
-                        {active.orders.length > 1 && <p className="break-words text-sm text-muted-foreground">{active.orders.map(order => order.code).join(", ")}</p>}
+                        <section className="space-y-2 rounded-xl border border-border bg-muted/30 p-3" aria-label="Kiểm đếm trước khi bàn giao">
+                            <p className="text-sm leading-6">Kiểm đếm từng món và trao đủ hàng cho TNV đã chọn trước khi xác nhận.</p>
+                            <ul aria-label="Món cần kiểm đếm" className="max-h-56 space-y-3 overflow-y-auto text-sm">
+                                {active.orders.map(order => (
+                                    <li key={order.id}>
+                                        <p className="break-all font-mono text-xs font-semibold text-muted-foreground">{order.code}</p>
+                                        <ul className="mt-1 space-y-1">
+                                            {order.items.map(item => (
+                                                <li className="flex items-baseline justify-between gap-3" key={item.variantId}>
+                                                    <span className="min-w-0 break-words">{item.name}</span>
+                                                    <span className="shrink-0 font-medium tabular-nums" aria-label={`Trưởng nhóm giữ ${item.leaderHeld ?? 0} trên ${item.quantity}`}>{item.leaderHeld ?? 0}/{item.quantity}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </li>
+                                ))}
+                            </ul>
+                            {!hasFullHandover && <p role="alert" className="text-sm text-destructive">Chưa đủ hàng để bàn giao.</p>}
+                        </section>
                     </>
                 )}
                 {(active.kind === "cancel" || active.kind === "report") && (
                     <>
-                        <p className="rounded-xl border border-border bg-muted/45 p-3 text-sm">{active.kind === "cancel" ? "Đơn sẽ được lưu trong lịch sử. Hàng TNV đang giữ chuyển sang chờ thu hồi." : "Đơn chuyển sang Giao thất bại để admin theo dõi. Hàng vẫn hiện ở TNV."}</p>
+                        <p className="rounded-xl border border-border bg-muted/45 p-3 text-sm">{active.kind === "cancel" ? "Đơn sẽ được lưu trong lịch sử. Hàng TNV đang giữ chuyển sang chờ thu hồi." : "Admin sẽ thấy báo cáo trong lịch sử giao hàng. Nếu khách hẹn lại, TNV đang giữ đủ hàng có thể chọn Giao lại."}</p>
                         <label className="grid gap-1 text-sm font-medium">
                             {active.kind === "cancel" ? "Lý do hủy đơn" : "Lý do khách từ chối"}
                             <textarea required rows={3} maxLength={300} className={warehouseField} value={reason} onChange={event => setReason(event.target.value)} disabled={mutation.isPending} />
@@ -153,7 +180,7 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
                 {mutation.isError && <p role="alert" className="text-sm text-destructive">{warehouseErrorMessage(mutation.error)}</p>}
                 <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
                     <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>Quay lại</Button>
-                    <Button type="submit" variant={active.kind === "cancel" ? "destructive" : "default"} disabled={!ready || mutation.isPending}>
+                    <Button type="submit" variant={active.kind === "cancel" ? "destructive" : "default"} className="min-w-0 max-w-full whitespace-normal" disabled={!ready || mutation.isPending}>
                         {mutation.isPending ? "Đang lưu…" : labels[active.kind]}
                     </Button>
                 </div>

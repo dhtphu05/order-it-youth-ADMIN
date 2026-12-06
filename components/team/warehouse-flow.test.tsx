@@ -48,7 +48,7 @@ beforeEach(() => {
         if (url.endsWith("/orders")) return Promise.resolve({ data: [{ ...mine, phase: "CANCELLED" }], total: 1 });
         if (url.endsWith("/batches")) return Promise.resolve({ data: [summary], total: 1 });
         if (url.endsWith("/batches/batch-1")) return Promise.resolve({
-            ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", items: [{ ...item, leaderHeld: 2, volunteerHeld: 0 }] }],
+            ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", volunteerId: null, volunteerName: null, items: [{ ...item, leaderHeld: 2, volunteerHeld: 0 }] }],
         });
         return Promise.reject(new Error("Unexpected request: " + url));
     });
@@ -177,7 +177,7 @@ describe("team custody workspace", () => {
         fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
         await screen.findByRole("option", { name: "Minh An" });
         fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
-        fireEvent.change(screen.getByRole("combobox", { name: "Lọc theo trạng thái" }), { target: { value: "AT_VOLUNTEER" } });
+        fireEvent.change(screen.getByRole("combobox", { name: "Lọc theo bàn giao hàng" }), { target: { value: "AT_VOLUNTEER" } });
         fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ORD" } });
         fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
@@ -196,7 +196,7 @@ describe("team custody workspace", () => {
         fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "" } });
         expect(screen.getByRole("combobox", { name: "Phương thức thanh toán" })).toHaveValue("");
         expect(screen.getByRole("combobox", { name: "Lọc theo TNV" })).toHaveValue("staff-1");
-        expect(screen.getByRole("combobox", { name: "Lọc theo trạng thái" })).toHaveValue("AT_VOLUNTEER");
+        expect(screen.getByRole("combobox", { name: "Lọc theo bàn giao hàng" })).toHaveValue("AT_VOLUNTEER");
         expect(screen.getByRole("searchbox")).toHaveValue("ORD");
     });
 
@@ -290,7 +290,7 @@ describe("team custody workspace", () => {
 
     it("records TNV payment with its own confirmation and optional reference", async () => {
         renderWorkspace(<TeamMyWarehouseOrders />);
-        fireEvent.click(await screen.findByRole("button", { name: "Đã thanh toán ORD-001" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xác nhận thanh toán ORD-001" }));
         const dialog = screen.getByRole("dialog", { name: "Xác nhận thanh toán" });
         fireEvent.change(within(dialog).getByLabelText("Mã giao dịch (nếu có)"), { target: { value: " BANK123 " } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã thanh toán" }));
@@ -325,7 +325,7 @@ describe("team custody workspace", () => {
     it("keeps incomplete quantities from being handed over in a batch", async () => {
         const respond = network.getMockImplementation()!;
         network.mockImplementation(config => config.url.endsWith("/batches/batch-1")
-            ? Promise.resolve({ ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", items: [{ ...item, leaderHeld: 1, volunteerHeld: 0 }] }] })
+            ? Promise.resolve({ ...summary, pickList: [], orders: [{ ...mine, phase: "AT_LEADER", volunteerId: null, volunteerName: null, items: [{ ...item, leaderHeld: 1, volunteerHeld: 0 }] }] })
             : respond(config));
 
         renderWorkspace(<TeamWarehouse />);
@@ -344,6 +344,7 @@ describe("team custody workspace", () => {
         network.mockImplementation(config => config.url.endsWith("/orders")
             ? Promise.resolve({ data: [{
                 ...mine, batchId: "batch-1", deliveryStatus: "FAILED", paymentStatus,
+                canReportPaidRefusal: paymentStatus === "SUCCESS",
                 deliveryAttempts: 2, deliveryFailedReason: "Khách hẹn ngày mai", deliveryFailedAt: "2026-12-05T09:00:00Z",
             }], total: 1 })
             : config.url.endsWith("/delivery-history")
@@ -364,6 +365,70 @@ describe("team custody workspace", () => {
         expect(detail.getByRole("button", { name: available })).toBeVisible();
         expect(detail.queryByRole("button", { name: unavailable })).not.toBeInTheDocument();
         expect(detail.queryByRole("button", { name: "Giao lại" })).not.toBeInTheDocument();
+    });
+
+    it("honors the server refusal-report permission when a paid order still has goods with the volunteer", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/orders")
+            ? Promise.resolve({ data: [{
+                ...mine, paymentStatus: "SUCCESS", deliveryStatus: "FAILED", canReportPaidRefusal: false,
+            }], total: 1 })
+            : respond(config));
+
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Giao thất bại")).toBeVisible();
+        expect(detail.queryByRole("button", { name: "Báo admin khách từ chối" })).not.toBeInTheDocument();
+    });
+
+    it("reports a paid failed delivery with the current revision and retains its history after the volunteer retries", async () => {
+        const respond = network.getMockImplementation()!;
+        const updatedAt = "2026-12-05T09:00:00Z";
+        let retried = false;
+        network.mockImplementation(config => {
+            if (config.url.endsWith("/report-refusal")) {
+                retried = true;
+                return Promise.resolve({ ok: true });
+            }
+            if (config.url.endsWith("/orders")) return Promise.resolve({ data: [{
+                ...mine, batchId: "batch-1", paymentStatus: "SUCCESS", updatedAt, canReportPaidRefusal: true,
+                deliveryAttempts: 1, deliveryStatus: retried ? "READY" : "FAILED",
+                deliveryFailedReason: retried ? null : "Khách chưa có mặt",
+            }], total: 1 });
+            if (config.url.endsWith("/delivery-history")) return Promise.resolve({ data: retried ? [
+                { id: "failed", kind: "FAILED", actorName: "Minh An", reason: "Khách chưa có mặt", createdAt: updatedAt },
+                { id: "escalated", kind: "ESCALATED", actorName: "Trưởng nhóm Hà", reason: "Nhờ admin theo dõi", createdAt: "2026-12-05T09:05:00Z" },
+                { id: "retried", kind: "RETRY", actorName: "Minh An", reason: null, createdAt: "2026-12-05T09:10:00Z" },
+            ] : [] });
+            return respond(config);
+        });
+
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        fireEvent.click(within(screen.getByRole("dialog", { name: "ORD-001" })).getByRole("button", { name: "Báo admin khách từ chối" }));
+        const report = within(screen.getByRole("dialog", { name: "Báo admin khách từ chối nhận" }));
+        fireEvent.change(report.getByLabelText("Lý do khách từ chối"), { target: { value: "Nhờ admin theo dõi" } });
+        fireEvent.click(report.getByRole("button", { name: "Gửi báo cáo" }));
+
+        await screen.findByText("Sẵn sàng giao");
+        expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/report-refusal", method: "POST",
+            params: { teamId: "team-1" }, data: { reason: "Nhờ admin theo dõi", expectedUpdatedAt: updatedAt },
+        }));
+        fireEvent.click(screen.getByRole("button", { name: "Xem đơn ORD-001" }));
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        const history = within(await detail.findByRole("region", { name: "Lịch sử giao khách" }));
+        expect(await history.findByText("Đã báo admin")).toBeVisible();
+        expect(history.getByText("Khách chưa có mặt")).toBeVisible();
+        expect(history.getByText("Nhờ admin theo dõi")).toBeVisible();
+        expect(history.getByText("Mở lại để giao")).toBeVisible();
+        expect(detail.getByText("1 lần giao thất bại")).toBeVisible();
+        expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/delivery-history", params: { teamId: "team-1" },
+        }));
     });
 
     it("does not let a team lead collect more than was held", async () => {

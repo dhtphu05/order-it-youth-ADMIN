@@ -49,6 +49,9 @@ beforeEach(() => {
             if (method === "PATCH") current = { ...current, paymentMethod: data.payment_method };
             return { payment_method: current.paymentMethod, can_edit: canEditPayment };
         }
+        if (url.endsWith("/delivery-history")) return {
+            data: [{ id: "event-1", kind: "FAILED", reason: "Khách đã hẹn lần trước", createdAt: "2026-12-06T03:00:00Z", actorName: "Minh An" }],
+        };
         if (url.endsWith("/delivery-failed")) {
             if (deliveryError) throw deliveryError;
             current = {
@@ -85,6 +88,8 @@ describe("TNV warehouse delivery", () => {
         expect(await screen.findByText("Chờ trưởng nhóm bàn giao")).toBeVisible();
         expect(screen.getByText("Chờ thanh toán", { selector: "span" })).toBeVisible();
         expect(screen.queryByRole("button", { name: /Đã giao khách ORD-001|Báo giao thất bại|Giao lại/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Xem đơn ORD-001" }));
+        expect(within(screen.getByRole("dialog", { name: "ORD-001" })).getByText("Nhận đủ hàng từ trưởng nhóm trước khi giao cho khách.")).toBeVisible();
     });
 
     it("requires a reason, keeps it on an error, and retries delivery with the latest attempt", async () => {
@@ -168,5 +173,18 @@ describe("TNV warehouse delivery", () => {
         })));
         expect(delivery.queryByRole("button", { name: "Đổi sang thanh toán khi nhận hàng" })).not.toBeInTheDocument();
         expect(delivery.getByRole("button", { name: "Xác nhận đã giao" })).toBeEnabled();
+    });
+
+    it("keeps the history accessible after a failed order becomes ready again", async () => {
+        renderOrders();
+        fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Sẵn sàng giao")).toBeVisible();
+        const history = within(detail.getByRole("region", { name: "Lịch sử giao khách" }));
+        expect(await history.findByText("Khách đã hẹn lần trước")).toBeVisible();
+        expect(history.getByText(/Minh An/)).toBeVisible();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/delivery-history", params: { teamId: "team-1" },
+        }));
     });
 });

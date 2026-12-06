@@ -2,15 +2,45 @@
 
 import { ChevronRight, HandCoins, PackageCheck, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { OrderDeliveryBadge, OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
+import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
+import { WarehouseDeliveryHistory } from "@/components/orders/warehouse-delivery-history";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder } from "@/src/lib/hooks/useWarehouseTeamFlow";
-import type { LeadAction } from "./warehouse-lead-actions";
-import { useWarehouseTrigger, WarehouseDialog, WarehouseItemList, warehousePanel, WarehousePayment, WarehousePhase } from "./warehouse-shared";
+import { canHandoverOrder, type LeadAction } from "./warehouse-lead-actions";
+import { useWarehouseTrigger, WarehouseDialog, WarehouseItemList, warehousePanel } from "./warehouse-shared";
 import { formatDateTime } from "@/src/lib/utils/team-operations";
 
-const leadGrid = "md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,.85fr)_minmax(0,1fr)_minmax(8rem,max-content)] md:items-center";
+const leadGrid = "md:grid md:grid-cols-[minmax(0,.75fr)_minmax(0,.65fr)_minmax(0,1.8fr)_minmax(8rem,max-content)] md:items-stretch";
+
+function LeadOrderProgress({ order }: { order: WarehouseOrder }) {
+    return (
+        <dl className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2.5 text-sm">
+            <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Bàn giao hàng</dt>
+                <dd><OrderWarehouseBadge phase={order.phase} /></dd>
+                {order.bombedAt && <dd className="text-xs font-semibold text-rose-800">Khách bom</dd>}
+            </div>
+            <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Giao khách</dt>
+                <dd><OrderDeliveryBadge status={order.deliveryStatus} /></dd>
+                {!!order.deliveryAttempts && <dd className="text-xs text-muted-foreground">{order.deliveryAttempts.toLocaleString("vi-VN")} lần giao thất bại</dd>}
+            </div>
+            <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Phương thức thanh toán</dt>
+                <dd><OrderPaymentMethodBadge method={order.paymentMethod} /></dd>
+            </div>
+            <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Trạng thái thanh toán</dt>
+                <dd><StatusBadge status={order.paymentStatus} kind="payment" /></dd>
+                {order.paymentSource === "VOLUNTEER_CONFIRMATION" && <dd className="text-xs text-muted-foreground">TNV xác nhận</dd>}
+            </div>
+        </dl>
+    );
+}
 
 function recipientName(order: WarehouseOrder) {
     return order.volunteerName ?? order.suggestedVolunteerName ?? "Chưa chọn TNV";
@@ -46,12 +76,13 @@ export function LeadOrderRows({ orders, batchId, onOpen, onAction }: {
     return (
         <div className="min-w-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-card">
             <div className={cn("hidden border-b border-border bg-muted/70 text-xs font-semibold text-muted-foreground md:[&>*]:p-3", leadGrid)} aria-hidden="true">
-                <span>Đơn hàng</span><span>TNV</span><span>Trạng thái</span><span>Thao tác</span>
+                <span>Đơn hàng</span><span>TNV</span><span>Tiến độ và thanh toán</span><span>Thao tác</span>
             </div>
             <ul className="grid min-w-0 gap-2 md:gap-0 md:divide-y md:divide-border">
                 {orders.map(order => {
                     const orderBatchId = batchId ?? order.batchId;
                     const stillHolding = stockStillWithVolunteer(order);
+                    const canHandover = !!orderBatchId && canHandoverOrder(order);
                     return (
                         <li
                             key={order.id}
@@ -66,16 +97,16 @@ export function LeadOrderRows({ orders, batchId, onOpen, onAction }: {
                                 <p className="break-words text-sm font-medium"><span className="sr-only">TNV · </span>{recipientName(order)}</p>
                                 {stillHolding > 0 && <p className="mt-1 text-xs text-muted-foreground">{stillHolding.toLocaleString("vi-VN")} món đang giữ</p>}
                             </div>
-                            <div className="flex min-w-0 flex-wrap items-center gap-1.5 md:flex-col md:items-start">
-                                <WarehousePhase phase={order.phase} />
-                                {order.bombedAt && <span className="text-xs font-semibold text-rose-800">Khách bom</span>}
-                                <WarehousePayment order={order} />
+                            <div className="min-w-0">
+                                <LeadOrderProgress order={order} />
+                                {order.deliveryStatus === "FAILED" && order.deliveryFailedReason && <p className="mt-2 line-clamp-2 break-words text-xs text-rose-800">{order.deliveryFailedReason}</p>}
                             </div>
                             <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-col md:items-start">
                                 <OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
-                                {orderBatchId && order.phase === "AT_LEADER" && <Button variant="outline" size="sm" aria-label={`Bàn giao ${order.code}`} onClick={() => openHandover(order, orderBatchId, onAction)}><PackageCheck aria-hidden="true" />Bàn giao</Button>}
+                                {canHandover && orderBatchId && <Button variant="outline" size="sm" aria-label={`Bàn giao ${order.code}`} onClick={() => openHandover(order, orderBatchId, onAction)}><PackageCheck aria-hidden="true" />Bàn giao</Button>}
+                                {order.phase === "AT_LEADER" && !canHandover && <p className="text-xs leading-5 text-amber-800">Chưa đủ hàng để bàn giao</p>}
                                 {canRecover(order) && <Button variant="secondary" size="sm" aria-label={`Thu hồi ${order.code}`} onClick={() => onAction({ kind: "recover", order })}><Undo2 aria-hidden="true" />Thu hồi</Button>}
-                                {!canRecover(order) && order.phase !== "AT_LEADER" && <Button variant="ghost" size="sm" onClick={() => onOpen(order)}>Xem chi tiết<ChevronRight aria-hidden="true" /></Button>}
+                                {!canRecover(order) && !canHandover && <Button variant="ghost" size="sm" onClick={() => onOpen(order)}>Xem chi tiết<ChevronRight aria-hidden="true" /></Button>}
                             </div>
                         </li>
                     );
@@ -85,8 +116,9 @@ export function LeadOrderRows({ orders, batchId, onOpen, onAction }: {
     );
 }
 
-export function LeadOrderDetails({ order, onClose, returnFocus, onAction }: {
+export function LeadOrderDetails({ order, teamId, onClose, returnFocus, onAction }: {
     order: WarehouseOrder;
+    teamId: string;
     onClose: () => void;
     returnFocus: ReturnType<typeof useWarehouseTrigger>["returnFocus"];
     onAction: (action: LeadAction) => void;
@@ -99,14 +131,21 @@ export function LeadOrderDetails({ order, onClose, returnFocus, onAction }: {
         { at: order.bombedAt, label: "Trưởng nhóm đã hủy do khách bom" },
     ].filter(event => !!event.at);
     const stillHolding = stockStillWithVolunteer(order);
-    const canReport = order.paymentStatus === "SUCCESS" && order.phase === "AT_VOLUNTEER" && stillHolding > 0 && !order.refusalReason;
+    const canReport = order.canReportPaidRefusal ?? (order.paymentStatus === "SUCCESS" && order.phase === "AT_VOLUNTEER" && stillHolding > 0 && !order.refusalReason);
 
     return (
         <WarehouseDialog title={order.code} description={order.customerName} onClose={onClose} returnFocus={returnFocus}>
-            <div className="flex flex-wrap gap-2"><WarehousePhase phase={order.phase} /><WarehousePayment order={order} /></div>
+            <div className="rounded-xl border border-border bg-muted/25 p-3"><LeadOrderProgress order={order} /></div>
             <div className="min-w-0 space-y-1 text-sm">
                 <p className="break-words"><span className="font-semibold">TNV · </span>{recipientName(order)}</p>
                 {stillHolding > 0 && <p className="text-muted-foreground">{stillHolding.toLocaleString("vi-VN")} món vẫn đang ở TNV.</p>}
+                {order.deliveryStatus === "FAILED" && order.deliveryFailedReason && (
+                    <div className="space-y-1 rounded-xl bg-rose-50 p-3 text-rose-900">
+                        <p className="font-semibold">Lý do giao thất bại</p>
+                        <p className="break-words">{order.deliveryFailedReason}</p>
+                        {order.deliveryFailedAt && <p className="text-xs">{formatDateTime(order.deliveryFailedAt)}</p>}
+                    </div>
+                )}
                 {order.refusalReason && <p className="break-words text-amber-800">Đã báo admin · {order.refusalReason}</p>}
                 {order.cancelledReason && <p className="break-words text-muted-foreground">Lý do hủy · {order.cancelledReason}</p>}
             </div>
@@ -123,6 +162,7 @@ export function LeadOrderDetails({ order, onClose, returnFocus, onAction }: {
                     ))}
                 </ol>
             )}
+            {order.batchId && <WarehouseDeliveryHistory orderId={order.id} teamId={teamId} />}
             {(canCancel(order) || canRecover(order) || canReport) && (
                 <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
                     {canCancel(order) && <Button variant="outline" className="text-destructive" onClick={() => onAction({ kind: "cancel", order })}><HandCoins aria-hidden="true" />Hủy do khách bom</Button>}

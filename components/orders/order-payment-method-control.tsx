@@ -8,7 +8,16 @@ import { toast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import { useOrderPaymentMethod, useSetOrderPaymentMethod, type OrderPaymentMethod } from '@/src/lib/hooks/useOrderPaymentMethod';
 
-type Props = { code: string; method?: string | null; paymentStatus?: string | null; orderStatus?: string | null; className?: string };
+type Props = {
+    code: string;
+    method?: string | null;
+    paymentStatus?: string | null;
+    orderStatus?: string | null;
+    className?: string;
+    inlineReceipt?: boolean;
+    onEditingChange?: (editing: boolean) => void;
+    onUpdated?: (method: OrderPaymentMethod) => void;
+};
 const label = (method: string) => method === 'CASH' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản';
 const choiceOf = (method: OrderPaymentMethod): 'CASH' | 'VIETQR' => method === 'CASH' ? 'CASH' : 'VIETQR';
 function errorStatus(error: unknown) { return (error as { response?: { status?: number } } | undefined)?.response?.status; }
@@ -17,7 +26,7 @@ export function OrderPaymentMethodControl(props: Props) {
     return <PaymentMethodControl key={props.code} {...props} />;
 }
 
-function PaymentMethodControl({ code, paymentStatus, orderStatus, className }: Props) {
+function PaymentMethodControl({ code, paymentStatus, orderStatus, className, inlineReceipt = false, onEditingChange, onUpdated }: Props) {
     const blocked = orderStatus === 'CANCELLED' || paymentStatus === 'REFUNDED' || paymentStatus === 'FAILED';
     const query = useOrderPaymentMethod(code, !blocked);
     const mutation = useSetOrderPaymentMethod(code);
@@ -29,8 +38,20 @@ function PaymentMethodControl({ code, paymentStatus, orderStatus, className }: P
     const [error, setError] = useState('');
     const [refreshing, setRefreshing] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
+    const inlineConfirm = useRef<HTMLButtonElement>(null);
+    const restoreInlineFocus = useRef(false);
     const alive = useRef(true);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+    const canShowEditor = Boolean(!blocked && !query.isError && query.data?.can_edit);
+    useEffect(() => { onEditingChange?.(open && canShowEditor); }, [open, canShowEditor, onEditingChange]);
+    useEffect(() => {
+        if (!inlineReceipt) return;
+        if (open) inlineConfirm.current?.focus();
+        else if (restoreInlineFocus.current) {
+            restoreInlineFocus.current = false;
+            trigger.current?.focus();
+        }
+    }, [inlineReceipt, open]);
 
     if (!code || blocked || [401, 403, 404].includes(errorStatus(query.error) ?? 0)) return null;
     if (query.isPending) return <p role="status" className={cn('flex items-center gap-2 text-xs text-muted-foreground', className)}><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />Đang kiểm tra quyền sửa…</p>;
@@ -42,9 +63,9 @@ function PaymentMethodControl({ code, paymentStatus, orderStatus, className }: P
     function startEdit() {
         if (!query.data?.can_edit || query.isFetching || busy) return;
         setBaseline(query.data.payment_method);
-        setChoice(choiceOf(query.data.payment_method));
-        setTouched(false);
-        setStep('choose');
+        setChoice(inlineReceipt ? 'CASH' : choiceOf(query.data.payment_method));
+        setTouched(inlineReceipt);
+        setStep(inlineReceipt ? 'confirm' : 'choose');
         setError('');
         mutation.reset();
         setOpen(true);
@@ -57,6 +78,7 @@ function PaymentMethodControl({ code, paymentStatus, orderStatus, className }: P
             const updated = await mutation.update({ payment_method: choice, expected_payment_method: baseline });
             if (!alive.current) return;
             setOpen(false);
+            onUpdated?.(updated.payment_method);
             toast({ variant: 'success', title: `Đã đổi sang ${label(updated.payment_method).toLocaleLowerCase('vi-VN')}`, description: `Đơn ${code}. Trạng thái thanh toán được giữ nguyên.` });
         } catch (cause) {
             if (!alive.current) return;
@@ -64,7 +86,7 @@ function PaymentMethodControl({ code, paymentStatus, orderStatus, className }: P
             if (status === 409 || [401, 403, 404].includes(status ?? 0)) {
                 setTouched(false);
                 setStep('choose');
-                if (status !== 409) setOpen(false);
+                if (status !== 409 || inlineReceipt) setOpen(false);
                 setRefreshing(true);
                 const current = await query.refetch();
                 if (!alive.current) return;
@@ -81,6 +103,30 @@ function PaymentMethodControl({ code, paymentStatus, orderStatus, className }: P
                 setError('Chưa lưu được phương thức. Kiểm tra kết nối và thử lại.');
             }
         }
+    }
+
+    if (inlineReceipt) {
+        if (!open && query.data.payment_method === 'CASH') return null;
+        return (
+            <div className={cn('min-w-0 space-y-2', className)}>
+                {open ? (
+                    <div className="space-y-3 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+                        <p>Đổi phương thức của đơn thành <strong>Thanh toán khi nhận hàng</strong>. Trạng thái thanh toán giữ nguyên.</p>
+                        <div className="flex flex-wrap gap-2">
+                            <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={busy} onClick={() => { restoreInlineFocus.current = true; setOpen(false); }}>Hủy đổi phương thức</Button>
+                            <Button ref={inlineConfirm} type="button" size="sm" className="min-h-11" disabled={busy || !changed || query.isFetching} onClick={() => void save()}>
+                                {busy ? 'Đang lưu…' : 'Xác nhận cập nhật'}
+                            </Button>
+                        </div>
+                    </div>
+                ) : (
+                    <Button ref={trigger} type="button" variant="outline" size="sm" disabled={query.isFetching || busy} className="min-h-11 max-w-full whitespace-normal text-left" onClick={startEdit}>
+                        Đổi sang thanh toán khi nhận hàng
+                    </Button>
+                )}
+                {error && <p role="alert" className="text-sm leading-6 text-rose-800">{error}</p>}
+            </div>
+        );
     }
 
     return (
