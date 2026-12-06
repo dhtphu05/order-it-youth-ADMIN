@@ -203,6 +203,44 @@ describe("shared order detail content", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["IN_TRANSIT", "Đang giao", undefined],
+    ["DELIVERED", "Đã giao", "2026-12-03T10:30:00+07:00"],
+  ])("shows %s as the current step while retaining the paid badge", (status, label, deliveredAt) => {
+    const order: OrderListItem = {
+      ...baseOrder,
+      order_status: "PAID",
+      payment_status: "SUCCESS",
+      shipment: { status, delivered_at: deliveredAt, pickup_eta: "2026-12-03T09:30:00+07:00" },
+    };
+    const { container } = render(<AdminOrderDetailContent {...props} order={order} />);
+    expect(container.querySelector(`[data-status="${status}"]`)).toHaveTextContent(label);
+    expect(container.querySelector('[data-status="SUCCESS"]')).toHaveTextContent("Đã thanh toán");
+
+    const progress = screen.getByRole("list", { name: "Tiến trình đơn hàng" });
+    const current = within(progress).getByText(label).closest("li");
+    expect(current).toHaveAttribute("aria-current", "step");
+    if (deliveredAt) expect(current?.querySelector("time")).toHaveAttribute("datetime", deliveredAt);
+    else expect(current?.querySelector("time")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["CANCELLED", "Đã hủy", null],
+    ["FULFILLED", "Hoàn tất", null],
+    ["CANCELLED", "Đã xóa", "2026-12-03T10:30:00+07:00"],
+  ] as const)("preserves the terminal %s badge when a shipment also exists", (status, label, deletedAt) => {
+    const { container } = render(
+      <AdminOrderDetailContent {...props} order={{
+        ...baseOrder,
+        order_status: status,
+        deleted_at: deletedAt,
+        shipment: { status: "IN_TRANSIT" },
+      }} />,
+    );
+    expect(container.querySelector(`[data-status="${status}"]`)).toHaveTextContent(label);
+    expect(screen.queryByText("Đang giao")).not.toBeInTheDocument();
+  });
+
   it("shows only recorded progress dates and the current state without inventing history", () => {
     render(
       <AdminOrderDetailContent

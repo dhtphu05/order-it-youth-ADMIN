@@ -8,6 +8,7 @@ import type {
 } from "@/lib/api/generated/models";
 import { AdminOrdersControllerListPaymentStatus as PaymentStatusEnum } from "@/lib/api/generated/models/adminOrdersControllerListPaymentStatus";
 import type { AdminOrder } from "@/src/lib/hooks/useAdminOrders";
+import { ORDER_STATUS_LABELS } from "@/src/lib/utils/admin-ux";
 
 export const FULFILLMENT_LABELS: Record<OrderResponseDtoFulfillmentType, string> = {
   DELIVERY: "Giao cho khách",
@@ -51,6 +52,23 @@ export type OrderListItem = AdminOrder & {
   shipperName?: string;
   shipper_name?: string;
 };
+
+export function getAdminOrderStatus(order: Pick<OrderListItem, "deleted_at" | "order_status" | "shipment">) {
+  const { deleted_at, order_status, shipment } = order;
+  if (!deleted_at && order_status !== "CANCELLED" && order_status !== "FULFILLED") {
+    if (shipment?.status === "IN_TRANSIT") {
+      return { status: "IN_TRANSIT", kind: "shipment", label: "Đang giao" } as const;
+    }
+    if (shipment?.status === "DELIVERED") {
+      return { status: "DELIVERED", kind: "shipment", label: "Đã giao" } as const;
+    }
+  }
+  return {
+    status: order_status,
+    kind: "order",
+    label: deleted_at ? "Đã xóa" : ORDER_STATUS_LABELS[order_status],
+  } as const;
+}
 
 type OrderItem = OrderResponseDto["items"][number];
 

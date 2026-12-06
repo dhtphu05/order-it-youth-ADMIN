@@ -37,6 +37,7 @@ import {
   PAYMENT_METHOD_LABELS,
   formatCurrency,
   formatDateTime,
+  getAdminOrderStatus,
   getItemTitle,
   getReferralCode,
   getTeamName,
@@ -57,7 +58,8 @@ type Props = {
 };
 type OrderStatus = OrderListItem["order_status"];
 type ProgressEvent = {
-  status: OrderStatus;
+  status: ReturnType<typeof getAdminOrderStatus>["status"];
+  label: string;
   timestamp?: string;
   current: boolean;
 };
@@ -91,12 +93,22 @@ function recordedProgress(order: OrderListItem): ProgressEvent[] {
         typeof event.timestamp === "string" && !Number.isNaN(Date.parse(event.timestamp)),
     )
     .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-  const currentIndex = recorded.findIndex((event) => event.status === order.order_status);
+  const display = getAdminOrderStatus(order);
+  const currentIndex = recorded.findIndex((event) => event.status === display.status);
   const events: ProgressEvent[] = recorded.map((event, index) => ({
     ...event,
+    label: ORDER_STATUS_LABELS[event.status],
     current: index === currentIndex,
   }));
-  if (currentIndex === -1) events.push({ status: order.order_status, current: true });
+  if (currentIndex === -1) {
+    const deliveredAt = display.status === "DELIVERED" ? order.shipment?.delivered_at : undefined;
+    events.push({
+      status: display.status,
+      label: display.kind === "shipment" ? display.label : ORDER_STATUS_LABELS[display.status],
+      timestamp: deliveredAt && !Number.isNaN(Date.parse(deliveredAt)) ? deliveredAt : undefined,
+      current: true,
+    });
+  }
   return events;
 }
 
@@ -113,7 +125,7 @@ function Progress({ order }: { order: OrderListItem }) {
             ? "text-rose-600"
             : cancelled
               ? "text-muted-foreground"
-              : event.current && event.status !== "FULFILLED"
+              : event.current && event.status !== "FULFILLED" && event.status !== "DELIVERED"
                 ? "text-primary"
                 : "text-emerald-600";
           return (
@@ -136,7 +148,7 @@ function Progress({ order }: { order: OrderListItem }) {
                 <p
                   className={`text-sm ${event.current ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}
                 >
-                  {ORDER_STATUS_LABELS[event.status]}
+                  {event.label}
                 </p>
                 {event.timestamp ? (
                   <time
@@ -254,11 +266,7 @@ export function AdminOrderDetailContent({
     <div className="min-w-0 space-y-4" aria-busy={busy || loading}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="break-all text-2xl font-bold tracking-tight text-primary">{order.code}</p>
-        <StatusBadge
-          status={order.order_status}
-          kind="order"
-          label={order.deleted_at ? "Đã xóa" : ORDER_STATUS_LABELS[order.order_status]}
-        />
+        <StatusBadge {...getAdminOrderStatus(order)} />
       </div>
       {order.deleted_at && (
         <p className="break-words text-sm text-muted-foreground">

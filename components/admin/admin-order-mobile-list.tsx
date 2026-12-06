@@ -7,6 +7,7 @@ import { getFulfillmentLabel } from "@/src/lib/order-payment-copy";
 import { Button } from "@/components/ui/button";
 import {
   formatCurrency,
+  getAdminOrderStatus,
   getAssigneeName,
   getTeamName,
   type OrderListItem,
@@ -74,7 +75,7 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                 <div>
                   <dt className="mb-1 text-xs text-slate-500">Đơn hàng</dt>
                   <dd>
-                    <StatusBadge status={order.order_status} kind="order" label={order.deleted_at ? "Đã xóa" : undefined} />
+                    <StatusBadge {...getAdminOrderStatus(order)} />
                   </dd>
                 </div>
                 <div>

@@ -3,6 +3,7 @@
 import {
   PAYMENT_STATUS_OPTIONS,
   getOrderId,
+  getAdminOrderStatus,
   formatCurrency,
   getErrorMessage,
   getAssigneeName,
@@ -604,9 +605,7 @@ export function AdminOrders() {
                       </td>
                       <td>
                         <StatusBadge
-                          status={order.order_status}
-                          kind="order"
-                          label={order.deleted_at ? "Đã xóa" : undefined}
+                          {...getAdminOrderStatus(order)}
                           className="text-[11px]"
                         />
                       </td>
