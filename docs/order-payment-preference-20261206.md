@@ -30,6 +30,18 @@ Sáu GET API nhận `paymentMethod?: CASH | TRANSFER`: `/api/team/orders`, `/api
 
 Kiểm tra bổ sung sau khi gộp cập nhật tiến trình giao hàng trên main: 757 test FE, 662 test BE và 9 HTTP e2e đạt; FE coverage dòng 92,39%, nhánh 86,08%. Hai test kho có điều kiện DB được skip do chưa cấu hình TEAM_WAREHOUSE_TEST_DATABASE_URL. Trong đó 103 test BE mới kiểm tra DTO, phạm vi/truy vấn, count/phân trang và HTTP validation/auth trên sáu route. Kiểm tra browser bằng ba đơn mẫu trong bộ nhớ cho thấy CASH trả một đơn, TRANSFER trả hai đơn (có MANUAL_TRANSFER); mobile 390px ở admin và Tôi phụ trách không tràn ngang. Typecheck, build và Orval đạt; không có migration hoặc thay dependency.
 
+## Tổng số đơn và tổng tiền theo bộ lọc
+
+Cả sáu danh sách trả thêm `totalAmountVnd: number | null` bên cạnh `total`. Tổng giá trị lấy từ `orders.grand_total_vnd` của toàn bộ kết quả phù hợp với phạm vi quyền, phương thức, trạng thái, từ khóa và các bộ lọc hiện có; không giới hạn vào trang đang xem. Đây là giá trị đơn, bao gồm đơn chưa thanh toán khi bộ lọc cho phép, không phải số tiền đã thu.
+
+Count và sum dùng aggregate trong DB; dữ liệu trang và tổng đọc cùng snapshot RepeatableRead. Các quan hệ shipment và warehouse liên kết đơn là 1:1, tránh cộng trùng. Kết quả rỗng trả 0; hàng kho lịch sử chưa có đơn liên kết trả null thay vì hiển thị tổng tiền thiếu như một tổng đầy đủ. Không đổi giao dịch, kho hay doanh số.
+
+Component `OrderListSummary` dùng chung đặt dưới bộ lọc, trước danh sách: hai chỉ số rõ ràng, tông cam và Be Vietnam hiện có, co giãn theo desktop/mobile. Khi tải, refresh hoặc có placeholder của bộ lọc cũ, ẩn số cũ và báo đang cập nhật. Lỗi không hiển thị số cũ; dữ liệu thiếu không tự đổi thành 0. API cũ chưa có trường tiền được thể hiện là chưa có tổng tiền.
+
+Kiểm tra: 781 test FE đạt, coverage dòng 92,40% / nhánh 86,34%; 689 test BE và 9 HTTP e2e đạt, 2 test kho DB được skip theo cấu hình hiện có. Orval, typecheck và build FE/BE đạt. Smoke DB trong transaction READ ONLY kiểm tra cả sáu danh sách: tổng hai nhóm phương thức khớp tổng chung, tổng không đổi theo trang, không ghi dữ liệu. Browser với 43 đơn mẫu xác minh CASH 15 đơn / 615.000đ, TRANSFER 28 đơn / 1.148.000đ; trang 2 giữ nguyên tổng. Desktop và mobile 390px hiển thị cùng bố cục, không tràn ngang.
+
+Một lượt test HTTP bộ lọc gặp lỗi không ổn định; tám lượt riêng và hai lượt full sau đều đạt. Chưa xác định nguyên nhân; assertion bổ sung response để lần lỗi sau có bằng chứng, không thêm retry hoặc giảm kiểm tra. FE audit không có advisory, BE giữ nguyên dependency/advisory hiện có. Swagger và SDK được đồng bộ; push BE trước FE, không có migration.
+
 ## Kiểm tra và phát hành
 
 - FE: 737 test đạt, coverage dòng 91,94%, nhánh 85,63%; Orval, typecheck và production build đạt.
