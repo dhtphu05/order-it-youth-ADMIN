@@ -3,8 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TeamMyWarehouseOrders } from "./warehouse-my-orders";
 
-const request = vi.hoisted(() => vi.fn());
+const { request, showToast } = vi.hoisted(() => ({ request: vi.fn(), showToast: vi.fn() }));
 vi.mock("@/lib/api/custom-instance", () => ({ customInstance: request }));
+vi.mock("@/components/ui/use-toast", () => ({ toast: showToast }));
 
 const order = {
     id: "order-1",
@@ -42,6 +43,7 @@ beforeEach(() => {
     current = { ...order };
     deliveryError = undefined;
     canEditPayment = true;
+    showToast.mockClear();
     request.mockReset().mockImplementation(async ({ url, method, data }) => {
         if (url.endsWith("/access")) return { teams: [{ id: "team-1", name: "Đội A", canManage: false }] };
         if (url.endsWith("/mine")) return { data: [current], total: 1, totalAmountVnd: 90000 };
@@ -69,6 +71,10 @@ beforeEach(() => {
             current = { ...current, phase: "DELIVERED", deliveryStatus: "DELIVERED", canDeliver: false, canReportDeliveryFailure: false };
             return { ok: true };
         }
+        if (url.endsWith("/confirm-payment")) {
+            current = { ...current, paymentStatus: "SUCCESS", canConfirmPayment: false };
+            return { ok: true };
+        }
         throw new Error(`Unexpected request: ${url}`);
     });
 });
@@ -92,11 +98,27 @@ describe("TNV warehouse delivery", () => {
         expect(within(screen.getByRole("dialog", { name: "ORD-001" })).getByText("Nhận đủ hàng từ trưởng nhóm trước khi giao cho khách.")).toBeVisible();
     });
 
+    it("shows a success toast once after confirming receipt of payment", async () => {
+        renderOrders();
+        fireEvent.click(await screen.findByRole("button", { name: "Xác nhận thanh toán ORD-001" }));
+        const payment = within(screen.getByRole("dialog", { name: "Xác nhận thanh toán" }));
+        expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+        expect(showToast).not.toHaveBeenCalled();
+        fireEvent.click(payment.getByRole("button", { name: "Xác nhận đã thanh toán" }));
+
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+            variant: "success", title: "Đã xác nhận thanh toán", description: "Đơn ORD-001",
+        })));
+        expect(showToast).toHaveBeenCalledTimes(1);
+        expect(await screen.findByText("Đã thanh toán")).toBeVisible();
+    });
+
     it("requires a reason, keeps it on an error, and retries delivery with the latest attempt", async () => {
         deliveryError = new Error("Offline");
         renderOrders();
         fireEvent.click(await screen.findByRole("button", { name: "Báo giao thất bại ORD-001" }));
         const report = within(screen.getByRole("dialog", { name: "Báo giao thất bại" }));
+        expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
         const confirm = report.getByRole("button", { name: "Xác nhận giao thất bại" });
         expect(confirm).toBeDisabled();
         const reason = report.getByRole("textbox", { name: "Lý do giao thất bại" });
@@ -104,6 +126,7 @@ describe("TNV warehouse delivery", () => {
         fireEvent.click(confirm);
         expect(await report.findByRole("alert")).toHaveTextContent("Chưa lưu được thay đổi");
         expect(reason).toHaveValue("  Khách hẹn giao lại ngày mai  ");
+        expect(showToast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "success" }));
 
         deliveryError = undefined;
         fireEvent.click(confirm);
@@ -114,6 +137,9 @@ describe("TNV warehouse delivery", () => {
             url: "/api/team/warehouse/orders/order-1/delivery-failed", method: "POST", params: { teamId: "team-1" },
             data: { reason: "Khách hẹn giao lại ngày mai", expectedDeliveryAttempts: 2 },
         }));
+        expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+            variant: "success", title: "Đã ghi nhận giao thất bại", description: "Đơn ORD-001",
+        }));
 
         fireEvent.click(screen.getByRole("button", { name: "Giao lại ORD-001" }));
         fireEvent.click(within(screen.getByRole("dialog", { name: "Giao lại" })).getByRole("button", { name: "Xác nhận giao lại" }));
@@ -121,6 +147,9 @@ describe("TNV warehouse delivery", () => {
         expect(request).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/orders/order-1/retry-delivery", method: "POST", params: { teamId: "team-1" },
             data: { expectedDeliveryAttempts: 3 },
+        }));
+        expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+            variant: "success", title: "Đơn đã sẵn sàng giao lại", description: "Đơn ORD-001",
         }));
         expect(request.mock.calls.some(([config]) => config.url.endsWith("/confirm-payment"))).toBe(false);
     });
@@ -158,6 +187,9 @@ describe("TNV warehouse delivery", () => {
         expect(request).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/orders/order-1/delivered", method: "POST", params: { teamId: "team-1" },
             data: { expectedDeliveryAttempts: 2 },
+        }));
+        expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+            variant: "success", title: "Đã giao khách thành công", description: "Đơn ORD-001",
         }));
         expect(request.mock.calls.some(([config]) => config.url.endsWith("/confirm-payment"))).toBe(false);
     });

@@ -146,12 +146,13 @@ export function useWarehouseTrigger() {
     return { returnFocus, remember };
 }
 
-export function WarehouseDialog({ title, description, onClose, busy, widescreen, returnFocus, children }: {
+export function WarehouseDialog({ title, description, onClose, busy, widescreen, confirmation, returnFocus, children }: {
     title: string;
     description: string;
     onClose: () => void;
     busy?: boolean;
     widescreen?: boolean;
+    confirmation?: boolean;
     returnFocus?: RefObject<HTMLElement | null>;
     children: ReactNode;
 }) {
@@ -161,6 +162,7 @@ export function WarehouseDialog({ title, description, onClose, busy, widescreen,
                 className={cn(
                     "left-0 top-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col rounded-none pt-7 sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl",
                     widescreen && "sm:max-w-4xl",
+                    confirmation && "max-sm:bottom-0 max-sm:top-auto max-sm:h-auto max-sm:max-h-[calc(100dvh-1rem)] max-sm:rounded-t-3xl max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]",
                 )}
                 onCloseAutoFocus={event => {
                     if (!returnFocus?.current?.isConnected) return;

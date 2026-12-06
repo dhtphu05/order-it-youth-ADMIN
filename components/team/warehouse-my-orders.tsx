@@ -4,6 +4,7 @@ import { ArrowRight, CircleAlert, CircleCheck, CreditCard, RotateCcw, ShoppingBa
 import { isAxiosError } from "axios";
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/use-toast";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
 import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
@@ -88,7 +89,6 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
     const [query, setQuery] = useState(initialSearch);
     const [paymentMethod, setPaymentMethod] = useState("");
     const [active, setActive] = useState<OrderAction | null>(null);
-    const [message, setMessage] = useState("");
     const q = useDeferredValue(query.trim());
     const trigger = useWarehouseTrigger();
     const orders = useTeamWarehouseQuery<WarehousePage<WarehouseOrder>>("mine", { teamId, page, limit: pageSize, focus, q: q || undefined, paymentMethod: paymentMethod || undefined }, true);
@@ -129,7 +129,6 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                 </div>
             </div>
             <OrderListSummary data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
-            <p role="status" aria-live="polite" className={cn("text-sm font-medium text-emerald-800", !message && "sr-only")}>{message}</p>
             {orders.isPending && <WarehouseMessage busy>Đang tải đơn hàng…</WarehouseMessage>}
             {orders.isError && <WarehouseMessage onRetry={() => void orders.refetch()}>Chưa tải được danh sách đơn.</WarehouseMessage>}
             {orders.isSuccess && !orders.data.data.length && <WarehouseMessage>Không có đơn phù hợp.</WarehouseMessage>}
@@ -184,17 +183,20 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                 returnFocus={trigger.returnFocus}
                 refetchOrderList={() => orders.refetch()}
                 onClose={() => setActive(null)}
-                onSuccess={result => { setActive(null); setMessage(result); }}
+                onSuccess={title => {
+                    setActive(null);
+                    toast({ variant: "success", title, description: `Đơn ${active.order.code}` });
+                }}
             />}
         </section>
     );
 }
 
 const actionText = {
-    deliver: { title: "Xác nhận đã giao khách", submit: "Xác nhận đã giao" },
-    pay: { title: "Xác nhận thanh toán", submit: "Xác nhận đã thanh toán" },
-    fail: { title: "Báo giao thất bại", submit: "Xác nhận giao thất bại" },
-    retry: { title: "Giao lại", submit: "Xác nhận giao lại" },
+    deliver: { title: "Xác nhận đã giao khách", submit: "Xác nhận đã giao", success: "Đã giao khách thành công" },
+    pay: { title: "Xác nhận thanh toán", submit: "Xác nhận đã thanh toán", success: "Đã xác nhận thanh toán" },
+    fail: { title: "Báo giao thất bại", submit: "Xác nhận giao thất bại", success: "Đã ghi nhận giao thất bại" },
+    retry: { title: "Giao lại", submit: "Xác nhận giao lại", success: "Đơn đã sẵn sàng giao lại" },
 };
 
 function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose, onSuccess }: {
@@ -203,7 +205,7 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
     returnFocus: ReturnType<typeof useWarehouseTrigger>["returnFocus"];
     refetchOrderList: () => Promise<unknown>;
     onClose: () => void;
-    onSuccess: (message: string) => void;
+    onSuccess: (title: string) => void;
 }) {
     const { order, kind } = active;
     const [method, setMethod] = useState<"CASH" | "MANUAL_TRANSFER">("MANUAL_TRANSFER");
@@ -244,6 +246,8 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
         );
     }
 
+    const copy = actionText[kind];
+
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (writing.current || stale || editingPreference || (kind === "fail" && !reason.trim())) return;
@@ -259,14 +263,12 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
                         ...(note.trim() ? { note: note.trim() } : {}),
                     },
                 });
-                onSuccess(`Đã xác nhận thanh toán cho đơn ${order.code}.`);
-            } else if (kind !== "detail") {
+            } else {
                 const action = kind === "fail" ? "delivery-failed" : kind === "retry" ? "retry-delivery" : "delivered";
                 const data = { expectedDeliveryAttempts: order.deliveryAttempts ?? 0, ...(kind === "fail" && { reason: reason.trim() }) };
                 await mutation.mutateAsync({ path: `orders/${encodeURIComponent(order.id)}/${action}`, teamId, data });
-                const message = kind === "fail" ? "Đã báo giao thất bại cho đơn" : kind === "retry" ? "Đơn sẵn sàng giao lại" : "Đã ghi nhận giao khách cho đơn";
-                onSuccess(`${message} ${order.code}.`);
             }
+            onSuccess(copy.success);
         } catch (error) {
             if (!paying && isAxiosError(error) && error.response?.status === 409) {
                 setStale(true);
@@ -279,7 +281,8 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
 
     return (
         <WarehouseDialog
-            title={actionText[kind].title}
+            confirmation
+            title={copy.title}
             description={`${order.code} · ${order.customerName}`}
             onClose={onClose}
             returnFocus={returnFocus}
@@ -344,7 +347,7 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
                 <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
                     <Button type="button" variant="ghost" className="min-h-11" disabled={mutation.isPending || editingPreference} onClick={onClose}>Quay lại</Button>
                     <Button ref={deliveryConfirm} type="submit" className="min-h-11" disabled={mutation.isPending || stale || editingPreference || (kind === "fail" && !reason.trim())}>
-                        {mutation.isPending ? "Đang lưu…" : actionText[kind].submit}
+                        {mutation.isPending ? "Đang lưu…" : copy.submit}
                     </Button>
                 </div>
             </form>
