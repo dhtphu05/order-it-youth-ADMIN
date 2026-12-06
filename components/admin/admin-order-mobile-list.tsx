@@ -2,13 +2,13 @@
 
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
+import { AdminOrderDeliveryStatus } from "./admin-order-delivery-status";
 import { OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { getFulfillmentLabel } from "@/src/lib/order-payment-copy";
 import { Button } from "@/components/ui/button";
 import {
   formatCurrency,
-  getAdminOrderStatus,
   getAssigneeName,
   getTeamName,
   type OrderListItem,
@@ -88,7 +88,7 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                 <div className="min-w-0">
                   <dt className="mb-1 text-xs text-slate-500">Giao khách</dt>
                   <dd>
-                    <StatusBadge {...getAdminOrderStatus(order)} />
+                    <AdminOrderDeliveryStatus order={order} />
                   </dd>
                 </div>
               </dl>

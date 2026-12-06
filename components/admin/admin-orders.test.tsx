@@ -68,6 +68,7 @@ function makeOrder(): OrderListItem {
     seller_name_snapshot: state.publicSale ? "TNV A" : null,
     seller_team_name_snapshot: state.publicSale ? "Đội A lúc bán" : null,
     delivery_attempts: 1,
+    delivery_failed_reason: state.deliveryStatus === "FAILED" ? "Khách hẹn lại chiều mai" : undefined,
     delivery_status: state.deliveryStatus,
     legacy_delivery_blocked: state.legacyDeliveryBlocked,
     warehouse_phase: state.warehousePhase,
@@ -791,6 +792,15 @@ describe("orders master-detail workspace", () => {
     expect(inspector).not.toBeInTheDocument();
     expect(firstRow).not.toHaveAttribute("aria-current");
     expect(firstRow).toHaveFocus();
+  });
+
+  it("shows the failure reason and attempt count on desktop and mobile orders", () => {
+    state.status = "DELIVERY_FAILED";
+    state.deliveryStatus = "FAILED";
+    state.warehousePhase = "AT_VOLUNTEER";
+    render(<AdminOrders />);
+    expect(screen.getAllByText("Khách hẹn lại chiều mai")).toHaveLength(2);
+    expect(screen.getAllByText("1 lần giao thất bại")).toHaveLength(2);
   });
 
   it("synchronizes global navigation searches and only valid payment filters", async () => {

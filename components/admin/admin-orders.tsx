@@ -4,7 +4,6 @@ import {
   PAYMENT_STATUS_OPTIONS,
   canRunAdminOrderAction,
   getOrderId,
-  getAdminOrderStatus,
   formatCurrency,
   getErrorMessage,
   getAssigneeName,
@@ -24,6 +23,7 @@ import { AdminOrderMobileList } from "./admin-order-mobile-list";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderPaymentMethodBadge } from "@/components/orders/cash-order-badge";
+import { AdminOrderDeliveryStatus } from "./admin-order-delivery-status";
 import { OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderListSummary } from "@/components/orders/order-list-summary";
@@ -633,10 +633,7 @@ export function AdminOrders() {
                       </td>
                       <td><OrderWarehouseBadge phase={order.warehouse_phase} /></td>
                       <td>
-                        <StatusBadge
-                          {...getAdminOrderStatus(order)}
-                          className="text-[11px]"
-                        />
+                        <AdminOrderDeliveryStatus order={order} className="text-[11px]" />
                       </td>
                       <td className="table-money whitespace-nowrap">
                         {formatCurrency(order.grand_total_vnd)}
