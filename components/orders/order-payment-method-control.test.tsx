@@ -26,7 +26,7 @@ async function open() {
 }
 async function chooseCash() {
     const d = await open();
-    fireEvent.click(d.getByRole('radio', { name: 'Thanh toán khi nhận hàng', exact: true }));
+    fireEvent.click(d.getByRole('radio', { name: 'Thanh toán khi nhận hàng' }));
     fireEvent.click(d.getByRole('button', { name: 'Tiếp tục' }));
     return dialog();
 }
@@ -46,7 +46,7 @@ describe('order payment method control', () => {
         const d = await chooseCash();
         expect(d.getByText('Thao tác này chỉ sửa nhãn phương thức thanh toán.')).toBeVisible();
         expect(d.getByText('Khách có thể thanh toán tiền mặt hoặc chuyển khoản khi nhận hàng.')).toBeVisible();
-        expect(d.queryByRole('radio', { name: 'Tiền mặt', exact: true })).not.toBeInTheDocument();
+        expect(d.queryByRole('radio', { name: 'Tiền mặt' })).not.toBeInTheDocument();
         expect(patches()).toHaveLength(0);
         fireEvent.click(d.getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -56,7 +56,7 @@ describe('order payment method control', () => {
     it('can change a cash order back to transfer with its current expected value', async () => {
         method = 'CASH'; setup({ method: 'CASH', paymentStatus: 'PENDING', orderStatus: 'CREATED' });
         const d = await open();
-        fireEvent.click(d.getByRole('radio', { name: 'Chuyển khoản', exact: true }));
+        fireEvent.click(d.getByRole('radio', { name: 'Chuyển khoản' }));
         fireEvent.click(d.getByRole('button', { name: 'Tiếp tục' }));
         fireEvent.click(dialog().getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(patches()).toHaveLength(1));
@@ -65,7 +65,7 @@ describe('order payment method control', () => {
     it('does not normalize a manual transfer merely by opening the editor', async () => {
         method = 'MANUAL_TRANSFER'; setup({ method: 'MANUAL_TRANSFER' });
         const d = await open();
-        expect(d.getByRole('radio', { name: 'Chuyển khoản', exact: true })).toBeChecked();
+        expect(d.getByRole('radio', { name: 'Chuyển khoản' })).toBeChecked();
         expect(d.getByText('Thanh toán trước khi nhận hàng')).toBeVisible();
         expect(d.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
         fireEvent.click(d.getByRole('button', { name: 'Hủy' }));
@@ -74,7 +74,7 @@ describe('order payment method control', () => {
     it('allows explicitly reselecting transfer for a manual-transfer label', async () => {
         method = 'MANUAL_TRANSFER'; setup({ method: 'MANUAL_TRANSFER' });
         const d = await open();
-        fireEvent.click(d.getByRole('radio', { name: 'Chuyển khoản', exact: true }));
+        fireEvent.click(d.getByRole('radio', { name: 'Chuyển khoản' }));
         fireEvent.click(d.getByRole('button', { name: 'Tiếp tục' }));
         fireEvent.click(dialog().getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(patches()).toHaveLength(1));
@@ -137,7 +137,7 @@ describe('order payment method control', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('được cập nhật ở nơi khác');
         expect(dialog().getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
         expect(patches()).toHaveLength(1);
-        fireEvent.click(dialog().getByRole('radio', { name: 'Thanh toán khi nhận hàng', exact: true }));
+        fireEvent.click(dialog().getByRole('radio', { name: 'Thanh toán khi nhận hàng' }));
         fireEvent.click(dialog().getByRole('button', { name: 'Tiếp tục' }));
         fireEvent.click(dialog().getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(patches()).toHaveLength(2));
@@ -165,7 +165,7 @@ describe('order payment method control', () => {
         expect(patches()).toHaveLength(1);
         const fresh = await open();
         expect(fresh.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
-        fireEvent.click(fresh.getByRole('radio', { name: 'Thanh toán khi nhận hàng', exact: true }));
+        fireEvent.click(fresh.getByRole('radio', { name: 'Thanh toán khi nhận hàng' }));
         fireEvent.click(fresh.getByRole('button', { name: 'Tiếp tục' }));
         fireEvent.click(dialog().getByRole('button', { name: 'Xác nhận cập nhật' }));
         await waitFor(() => expect(patches()).toHaveLength(2));
