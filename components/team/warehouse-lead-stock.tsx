@@ -21,30 +21,46 @@ export function TeamStockOverview({ lines, onOpenRecovery }: { lines: WarehouseS
 
     const metrics = [
         { id: "atLeader", label: "Đang giữ cho đơn", icon: Package, tone: "text-primary" },
-        { id: "available", label: "Hàng dư dùng được", icon: PackageOpen, tone: "text-emerald-700" },
-        { id: "atVolunteer", label: "TNV đang giữ", icon: UsersRound, tone: "text-sky-800" },
-        { id: "pendingRecovery", label: "Chờ thu hồi", icon: Undo2, tone: "text-amber-800" },
+        { id: "available", label: "Hàng dư dùng được", icon: PackageOpen, tone: "text-emerald-700 dark:text-emerald-300" },
+        { id: "atVolunteer", label: "TNV đang giữ", icon: UsersRound, tone: "text-sky-800 dark:text-sky-300" },
+        { id: "pendingRecovery", label: "Chờ thu hồi", icon: Undo2, tone: "text-amber-800 dark:text-amber-300" },
     ] as const;
 
+    const row = "grid min-h-12 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-2 px-4 py-2 text-left sm:px-5";
+
     return (
-        <section aria-label="Số món đội đang giữ" className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+        <ul aria-label="Số món đội đang giữ" className="divide-y divide-border">
             {metrics.map(({ id, label, icon: Icon, tone }) => {
-                const count = totals[id];
+                const count = totals[id].toLocaleString("vi-VN");
                 const content = (
                     <>
-                        <div className={cn("flex min-w-0 items-start gap-2 text-xs font-semibold sm:text-sm", tone)}>
+                        <span className={cn("flex min-w-0 items-center gap-2 text-sm font-medium", tone)}>
                             <Icon className="size-4 shrink-0" aria-hidden="true" />
                             <span className="min-w-0 break-words">{label}</span>
-                        </div>
-                        <p className="mt-2 font-semibold tabular-nums"><span className="text-xl sm:text-2xl">{count.toLocaleString("vi-VN")}</span><span className="ml-1 text-xs font-medium text-muted-foreground">món</span></p>
+                        </span>
+                        <span className="shrink-0 text-sm font-semibold tabular-nums">
+                            {count} <span className="text-xs font-normal text-muted-foreground">món</span>
+                        </span>
                     </>
                 );
 
-                return id === "pendingRecovery" ? (
-                    <button className={cn(warehousePanel, "flex min-h-24 flex-col items-start px-3 py-3 text-left hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:px-4")} key={id} onClick={onOpenRecovery}>{content}</button>
-                ) : <div className={cn(warehousePanel, "min-h-24 px-3 py-3 sm:px-4")} key={id}>{content}</div>;
+                return (
+                    <li key={id}>
+                        {id === "pendingRecovery" ? (
+                            <button
+                                type="button"
+                                aria-label={`${label} ${count} món`}
+                                className={cn(row, "hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")}
+                                onClick={onOpenRecovery}
+                            >
+                                {content}
+                                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            </button>
+                        ) : <div className={row}>{content}</div>}
+                    </li>
+                );
             })}
-        </section>
+        </ul>
     );
 }
 

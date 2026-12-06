@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TeamMyWarehouseOrders } from "./warehouse-my-orders";
 import { TeamWarehouse } from "./warehouse-team";
@@ -37,6 +38,13 @@ function renderWorkspace(children: React.ReactNode) {
     return render(<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>);
 }
 
+async function openTracking(scope: "all" | "recovery" = "all") {
+    await userEvent.click(await screen.findByRole("tab", { name: "Theo dõi" }));
+    if (scope === "recovery") {
+        fireEvent.change(screen.getByRole("combobox", { name: "Phạm vi xử lý" }), { target: { value: scope } });
+    }
+}
+
 beforeEach(() => {
     network.mockReset();
     network.mockImplementation(({ url, method }) => {
@@ -57,6 +65,47 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("team custody workspace", () => {
+    it("shows three warehouse work areas and opens the recovery scope from the stock shortcut", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/stock")
+            ? Promise.resolve({ data: [{
+                variantId: item.variantId, name: item.name, sku: item.sku,
+                atLeader: 2, available: 0, atVolunteer: 0, pendingRecovery: 1, damaged: 0,
+            }] })
+            : respond(config));
+        renderWorkspace(<TeamWarehouse />);
+        const tabs = within(await screen.findByRole("tablist"));
+        expect(tabs.getAllByRole("tab")).toHaveLength(3);
+        expect(tabs.getByRole("tab", { name: "Chuẩn bị" })).toBeVisible();
+        expect(tabs.getByRole("tab", { name: "Bàn giao" })).toHaveAttribute("aria-selected", "true");
+        const tracking = tabs.getByRole("tab", { name: "Theo dõi" });
+        expect(tracking).toHaveAttribute("aria-selected", "false");
+        expect(await within(screen.getByRole("tabpanel")).findByText("Tồn theo món")).toBeVisible();
+
+        const stock = within(await screen.findByRole("list", { name: "Số món đội đang giữ" }));
+        fireEvent.click(stock.getByRole("button", { name: "Chờ thu hồi 1 món" }));
+        expect(tracking).toHaveAttribute("aria-selected", "true");
+        const scope = screen.getByRole("combobox", { name: "Phạm vi xử lý" });
+        expect(scope).toHaveValue("recovery");
+        expect(within(scope).getByRole("option", { name: "Chờ thu hồi" })).toHaveValue("recovery");
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders",
+            params: expect.objectContaining({ teamId: "team-1", pendingRecovery: true, page: 1 }),
+        })));
+
+        fireEvent.change(scope, { target: { value: "all" } });
+        expect(within(scope).getByRole("option", { name: "Tất cả đơn" })).toHaveValue("all");
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders",
+            params: expect.not.objectContaining({ pendingRecovery: true }),
+        })));
+
+        const keyboard = userEvent.setup();
+        await keyboard.click(tracking);
+        await keyboard.keyboard("{ArrowRight}");
+        await waitFor(() => expect(tabs.getByRole("tab", { name: "Chuẩn bị" })).toHaveFocus());
+    });
+
     it("shows my server totals across all filtered pages and updates them for receipt and transfer", async () => {
         const respond = network.getMockImplementation()!;
         network.mockImplementation(config => config.url.endsWith("/mine")
@@ -85,7 +134,7 @@ describe("team custody workspace", () => {
         expect(totals.getByText(/2\.700\.000\s*đ/)).toBeVisible();
     });
 
-    it.each(["TNV", "Thu hồi"])("uses full server totals in the lead %s queue when filtering and paging", async tab => {
+    it.each(["all", "recovery"] as const)("uses full server totals in the lead %s scope when filtering and paging", async scope => {
         const respond = network.getMockImplementation()!;
         network.mockImplementation(config => config.url.endsWith("/orders")
             ? Promise.resolve({ data: [{ ...mine, amountVnd: 10000 }], ...(config.params.paymentMethod === "CASH"
@@ -93,7 +142,7 @@ describe("team custody workspace", () => {
                 : { total: 40, totalAmountVnd: 3400000 }) })
             : respond(config));
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: tab }));
+        await openTracking(scope);
         const totals = within(await screen.findByRole("region", { name: "Tổng quan danh sách đơn" }));
         await waitFor(() => expect(totals.getByText("40")).toBeVisible());
         expect(totals.getByText(/3\.400\.000\s*đ/)).toBeVisible();
@@ -103,7 +152,7 @@ describe("team custody workspace", () => {
         expect(totals.queryByText(/10\.000\s*đ/)).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
         await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
-            url: "/api/team/warehouse/orders", params: expect.objectContaining({ page: 2, paymentMethod: "CASH", ...(tab === "Thu hồi" && { pendingRecovery: true }) }),
+            url: "/api/team/warehouse/orders", params: expect.objectContaining({ page: 2, paymentMethod: "CASH", ...(scope === "recovery" && { pendingRecovery: true }) }),
         })));
         await waitFor(() => expect(totals.getByText(/1\.800\.000\s*đ/)).toBeVisible());
     });
@@ -174,7 +223,7 @@ describe("team custody workspace", () => {
             ? Promise.resolve({ data: [mine], total: 40 })
             : respond(config));
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        await openTracking();
         await screen.findByRole("option", { name: "Minh An" });
         fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
         fireEvent.change(screen.getByRole("combobox", { name: "Lọc theo bàn giao hàng" }), { target: { value: "AT_VOLUNTEER" } });
@@ -202,7 +251,7 @@ describe("team custody workspace", () => {
 
     it("keeps pending recovery scoped when a lead filters transfer orders", async () => {
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: "Thu hồi" }));
+        await openTracking("recovery");
         await screen.findByRole("option", { name: "Minh An" });
         fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
         fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
@@ -215,12 +264,12 @@ describe("team custody workspace", () => {
 
     it("opens the preparation workspace only inside a managed team", async () => {
         renderWorkspace(<TeamWarehouse />);
-        const tab = await screen.findByRole("tab", { name: "Chuẩn bị đặt đồ" });
-        expect(await screen.findByRole("region", { name: "Số món đội đang giữ" })).toBeVisible();
-        fireEvent.click(tab);
+        const tab = await screen.findByRole("tab", { name: "Chuẩn bị" });
+        expect(await screen.findByRole("list", { name: "Số món đội đang giữ" })).toBeVisible();
+        await userEvent.click(tab);
         expect(tab).toHaveAttribute("aria-selected", "true");
         expect(within(screen.getByRole("tabpanel")).getByText("Chuẩn bị cho Đội A · team-1")).toBeVisible();
-        expect(screen.queryByRole("region", { name: "Số món đội đang giữ" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("list", { name: "Số món đội đang giữ" })).not.toBeInTheDocument();
         expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
     });
 
@@ -352,7 +401,7 @@ describe("team custody workspace", () => {
                 : respond(config));
 
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        await openTracking();
         const open = await screen.findByRole("button", { name: "Xem đơn ORD-001" });
         const row = within(open.closest("li")!);
         expect(row.getByText("Giao thất bại")).toBeVisible();
@@ -376,7 +425,7 @@ describe("team custody workspace", () => {
             : respond(config));
 
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        await openTracking();
         fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
         const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(detail.getByText("Giao thất bại")).toBeVisible();
@@ -406,7 +455,7 @@ describe("team custody workspace", () => {
         });
 
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        await openTracking();
         fireEvent.click(await screen.findByRole("button", { name: "Xem đơn ORD-001" }));
         fireEvent.click(within(screen.getByRole("dialog", { name: "ORD-001" })).getByRole("button", { name: "Báo admin khách từ chối" }));
         const report = within(screen.getByRole("dialog", { name: "Báo admin khách từ chối nhận" }));
@@ -433,7 +482,7 @@ describe("team custody workspace", () => {
 
     it("does not let a team lead collect more than was held", async () => {
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: "Thu hồi" }));
+        await openTracking("recovery");
         fireEvent.click(await screen.findByRole("button", { name: "Thu hồi ORD-001" }));
         const dialog = screen.getByRole("dialog", { name: "Kiểm đếm hàng thu hồi" });
         fireEvent.change(within(dialog).getByLabelText("Hàng tốt Trà đào"), { target: { value: "2" } });
@@ -444,7 +493,7 @@ describe("team custody workspace", () => {
 
     it("submits actual good and damaged quantities when collecting a cancelled order", async () => {
         renderWorkspace(<TeamWarehouse />);
-        fireEvent.click(await screen.findByRole("tab", { name: "Thu hồi" }));
+        await openTracking("recovery");
         fireEvent.click(await screen.findByRole("button", { name: "Thu hồi ORD-001" }));
         const dialog = screen.getByRole("dialog", { name: "Kiểm đếm hàng thu hồi" });
         fireEvent.change(within(dialog).getByLabelText("Hàng tốt Trà đào"), { target: { value: "1" } });

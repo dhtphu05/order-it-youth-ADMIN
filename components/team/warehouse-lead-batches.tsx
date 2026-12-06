@@ -12,7 +12,7 @@ import { LeadOrderRows } from "./warehouse-lead-orders";
 import { WarehouseHandoverItems } from "./warehouse-handover-items";
 import {
     useWarehouseTrigger, WarehouseDialog, warehouseField, WarehouseMessage,
-    warehousePanel, WarehousePager, warehouseTable,
+    WarehousePager, warehouseTable,
 } from "./warehouse-shared";
 
 const limit = 12;
@@ -27,20 +27,23 @@ export function LeadBatchList({ teamId, onOpen }: { teamId: string; onOpen: (bat
 
     return (
         <div className="space-y-3">
-            <ul className="grid min-w-0 gap-3 lg:grid-cols-2">
+            <ul className="min-w-0 divide-y divide-border rounded-xl border border-border">
                 {batches.data.data.map(batch => (
-                    <li key={batch.id} className={warehousePanel}>
-                        <button className="flex h-full w-full min-w-0 flex-col gap-3 rounded-2xl p-4 text-left transition-colors hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label={`Xem đợt ${batch.name}`} onClick={() => onOpen(batch)}>
+                    <li key={batch.id} className="first:rounded-t-xl last:rounded-b-xl">
+                        <button type="button" className="flex min-h-11 w-full min-w-0 flex-col gap-2 rounded-[inherit] px-3 py-3 text-left transition-colors hover:bg-muted/55 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-4" aria-label={`Xem đợt ${batch.name}`} onClick={() => onOpen(batch)}>
                             <span className="flex w-full min-w-0 items-center justify-between gap-2">
                                 <span className="min-w-0">
                                     <span className="block break-words font-bold">{batch.name}</span>
                                     <span className="mt-1 flex flex-wrap items-center gap-1 text-xs font-medium text-muted-foreground"><CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />{formatDateTime(batch.createdAt)}</span>
                                 </span>
-                                <ChevronRight className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                                <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
+                                    <span className="hidden sm:inline">Xem đợt</span>
+                                    <ChevronRight className="size-4" aria-hidden="true" />
+                                </span>
                             </span>
-                            <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
+                            <span className="flex w-full flex-wrap gap-x-3 gap-y-1 border-t border-border pt-2 text-xs leading-5 text-muted-foreground tabular-nums">
                                 <span><strong className="font-semibold text-foreground">{batch.totalOrders}</strong> đơn</span>
-                                <span><strong className="font-semibold text-foreground">{batch.atLeader}</strong> chờ giao TNV</span>
+                                <span className={cn(batch.atLeader > 0 && "font-semibold text-primary")}><strong>{batch.atLeader}</strong> chờ bàn giao</span>
                                 <span><strong className="font-semibold text-foreground">{batch.atVolunteer}</strong> TNV đang giữ</span>
                                 <span><strong className="font-semibold text-foreground">{batch.delivered}</strong> đã giao khách</span>
                             </span>
@@ -78,7 +81,7 @@ export function WarehouseBatchDetails({ teamId, batch, onClose, onOpenOrder, onA
                 <div className="min-w-0 space-y-5">
                     <BatchPickList detail={detail.data} />
                     <BatchHandover detail={detail.data} onAction={onAction} />
-                    <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div className="flex flex-wrap items-end justify-between gap-2 border-t border-border pt-4">
                         <h2 className="font-semibold">Đơn trong đợt</h2>
                         <label className="grid min-w-0 gap-1 text-sm font-medium">
                             <span className="sr-only">Lọc đơn trong đợt</span>

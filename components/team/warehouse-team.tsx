@@ -1,7 +1,8 @@
 "use client";
 
-import { ClipboardCheck, ListChecks, Package, Undo2, UsersRound } from "lucide-react";
-import { useDeferredValue, useState, type KeyboardEvent } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
+import { ClipboardCheck, ListChecks, Package, Truck } from "lucide-react";
+import { useDeferredValue, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { OrderListSummary } from "@/components/orders/order-list-summary";
 import type { WarehouseBatchSummary, WarehouseOrder, WarehousePage, WarehouseStockLine } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -17,13 +18,10 @@ import {
 } from "./warehouse-shared";
 
 const tabs = [
-    { id: "preparation", title: "Chuẩn bị đặt đồ", icon: ListChecks },
-    { id: "batches", title: "Đợt hàng", icon: ClipboardCheck },
-    { id: "volunteers", title: "TNV", icon: UsersRound },
-    { id: "recovery", title: "Thu hồi", icon: Undo2 },
+    { id: "preparation", title: "Chuẩn bị", icon: ListChecks },
+    { id: "batches", title: "Bàn giao", icon: ClipboardCheck },
+    { id: "tracking", title: "Theo dõi", icon: Truck },
 ] as const;
-
-type Tab = typeof tabs[number]["id"];
 
 export function TeamWarehouse() {
     const { access, teams, selected, setTeamId } = useSelectedWarehouseTeam(true);
@@ -46,7 +44,9 @@ export function TeamWarehouse() {
 }
 
 function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: string }) {
-    const [tab, setTab] = useState<Tab>("batches");
+    const [tab, setTab] = useState("batches");
+    const [scope, setScope] = useState("all");
+    const trackingTab = useRef<HTMLButtonElement>(null);
     const [batch, setBatch] = useState<WarehouseBatchSummary | null>(null);
     const [variantId, setVariantId] = useState<string | null>(null);
     const [order, setOrder] = useState<WarehouseOrder | null>(null);
@@ -55,7 +55,7 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
     const openDetail = useWarehouseTrigger();
     const openOrder = useWarehouseTrigger();
     const openAction = useWarehouseTrigger();
-    const stock = useTeamWarehouseQuery<{ data: WarehouseStockLine[] }>("stock", { teamId }, tab !== "preparation");
+    const stock = useTeamWarehouseQuery<{ data: WarehouseStockLine[] }>("stock", { teamId }, tab === "batches");
     const stockLine = stock.data?.data.find(line => line.variantId === variantId);
 
     const selectOrder = (value: WarehouseOrder) => { openOrder.remember(); setOrder(value); };
@@ -63,54 +63,79 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
     const selectBatch = (value: WarehouseBatchSummary) => { openDetail.remember(); setBatch(value); };
     const selectStock = (value: WarehouseStockLine) => { openDetail.remember(); setVariantId(value.variantId); };
 
-    function navigateTabs(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-        if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
-        event.preventDefault();
-        const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-        setTab(tabs[next].id);
-        document.getElementById(`warehouse-tab-${tabs[next].id}`)?.focus();
+    function openRecovery() {
+        setScope("recovery");
+        setTab("tracking");
+        trackingTab.current?.focus();
     }
 
     return (
-        <div className="space-y-4">
-            {tab !== "preparation" && stock.isPending && <WarehouseMessage busy>Đang tải số hàng đội đang giữ…</WarehouseMessage>}
-            {tab !== "preparation" && stock.isError && <WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage>}
-            {tab !== "preparation" && stock.data && <TeamStockOverview lines={stock.data.data} onOpenRecovery={() => {
-                setTab("recovery");
-                document.getElementById("warehouse-tab-recovery")?.focus();
-            }} />}
-            <div role="tablist" aria-label="Kho đội" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted/45 p-1 sm:grid-cols-4">
-                {tabs.map(({ id, title, icon: Icon }, index) => (
-                    <button
-                        key={id}
-                        id={`warehouse-tab-${id}`}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === id}
-                        aria-controls={`warehouse-panel-${id}`}
-                        tabIndex={tab === id ? 0 : -1}
-                        onClick={() => setTab(id)}
-                        onKeyDown={event => navigateTabs(event, index)}
-                        className={cn("flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-center text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:text-sm", tab === id ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:bg-card/80")}
-                    >
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />{title}
-                    </button>
-                ))}
-            </div>
-            <p role="status" aria-live="polite" className={cn("text-sm font-medium text-emerald-800", !message && "sr-only")}>{message}</p>
-            <section id={`warehouse-panel-${tab}`} aria-labelledby={`warehouse-tab-${tab}`} role="tabpanel" tabIndex={0} className="min-w-0 space-y-4">
-                {tab === "preparation" ? <OrderPreparation key={teamId} teamId={teamId} teamName={teamName} /> : tab === "batches" ? (
-                    <>
-                        <LeadBatchList teamId={teamId} onOpen={selectBatch} />
-                        {stock.data && (
-                            <section aria-labelledby="stock-table-heading" className="space-y-2 pt-2">
-                                <h2 id="stock-table-heading" className="font-semibold">Tồn theo món</h2>
-                                <TeamStockTable lines={stock.data.data} onOpen={selectStock} />
-                            </section>
-                        )}
-                    </>
-                ) : <LeadOrdersQueue key={tab} teamId={teamId} recovery={tab === "recovery"} onOpen={selectOrder} onAction={selectAction} />}
-            </section>
+        <div className="min-w-0">
+            <Tabs.Root value={tab} onValueChange={setTab}>
+                <Tabs.List aria-label="Kho đội" className="grid min-w-0 grid-cols-3 gap-1 border-b border-border sm:gap-4">
+                    {tabs.map(({ id, title, icon: Icon }) => (
+                        <Tabs.Trigger
+                            key={id}
+                            value={id}
+                            ref={id === "tracking" ? trackingTab : undefined}
+                            className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-t-lg border-b-2 border-transparent px-1.5 py-2 text-center text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary sm:gap-2 sm:px-3"
+                        >
+                            <Icon className="size-4 shrink-0" aria-hidden="true" />{title}
+                        </Tabs.Trigger>
+                    ))}
+                </Tabs.List>
+
+                <p role="status" aria-live="polite" className={cn("mt-4 rounded-xl border border-emerald-700/20 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-300", !message && "sr-only")}>{message}</p>
+
+                <Tabs.Content value="preparation" className="min-w-0 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                    <OrderPreparation key={teamId} teamId={teamId} teamName={teamName} />
+                </Tabs.Content>
+                <Tabs.Content value="batches" className="min-w-0 space-y-6 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:gap-5">
+                        <section aria-labelledby="warehouse-batches-heading" className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+                            <div className="border-b border-border px-4 py-4 sm:px-5">
+                                <h2 id="warehouse-batches-heading" className="text-base font-semibold">Đợt bàn giao</h2>
+                                <p className="mt-1 text-sm text-muted-foreground">Mở đợt để kiểm món và bàn giao cho TNV.</p>
+                            </div>
+                            <div className="p-3 sm:p-4">
+                                <LeadBatchList teamId={teamId} onOpen={selectBatch} />
+                            </div>
+                        </section>
+                        <section aria-labelledby="warehouse-stock-heading" className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+                            <div className="border-b border-border px-4 py-4 sm:px-5">
+                                <h2 id="warehouse-stock-heading" className="text-base font-semibold">Tồn kho đội</h2>
+                            </div>
+                            {stock.isPending && <div className="p-3"><WarehouseMessage busy>Đang tải tồn kho đội…</WarehouseMessage></div>}
+                            {stock.isError && <div className="p-3"><WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage></div>}
+                            {stock.data && <TeamStockOverview lines={stock.data.data} onOpenRecovery={openRecovery} />}
+                        </section>
+                    </div>
+                    {stock.data && (
+                        <section aria-labelledby="stock-table-heading" className="min-w-0 space-y-3 border-t border-border pt-5">
+                            <h2 id="stock-table-heading" className="text-base font-semibold">Tồn theo món</h2>
+                            <TeamStockTable lines={stock.data.data} onOpen={selectStock} />
+                        </section>
+                    )}
+                </Tabs.Content>
+                <Tabs.Content value="tracking" className="min-w-0 space-y-4 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                    <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div className="min-w-0">
+                            <h2 className="text-base font-semibold">{scope === "recovery" ? "Thu hồi hàng" : "Theo dõi giao hàng"}</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                {scope === "recovery" ? "Kiểm tra và ghi nhận hàng nhận lại từ TNV." : "Xem ai đang giữ hàng và tiến độ giao của từng đơn."}
+                            </p>
+                        </div>
+                        <label className="grid min-w-0 gap-1 text-sm font-medium sm:w-48">
+                            Phạm vi xử lý
+                            <select className={warehouseField} value={scope} onChange={event => setScope(event.target.value)}>
+                                <option value="all">Tất cả đơn</option>
+                                <option value="recovery">Chờ thu hồi</option>
+                            </select>
+                        </label>
+                    </div>
+                    <LeadOrdersQueue key={scope} teamId={teamId} recovery={scope === "recovery"} onOpen={selectOrder} onAction={selectAction} />
+                </Tabs.Content>
+            </Tabs.Root>
             {batch && <WarehouseBatchDetails key={batch.id} batch={batch} teamId={teamId} returnFocus={openDetail.returnFocus} onClose={() => setBatch(null)} onOpenOrder={selectOrder} onAction={selectAction} />}
             {stockLine && <StockOrdersDetails key={stockLine.variantId} line={stockLine} teamId={teamId} returnFocus={openDetail.returnFocus} onClose={() => setVariantId(null)} onOpenOrder={selectOrder} onAction={selectAction} />}
             {order && <LeadOrderDetails order={order} teamId={teamId} returnFocus={openOrder.returnFocus} onClose={() => setOrder(null)} onAction={selectAction} />}
