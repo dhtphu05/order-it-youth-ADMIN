@@ -2,6 +2,7 @@
 
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { getFulfillmentLabel } from "@/src/lib/order-payment-copy";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,7 +40,7 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
       ) : (
         <ul aria-label="Danh sách đơn hàng" className="divide-y divide-border">
           {orders.map((order) => (
-            <li key={order.code} className="space-y-4 p-5 even:bg-muted/30">
+            <li key={order.code} data-payment-method={order.payment_method} className="cash-order-card space-y-4 p-5 even:bg-muted/30">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="break-words text-xs font-medium text-slate-500">{order.code}</p>
@@ -91,6 +92,7 @@ export function AdminOrderMobileList({ orders, loading, error, onRetry, onOpen }
                     {formatCurrency(order.grand_total_vnd)}
                   </p>
                 </div>
+                {!order.deleted_at && <OrderPaymentQr compact code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} />}
                 <Button
                   variant="outline"
                   aria-label={`Xem chi tiết ${order.code}`}

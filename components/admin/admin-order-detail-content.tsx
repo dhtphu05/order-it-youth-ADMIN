@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderItems } from "@/components/orders/order-items";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
 import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { CASH_ORDER_REMINDER, getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import {
@@ -345,6 +346,7 @@ export function AdminOrderDetailContent({
             {PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method}
           </p>}
         </div>
+        {!order.deleted_at && <OrderPaymentMethodControl code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} />}
         {!order.deleted_at && (
           <OrderPaymentQr
             code={order.code}

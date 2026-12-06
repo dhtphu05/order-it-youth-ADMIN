@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { CashOrderBadge } from '@/components/orders/cash-order-badge';
+import { OrderPaymentQr } from '@/components/orders/order-payment-qr';
 import { getFulfillmentLabel } from '@/src/lib/order-payment-copy';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTeamOrdersList, type TeamOrder } from '@/src/lib/hooks/useTeamOrders';
@@ -20,7 +21,7 @@ const controlClass = 'min-h-11 w-full rounded-2xl border-0 bg-background px-4 te
 
 function MobileOrder({ order }: { order: TeamOrder }) {
     return (
-        <article className="surface order-card group space-y-2.5 p-4 transition-colors focus-within:bg-primary/8 sm:p-5">
+        <article data-payment-method={order.payment_method} className="surface order-card cash-order-card group space-y-2.5 p-4 transition-colors focus-within:bg-primary/8 sm:p-5">
             <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 min-w-0 items-center break-all text-base font-bold tracking-tight text-slate-950 underline-offset-4 hover:text-primary hover:underline">{order.code}</Link>
@@ -35,7 +36,7 @@ function MobileOrder({ order }: { order: TeamOrder }) {
             {order.note && <p className="line-clamp-1 text-xs text-slate-500">Ghi chú: {order.note}</p>}
             <div className="flex items-center justify-between gap-2 pt-1">
                 {order.created_at && <p className="flex min-w-0 items-center gap-2 text-xs leading-5 text-slate-500"><Clock3 className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Đặt lúc <time dateTime={order.created_at}>{formatDateTime(order.created_at)}</time></span></p>}
-                <Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="ml-auto inline-flex min-h-11 shrink-0 items-center justify-end gap-1 rounded-lg text-sm font-medium text-primary hover:underline">Xem chi tiết<ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+                <OrderPaymentQr compact code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} /><Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="ml-auto inline-flex min-h-11 shrink-0 items-center justify-end gap-1 rounded-lg text-sm font-medium text-primary hover:underline">Xem chi tiết<ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
             </div>
         </article>
     );
@@ -121,7 +122,7 @@ export default function TeamOrdersPage() {
                                 <colgroup><col style={{ width: 176 }} /><col style={{ width: 192 }} /><col style={{ width: 160 }} /><col style={{ width: 160 }} /><col style={{ width: 152 }} /><col style={{ width: 156 }} /><col style={{ width: 144 }} /><col style={{ width: 60 }} /></colgroup>
                                 <thead className="text-xs text-slate-600"><tr><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Đơn hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Khách hàng</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Người phụ trách</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Thanh toán</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Trạng thái đơn</th><th scope="col" className="whitespace-nowrap px-4 py-3 text-left align-middle">Nhận hàng</th><th scope="col" className="table-money whitespace-nowrap px-4 py-3 text-right align-middle">Tổng tiền</th><th scope="col" className="table-action whitespace-nowrap px-2 py-3 text-center align-middle"><span className="sr-only">Thao tác</span></th></tr></thead>
                                 <tbody>{orders.map((order) => (
-                                    <tr key={order.code} className="transition-colors hover:bg-primary/5 focus-within:bg-primary/5">
+                                    <tr key={order.code} data-payment-method={order.payment_method} className="cash-order-row transition-colors hover:bg-primary/5 focus-within:bg-primary/5">
                                         <td className="px-4 py-3 text-left align-middle"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} className="inline-flex min-h-11 items-center break-all font-mono font-semibold text-primary hover:underline">{order.code}</Link><p className="text-xs text-slate-500">{formatDateTime(order.created_at)}</p></td>
                                         <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-900" title={order.full_name}>{order.full_name}</p><a href={`tel:${order.phone}`} className="inline-flex min-h-11 items-center text-slate-500 hover:text-primary">{order.phone}</a>{order.note && <p className="line-clamp-1 text-xs text-slate-500" title={order.note}>{order.note}</p>}</td>
                                         <td className="px-4 py-3 text-left align-middle"><p className="line-clamp-2 break-words font-medium text-slate-800" title={getOrderAssigneeName(order)}>{getOrderAssigneeName(order)}</p></td>
@@ -129,7 +130,7 @@ export default function TeamOrdersPage() {
                                         <td className="px-4 py-3 text-left align-middle"><StatusBadge status={order.order_status} kind="order" /></td>
                                         <td className="px-4 py-3 text-left align-middle text-slate-600">{getFulfillmentLabel(order.fulfillment_type)}{order.shipment?.status && <div className="mt-2"><StatusBadge status={order.shipment.status} kind="shipment" label={statusLabel(order.shipment.status, order.fulfillment_type)} /></div>}</td>
                                         <td className="table-money whitespace-nowrap px-4 py-3 text-right align-middle font-bold tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</td>
-                                        <td className="table-action px-2 py-3 text-center align-middle"><Link href={`/team/orders/${encodeURIComponent(order.code)}`} aria-label={`Xem đơn ${order.code}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-primary/8 hover:text-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Link></td>
+                                        <td className="table-action px-2 py-3 text-center align-middle"><div className="inline-flex flex-col gap-1"><OrderPaymentQr compact code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} /><Link href={`/team/orders/${encodeURIComponent(order.code)}`} aria-label={`Xem đơn ${order.code}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-primary/8 hover:text-primary"><ChevronRight className="h-5 w-5" aria-hidden="true" /></Link></div></td>
                                     </tr>
                                 ))}</tbody>
                             </table>

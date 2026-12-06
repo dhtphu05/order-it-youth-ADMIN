@@ -1,4 +1,4 @@
-export const CASH_ORDER_REMINDER = 'Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu đã chuyển rồi, không chuyển thêm.';
+export const CASH_ORDER_REMINDER = 'Nếu đã thu tiền mặt của khách, TNV vui lòng chuyển lại vào quỹ theo QR này. Nếu khách đã chuyển thẳng vào quỹ hoặc bạn đã chuyển lại rồi, không chuyển thêm.';
 
 export function shouldShowCashReminder(method?: string | null, paymentStatus?: string | null, orderStatus?: string | null): boolean {
     return method === 'CASH' && (paymentStatus === 'PENDING' || paymentStatus === 'SUCCESS') && orderStatus !== 'CANCELLED';

@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useWarehouseBatch, useWarehouseBatches, type WarehouseHandoverStatus } from "@/src/lib/hooks/useAdminWarehouse";
 import { WarehouseLoadError, warehousePeerDialog, warehouseQuantity } from "./admin-warehouse-detail";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
 import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { WarehousePagination } from "./admin-warehouse-picker";
 
@@ -21,6 +22,7 @@ const legacyStatus: Record<WarehouseHandoverStatus, string> = {
 export function AdminWarehouseLegacy() {
   const [page, setPage] = useState(1);
   const [id, setId] = useState<string | null>(null);
+  const [methodCode, setMethodCode] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const batches = useWarehouseBatches(page);
   const detail = useWarehouseBatch(id);
@@ -62,7 +64,7 @@ export function AdminWarehouseLegacy() {
           {detail.data && (
             <ul className="divide-y divide-border rounded-xl border border-border">
               {detail.data.orders.map((order) => (
-                <li key={order.id} className="flex min-w-0 flex-wrap items-start justify-between gap-3 p-3">
+                <li key={order.id} data-payment-method={order.paymentMethod} className="cash-order-card flex min-w-0 flex-wrap items-start justify-between gap-3 p-3">
                   <div className="min-w-0 space-y-1 break-words text-sm">
                     <p className="font-mono font-semibold text-primary">{order.code}</p>
                     <p>{order.customer_name}</p>
@@ -75,7 +77,8 @@ export function AdminWarehouseLegacy() {
                     <CashOrderBadge method={order.paymentMethod} />
                   </div>
                   <div className="w-full space-y-3">
-                    <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.payment_status} />
+                    <OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.payment_status} />
+                    <Button type="button" variant="secondary" onClick={() => setMethodCode(current => current === order.code ? null : order.code)} aria-expanded={methodCode === order.code}>Phương thức</Button>
                   </div>
                   {!!order.items.length && (
                     <details className="w-full min-w-0 rounded-lg bg-muted/50 px-3">
@@ -83,6 +86,7 @@ export function AdminWarehouseLegacy() {
                       <OrderItems compact className="pb-2" items={order.items.map((item) => ({ title: item.name, sku: item.sku, quantity: item.quantity }))} />
                     </details>
                   )}
+                  {methodCode === order.code && <div className="w-full"><OrderPaymentMethodControl code={order.code} method={order.paymentMethod} paymentStatus={order.payment_status} /></div>}
                 </li>
               ))}
             </ul>

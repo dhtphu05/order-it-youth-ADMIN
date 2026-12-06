@@ -3,6 +3,7 @@
 import { ChevronRight, HandCoins, PackageCheck, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import type { LeadAction } from "./warehouse-lead-actions";
@@ -54,7 +55,8 @@ export function LeadOrderRows({ orders, batchId, onOpen, onAction }: {
                     return (
                         <li
                             key={order.id}
-                            className={cn(warehousePanel, "grid gap-3 p-3 md:gap-0 md:rounded-none md:border-0 md:p-0 md:[&>*]:h-full md:[&>*]:border-r md:[&>*]:border-border md:[&>*]:p-3 md:[&>*:last-child]:border-r-0", leadGrid)}
+                            data-payment-method={order.paymentMethod}
+                            className={cn(warehousePanel, "cash-order-row grid gap-3 p-3 md:gap-0 md:rounded-none md:border-0 md:p-0 md:[&>*]:h-full md:[&>*]:border-r md:[&>*]:border-border md:[&>*]:p-3 md:[&>*:last-child]:border-r-0", leadGrid)}
                         >
                             <div className="min-w-0">
                                 <button className="min-h-11 break-all text-left font-mono text-sm font-bold text-primary hover:underline" aria-label={`Xem đơn ${order.code}`} onClick={() => onOpen(order)}>{order.code}</button>
@@ -70,6 +72,7 @@ export function LeadOrderRows({ orders, batchId, onOpen, onAction }: {
                                 <WarehousePayment order={order} />
                             </div>
                             <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-col md:items-start">
+                                <OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
                                 {orderBatchId && order.phase === "AT_LEADER" && <Button variant="outline" size="sm" aria-label={`Bàn giao ${order.code}`} onClick={() => openHandover(order, orderBatchId, onAction)}><PackageCheck aria-hidden="true" />Bàn giao</Button>}
                                 {canRecover(order) && <Button variant="secondary" size="sm" aria-label={`Thu hồi ${order.code}`} onClick={() => onAction({ kind: "recover", order })}><Undo2 aria-hidden="true" />Thu hồi</Button>}
                                 {!canRecover(order) && order.phase !== "AT_LEADER" && <Button variant="ghost" size="sm" onClick={() => onOpen(order)}>Xem chi tiết<ChevronRight aria-hidden="true" /></Button>}
@@ -108,6 +111,7 @@ export function LeadOrderDetails({ order, onClose, returnFocus, onAction }: {
                 {order.cancelledReason && <p className="break-words text-muted-foreground">Lý do hủy · {order.cancelledReason}</p>}
             </div>
             <WarehouseItemList items={order.items} />
+            <OrderPaymentMethodControl code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
             <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
             {!!timeline.length && (
                 <ol className="flex min-w-0 flex-col gap-3 border-l border-border pl-3">

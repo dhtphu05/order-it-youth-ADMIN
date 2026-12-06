@@ -4,6 +4,7 @@ import { ArrowRight, CircleCheck, CreditCard, ShoppingBag } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
 import { CASH_ORDER_REMINDER, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
@@ -94,7 +95,8 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                         {orders.data.data.map(order => (
                             <li
                                 key={order.id}
-                                className={cn(warehousePanel, "grid gap-3 p-3 md:gap-0 md:rounded-none md:border-0 md:p-0 md:[&>*]:h-full md:[&>*]:border-r md:[&>*]:border-border md:[&>*]:p-3 md:[&>*:last-child]:border-r-0", orderGrid)}
+                            data-payment-method={order.paymentMethod}
+                                className={cn(warehousePanel, "cash-order-row grid gap-3 p-3 md:gap-0 md:rounded-none md:border-0 md:p-0 md:[&>*]:h-full md:[&>*]:border-r md:[&>*]:border-border md:[&>*]:p-3 md:[&>*:last-child]:border-r-0", orderGrid)}
                             >
                                 <div className="flex min-w-0 items-start justify-between gap-2 md:block">
                                     <div className="min-w-0">
@@ -106,6 +108,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                                 <div className="flex items-center"><WarehousePhase phase={order.phase} /></div>
                                 <div className="flex items-center"><WarehousePayment order={order} /></div>
                                 <div className="flex min-w-0 flex-wrap items-center justify-start gap-2 md:flex-col md:items-start">
+                                    <OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
                                     {order.canDeliver && <Button variant="outline" size="sm" aria-label={`Đã giao khách ${order.code}`} onClick={() => open(order, "deliver")}><CircleCheck aria-hidden="true" />Đã giao khách</Button>}
                                     {order.canConfirmPayment && <Button variant="secondary" size="sm" aria-label={`Đã thanh toán ${order.code}`} onClick={() => open(order, "pay")}><CreditCard aria-hidden="true" />Đã thanh toán</Button>}
                                     {!order.canDeliver && !order.canConfirmPayment && <Button variant="ghost" size="sm" onClick={() => open(order, "detail")}>Xem chi tiết<ArrowRight aria-hidden="true" /></Button>}
@@ -148,6 +151,7 @@ function MyOrderAction({ active, teamId, returnFocus, onClose, onSuccess }: {
                 <div className="flex flex-wrap gap-2"><WarehousePhase phase={order.phase} /><WarehousePayment order={order} /></div>
                 <WarehouseItemList items={order.items} />
                 {shouldShowCashReminder(order.paymentMethod, order.paymentStatus, order.phase) && <p className="rounded-2xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">{CASH_ORDER_REMINDER}</p>}
+                <OrderPaymentMethodControl code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
                 <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
             </WarehouseDialog>
         );

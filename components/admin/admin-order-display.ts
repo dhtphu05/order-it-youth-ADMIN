@@ -16,7 +16,7 @@ export const FULFILLMENT_LABELS: Record<OrderResponseDtoFulfillmentType, string>
 
 export const PAYMENT_METHOD_LABELS: Record<OrderResponseDtoPaymentMethod, string> = {
   VIETQR: "VietQR",
-  CASH: "Tiền mặt",
+  CASH: "Thanh toán khi nhận hàng",
   MANUAL_TRANSFER: "Chuyển khoản",
 };
 

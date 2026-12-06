@@ -22,6 +22,7 @@ import { AdminOrderMobileList } from "./admin-order-mobile-list";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CashOrderBadge } from "@/components/orders/cash-order-badge";
+import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -538,10 +539,11 @@ export function AdminOrders() {
                   orders.map((order) => (
                     <tr
                       key={order.code}
+                      data-payment-method={order.payment_method}
                       tabIndex={actionBusy ? -1 : 0}
                       aria-current={selectedOrderCode === order.code ? "true" : undefined}
                       data-selected={selectedOrderCode === order.code}
-                      className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/40"
+                      className="cash-order-row cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/40"
                       onClick={() => openDetail(order)}
                       onKeyDown={(event) => {
                         if (
@@ -555,6 +557,7 @@ export function AdminOrders() {
                       }}
                     >
                       <td>
+                        <div className="flex min-w-0 items-center gap-2">
                         <Button
                           variant="link"
                           aria-label="Xem chi tiết đơn hàng"
@@ -569,6 +572,8 @@ export function AdminOrders() {
                         >
                           {order.code}
                         </Button>
+                        {!order.deleted_at && <OrderPaymentQr compact code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} />}
+                        </div>
                       </td>
                       <td>
                         <span

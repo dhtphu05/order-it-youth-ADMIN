@@ -16,6 +16,7 @@ type Props = {
   paymentStatus?: string | null;
   orderStatus?: string | null;
   className?: string;
+  compact?: boolean;
 };
 
 type QrState =
@@ -63,7 +64,7 @@ function PaymentQrContent({ code, method, paymentStatus, orderStatus }: Props) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [code, attempt, orderStatus, paymentStatus]);
+  }, [code, attempt, orderStatus, paymentStatus, method]);
 
   function download() {
     if (state.kind !== "ready") return;
@@ -107,8 +108,8 @@ export function OrderPaymentQr(props: Props) {
   const blocked = props.orderStatus === "CANCELLED" || ["REFUNDED", "FAILED"].includes(props.paymentStatus ?? "");
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button type="button" variant="secondary" size="sm" className={cn("min-h-11 gap-2", props.className)}><QrCode aria-hidden="true" className="size-4" />Xem mã QR</Button></DialogTrigger>
-      {open && <DialogContent><DialogHeader><DialogTitle>Mã QR đơn {props.code}</DialogTitle><DialogDescription>Kiểm tra số tiền và nội dung của đơn trước khi chuyển khoản.</DialogDescription></DialogHeader>{blocked ? <p role="alert" className="rounded-2xl bg-muted p-4 text-sm leading-6 text-muted-foreground">Đơn này không còn hỗ trợ QR thanh toán do đã hủy, hoàn tiền hoặc thanh toán lỗi.</p> : <PaymentQrContent key={props.code} {...props} />}</DialogContent>}
+      <DialogTrigger asChild><Button type="button" size={props.compact ? "icon" : "default"} aria-label={props.compact ? `QR của đơn ${props.code}` : undefined} title={`QR của đơn ${props.code}`} onClick={event => event.stopPropagation()} className={cn("min-h-11 gap-2 rounded-xl font-semibold", props.compact ? "min-w-11 shrink-0 p-0" : "w-full", props.className)}><QrCode aria-hidden="true" className="size-5" />{!props.compact && "QR của đơn"}</Button></DialogTrigger>
+      {open && <DialogContent onClick={event => event.stopPropagation()}><DialogHeader><DialogTitle>Mã QR đơn {props.code}</DialogTitle><DialogDescription>Kiểm tra số tiền và nội dung của đơn trước khi chuyển khoản.</DialogDescription></DialogHeader>{blocked ? <p role="alert" className="rounded-2xl bg-muted p-4 text-sm leading-6 text-muted-foreground">Đơn này không còn hỗ trợ QR thanh toán do đã hủy, hoàn tiền hoặc thanh toán lỗi.</p> : <PaymentQrContent key={props.code} {...props} />}</DialogContent>}
     </Dialog>
   );
 }

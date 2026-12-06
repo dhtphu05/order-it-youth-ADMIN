@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { OrderItems } from '@/components/orders/order-items';
 import { OrderPaymentQr } from '@/components/orders/order-payment-qr';
+import { OrderPaymentMethodControl } from '@/components/orders/order-payment-method-control';
 import { CashOrderBadge } from '@/components/orders/cash-order-badge';
 import { CASH_ORDER_REMINDER, getDeliveryAddress, getFulfillmentLabel, shouldShowCashReminder } from '@/src/lib/order-payment-copy';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -134,12 +135,13 @@ export default function TeamOrderDetailPage() {
                             {order.items.length === 0 ? <p className="py-4 text-sm text-slate-500">Chưa có thông tin sản phẩm.</p> : <OrderItems items={order.items} />}
                             <div className="mt-4 rounded-2xl bg-orange-50/80 p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-orange-800" aria-hidden="true" />Cần thu tiền mặt</> : 'Tổng thanh toán'}</p>
+                                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">{shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && order.payment_status === 'PENDING' ? <><Wallet className="h-5 w-5 text-orange-800" aria-hidden="true" />Chờ thanh toán khi nhận hàng</> : 'Tổng thanh toán'}</p>
                                     <p className="text-2xl font-semibold tracking-tight tabular-nums text-primary">{formatCurrency(order.grand_total_vnd)}</p>
                                 </div>
                                 <div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge status={order.payment_status} kind="payment" />{order.payment_method === 'CASH' ? <CashOrderBadge method={order.payment_method} /> : <span className="text-xs text-slate-600">{statusLabel(order.payment_method)}</span>}</div>
                                 <p className="mt-2 text-xs leading-5 text-slate-600">{order.payment_status === 'SUCCESS' ? 'Đơn hàng đã thanh toán.' : order.payment_status === 'PENDING' ? `Chờ thanh toán ${formatCurrency(order.grand_total_vnd)}.` : statusLabel(order.payment_status)}</p>
                                 {shouldShowCashReminder(order.payment_method, order.payment_status, order.order_status) && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">{CASH_ORDER_REMINDER}</p>}
+                                <OrderPaymentMethodControl code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} className="mt-3 w-full" />
                                 <OrderPaymentQr code={order.code} method={order.payment_method} paymentStatus={order.payment_status} orderStatus={order.order_status} className="mt-3 w-full" />
                             </div>
                         </section>

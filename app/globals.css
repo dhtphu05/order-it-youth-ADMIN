@@ -300,6 +300,27 @@
   }
 }
 
+.cash-order-row[data-payment-method="CASH"],
+.cash-order-card[data-payment-method="CASH"] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--primary) 55%, transparent);
+}
+.cash-order-card[data-payment-method="CASH"] {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--primary) 55%, transparent), var(--shadow-surface);
+}
+.cash-order-row[data-payment-method="CASH"]:hover,
+.cash-order-row[data-payment-method="CASH"]:focus-within,
+.cash-order-card[data-payment-method="CASH"]:hover,
+.cash-order-card[data-payment-method="CASH"]:focus-within {
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.cash-order-row[data-payment-method="CASH"][data-selected="true"],
+.cash-order-row[data-payment-method="CASH"][data-state="selected"],
+.cash-order-card[data-payment-method="CASH"][data-selected="true"] {
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
 @layer utilities {
   .badge-pending {
     @apply bg-gray-100 text-gray-800 px-3 py-1 rounded-full text-sm font-medium;

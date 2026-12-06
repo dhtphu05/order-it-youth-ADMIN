@@ -12,6 +12,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderItems as OrderProductItems } from "@/components/orders/order-items";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
+import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
 import { CashOrderBadge } from "@/components/orders/cash-order-badge";
 import { CASH_ORDER_REMINDER, shouldShowCashReminder } from "@/src/lib/order-payment-copy";
 import { cn } from "@/lib/utils";
@@ -168,6 +169,7 @@ function OrderItems({ order }: { order: WarehouseOrder }) {
         }))} />
       </section>
       {shouldShowCashReminder(order.paymentMethod, order.paymentStatus, order.phase) && <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">{CASH_ORDER_REMINDER}</p>}
+      <OrderPaymentMethodControl code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
       <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
       <Button asChild variant="link" className="min-h-11 px-0">
         <Link href={`/admin?tab=orders&q=${encodeURIComponent(order.code)}`}>Mở trong Đơn hàng <ArrowRight aria-hidden="true" /></Link>
@@ -237,8 +239,8 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
           <tbody>
             {orders.map((order) => (
               <Fragment key={order.id}>
-                <tr className="hover:bg-muted/20">
-                  <td>{orderButton(order)}<p className="break-words text-xs text-muted-foreground">{order.customerName}</p></td>
+                <tr data-payment-method={order.paymentMethod} className="cash-order-row hover:bg-muted/20">
+                  <td><div className="flex items-center justify-between gap-2">{orderButton(order)}<OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} /></div><p className="break-words text-xs text-muted-foreground">{order.customerName}</p></td>
                   <td><OrderVolunteer order={order} /></td>
                   <td><div className="flex flex-wrap gap-1.5"><StatusBadge status={order.paymentStatus} kind="payment" /><CashOrderBadge method={order.paymentMethod} /></div></td>
                   <td><AdminWarehousePhase phase={order.phase} /></td>
@@ -252,9 +254,9 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
       </div>
       <ul className="space-y-2.5 lg:hidden">
         {orders.map((order) => (
-          <li key={order.id} className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+          <li key={order.id} data-payment-method={order.paymentMethod} className="cash-order-card min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
             <div>
-              {orderButton(order)}
+              <div className="flex items-center justify-between gap-2">{orderButton(order)}<OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} /></div>
               <p className="break-words text-sm text-muted-foreground">{order.customerName}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
