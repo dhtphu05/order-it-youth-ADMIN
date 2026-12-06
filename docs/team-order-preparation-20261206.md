@@ -26,8 +26,8 @@ Số lượng hiển thị **chưa trừ tồn kho**. “Giá trị đơn hàng�
 
 ## Kiểm tra
 
-- FE: 694 test đạt; coverage dòng 91,90%, nhánh 85,36%. Riêng UI mới đạt 96,62% dòng, 92,02% nhánh.
-- BE: 504 test đạt, 1 test được skip sẵn; 9 HTTP E2E checkout cũ vẫn đạt. Phần API mới có 34 test, coverage 99,27% dòng, 82,19% nhánh.
+- FE: 698 test đạt; coverage dòng 91,78%, nhánh 85,50%. Riêng UI mới đạt 96,62% dòng, 92,02% nhánh.
+- BE: 519 test đạt, 1 test được skip sẵn; 9 HTTP E2E checkout cũ vẫn đạt. Phần API mới có 34 test, coverage 99,27% dòng, 82,19% nhánh.
 - Đã chạy service với DB thật trong transaction `READ ONLY`, đối chiếu tổng đơn/lọc mặt hàng và lựa chọn rỗng; không ghi dữ liệu.
 - Kiểm tra browser bằng fixture local: 140 đơn qua nhiều trang, bỏ một đơn ở trang 2 còn 139 và giảm đúng số lượng; ảnh sản phẩm, sao chép, desktop/mobile không tràn ngang.
 - Triển khai BE trước FE để hai endpoint có sẵn khi mở tab. Tính năng không đòi hỏi cập nhật dữ liệu cũ.
