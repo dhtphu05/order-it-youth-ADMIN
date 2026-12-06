@@ -20,6 +20,16 @@ Editor nội bộ có bước chọn và xác nhận, khóa lúc lưu, toast k�
 
 Đơn thanh toán khi nhận hàng có nhãn chữ và nền cam nhạt; hover/focus và dấu chọn vẫn rõ. Nút QR cam có mặt trên từng dòng/card, tách khỏi nút mở chi tiết. Chi tiết có nút “QR của đơn” lớn. Dialog dùng số tiền/nội dung từ server, không gây mở chi tiết dòng; đổi nhãn làm mới QR đang mở và các danh sách, kho, chuẩn bị hàng, chi tiết, payment intent.
 
+## Bộ lọc phương thức trong danh sách
+
+Các danh sách Đơn của đội, Tôi phụ trách (cả đơn chưa nhận), Đơn của tôi, hàng đợi trưởng nhóm và admin thêm ba lựa chọn: Tất cả phương thức, Thanh toán khi nhận hàng, Chuyển khoản. Giá trị API lần lượt là bỏ trống, CASH, TRANSFER; TRANSFER gồm VIETQR và MANUAL_TRANSFER. Lọc theo phương thức trên đơn, không theo kênh xác nhận giao dịch thực tế.
+
+Sáu GET API nhận `paymentMethod?: CASH | TRANSFER`: `/api/team/orders`, `/api/team/my-shipments`, `/api/team/shipments/unassigned`, `/api/team/warehouse/mine`, `/api/team/warehouse/orders`, `/api/admin/orders`. Giá trị không hợp lệ hoặc query lặp bị từ chối. Điều kiện ghép với quyền hiện có, tìm kiếm và trạng thái trước cả count và phân trang. Khi bỏ trống, đơn kho lịch sử chưa liên kết đơn vẫn giữ cách hiển thị cũ.
+
+Đổi phương thức quay về trang 1 và giữ các bộ lọc khác. Chọn Tất cả phương thức hoặc xóa bộ lọc phục hồi danh sách; admin hỗ trợ lọc trong thùng rác và tham số URL. Query cache có phương thức để không dùng nhầm kết quả. Bảng chuẩn bị hàng đã có bộ lọc tương tự, không đổi quy trình gom đơn.
+
+Kiểm tra bổ sung: 750 test FE, 662 test BE và 9 HTTP e2e đạt; FE coverage dòng 92,37%, nhánh 86,04%. Trong đó 103 test BE mới kiểm tra DTO, phạm vi/truy vấn, count/phân trang và HTTP validation/auth trên sáu route. Kiểm tra browser bằng ba đơn mẫu trong bộ nhớ cho thấy CASH trả một đơn, TRANSFER trả hai đơn (có MANUAL_TRANSFER); mobile 390px ở admin và Tôi phụ trách không tràn ngang. Typecheck, build và Orval đạt; không có migration hoặc thay dependency.
+
 ## Kiểm tra và phát hành
 
 - FE: 737 test đạt, coverage dòng 91,94%, nhánh 85,63%; Orval, typecheck và production build đạt.

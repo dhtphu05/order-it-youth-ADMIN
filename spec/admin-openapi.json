@@ -1280,6 +1280,19 @@
             }
           },
           {
+            "name": "paymentMethod",
+            "required": false,
+            "in": "query",
+            "description": "CASH means payment on receipt; TRANSFER includes VIETQR and MANUAL_TRANSFER.",
+            "schema": {
+              "enum": [
+                "CASH",
+                "TRANSFER"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "fulfillmentType",
             "required": false,
             "in": "query",
@@ -2393,6 +2406,18 @@
             }
           },
           {
+            "name": "paymentMethod",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "TRANSFER"
+              ]
+            }
+          },
+          {
             "name": "phase",
             "required": false,
             "in": "query",
@@ -2755,6 +2780,18 @@
             "schema": {
               "maxLength": 160,
               "type": "string"
+            }
+          },
+          {
+            "name": "paymentMethod",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "TRANSFER"
+              ]
             }
           },
           {
@@ -3577,7 +3614,20 @@
     "/api/team/shipments/unassigned": {
       "get": {
         "operationId": "TeamShipmentsController_listUnassigned",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "paymentMethod",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "TRANSFER"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -3591,7 +3641,20 @@
     "/api/team/my-shipments": {
       "get": {
         "operationId": "TeamShipmentsController_listMyShipments",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "paymentMethod",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "TRANSFER"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -3806,7 +3869,20 @@
     "/api/team/orders": {
       "get": {
         "operationId": "TeamOrdersController_listOrders",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "paymentMethod",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "TRANSFER"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
