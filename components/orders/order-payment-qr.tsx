@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { Download, Loader2, QrCode, RefreshCw } from "lucide-react";
 import { customInstance } from "@/lib/api/custom-instance";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,8 @@ type Props = {
   orderStatus?: string | null;
   className?: string;
   compact?: boolean;
+  showLabel?: boolean;
+  buttonVariant?: ComponentProps<typeof Button>["variant"];
 };
 
 type QrState =
@@ -106,9 +108,24 @@ function PaymentQrContent({ code, method, paymentStatus, orderStatus }: Props) {
 export function OrderPaymentQr(props: Props) {
   const [open, setOpen] = useState(false);
   const blocked = props.orderStatus === "CANCELLED" || ["REFUNDED", "FAILED"].includes(props.paymentStatus ?? "");
+  const iconOnly = props.compact && !props.showLabel;
+  const label = props.compact ? "QR" : "QR của đơn";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button type="button" size={props.compact ? "icon" : "default"} aria-label={props.compact ? `QR của đơn ${props.code}` : undefined} title={`QR của đơn ${props.code}`} onClick={event => event.stopPropagation()} className={cn("min-h-11 gap-2 rounded-xl font-semibold", props.compact ? "min-w-11 shrink-0 p-0" : "w-full", props.className)}><QrCode aria-hidden="true" className="size-5" />{!props.compact && "QR của đơn"}</Button></DialogTrigger>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant={props.buttonVariant}
+          size={iconOnly ? "icon" : "default"}
+          aria-label={props.compact ? `QR của đơn ${props.code}` : undefined}
+          title={`QR của đơn ${props.code}`}
+          onClick={event => event.stopPropagation()}
+          className={cn("min-h-11 gap-2 rounded-xl font-semibold", props.compact ? "min-w-11 shrink-0" : "w-full", iconOnly && "p-0", props.className)}
+        >
+          <QrCode aria-hidden="true" className={props.showLabel && props.compact ? "size-4" : "size-5"} />
+          {!iconOnly && label}
+        </Button>
+      </DialogTrigger>
       {open && <DialogContent onClick={event => event.stopPropagation()}><DialogHeader><DialogTitle>Mã QR đơn {props.code}</DialogTitle><DialogDescription>Kiểm tra số tiền và nội dung của đơn trước khi chuyển khoản.</DialogDescription></DialogHeader>{blocked ? <p role="alert" className="rounded-2xl bg-muted p-4 text-sm leading-6 text-muted-foreground">Đơn này không còn hỗ trợ QR thanh toán do đã hủy, hoàn tiền hoặc thanh toán lỗi.</p> : <PaymentQrContent key={props.code} {...props} />}</DialogContent>}
     </Dialog>
   );

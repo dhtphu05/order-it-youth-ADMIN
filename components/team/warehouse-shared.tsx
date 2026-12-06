@@ -88,7 +88,11 @@ export function WarehouseTeamPicker({ teams, value, onChange }: {
     );
 }
 
-export function WarehouseSearch({ value, onChange }: { value: string; onChange: (query: string) => void }) {
+export function WarehouseSearch({ value, onChange, placeholder = "Tìm mã đơn hoặc tên khách" }: {
+    value: string;
+    onChange: (query: string) => void;
+    placeholder?: string;
+}) {
     return (
         <label className="relative block min-w-0">
             <span className="sr-only">Tìm mã đơn hoặc tên khách</span>
@@ -96,7 +100,7 @@ export function WarehouseSearch({ value, onChange }: { value: string; onChange: 
             <input
                 type="search"
                 className={cn(warehouseField, "pl-9")}
-                placeholder="Tìm mã đơn hoặc tên khách"
+                placeholder={placeholder}
                 value={value}
                 maxLength={120}
                 onChange={event => onChange(event.target.value)}
@@ -118,21 +122,50 @@ export function WarehouseMessage({ children, busy, onRetry }: { children: ReactN
     );
 }
 
-export function WarehousePager({ page, total, limit, onChange }: {
+export function WarehousePager({ page, total, limit, onChange, numbered, busy }: {
     page: number;
     total: number;
     limit: number;
     onChange: (page: number) => void;
+    numbered?: boolean;
+    busy?: boolean;
 }) {
     const pages = Math.max(1, Math.ceil(total / limit));
     if (pages === 1 && page === 1) return null;
+
+    if (numbered) {
+        const first = Math.max(1, Math.min(page - 1, pages - 3));
+        const visiblePages = Array.from({ length: Math.min(4, pages) }, (_, index) => first + index);
+
+        return (
+            <nav aria-label="Phân trang" className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+                <span className="sr-only" aria-live="polite">Trang {page}/{pages}</span>
+                <Button type="button" variant="outline" size="icon" aria-label="Trang trước" disabled={busy || page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft aria-hidden="true" /></Button>
+                {visiblePages.map(number => (
+                    <Button
+                        key={number}
+                        type="button"
+                        size="icon"
+                        variant={page === number ? "secondary" : "outline"}
+                        aria-label={`Trang ${number}`}
+                        aria-current={page === number ? "page" : undefined}
+                        disabled={busy}
+                        onClick={() => onChange(number)}
+                    >
+                        {number}
+                    </Button>
+                ))}
+                <Button type="button" variant="outline" size="icon" aria-label="Trang sau" disabled={busy || page >= pages} onClick={() => onChange(page + 1)}><ChevronRight aria-hidden="true" /></Button>
+            </nav>
+        );
+    }
 
     return (
         <nav aria-label="Phân trang" className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
             <span className="text-sm text-muted-foreground">Trang {page}/{pages}</span>
             <div className="flex gap-2">
-                <Button variant="outline" aria-label="Trang trước" className="size-11" disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft aria-hidden="true" /></Button>
-                <Button variant="outline" aria-label="Trang sau" className="size-11" disabled={page >= pages} onClick={() => onChange(page + 1)}><ChevronRight aria-hidden="true" /></Button>
+                <Button variant="outline" aria-label="Trang trước" className="size-11" disabled={busy || page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft aria-hidden="true" /></Button>
+                <Button variant="outline" aria-label="Trang sau" className="size-11" disabled={busy || page >= pages} onClick={() => onChange(page + 1)}><ChevronRight aria-hidden="true" /></Button>
             </div>
         </nav>
     );

@@ -30,17 +30,22 @@ export function getOrderDeliveryLabel(status?: string | null, fulfillmentType?: 
     return (status && deliveryLabels[status]) || 'Chưa rõ tiến độ';
 }
 
-export function OrderDeliveryBadge({ status, className, fulfillmentType }: {
+export function OrderDeliveryBadge({ status, className, fulfillmentType, label }: {
     status?: string | null;
     className?: string;
     fulfillmentType?: string;
+    label?: string;
 }) {
     const tone = status === 'WAITING_HANDOVER' ? 'PENDING' : status === 'READY' ? 'ASSIGNED' : status;
-    return <StatusBadge kind="shipment" status={tone} label={getOrderDeliveryLabel(status, fulfillmentType)} className={className} />;
+    return <StatusBadge kind="shipment" status={tone} label={label ?? getOrderDeliveryLabel(status, fulfillmentType)} className={className} />;
 }
 
 export function OrderWarehouseBadge({ phase }: { phase?: string | null }) {
     const warehouse = phase ? warehouseLabels[phase] : undefined;
     if (!warehouse) return <span className="text-xs text-muted-foreground">—</span>;
     return <StatusBadge status={warehouse.tone} label={warehouse.label} />;
+}
+
+export function getOrderWarehouseLabel(phase: string) {
+    return warehouseLabels[phase]?.label;
 }

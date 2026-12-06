@@ -34,6 +34,8 @@ describe('staff team navigation', () => {
         render(<TeamHeader />);
         expect(screen.getByRole('link', { name: 'Đơn của đội' })).toHaveAttribute('aria-current', 'page');
         expect(screen.getByRole('link', { name: 'Tôi phụ trách' })).not.toHaveAttribute('aria-current');
+        expect(screen.queryByRole('button', { name: 'Mở điều hướng đội' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
     });
 
     it('waits for an authenticated user before rendering workspace navigation', () => {
@@ -54,6 +56,33 @@ describe('staff team navigation', () => {
         state.pathname = '/team/warehouse';
         render(<TeamHeader />);
         expect(screen.getByRole('link', { name: 'Kho đội', current: 'page' })).toHaveAttribute('href', '/team/warehouse');
+    });
+
+    it.each([
+        { pathname: '/team/my-orders', label: 'Đơn của tôi' },
+        { pathname: '/team/orders', label: 'Đơn của đội' },
+    ])('keeps the team lead destinations in the compact mobile navigation for $pathname', ({ pathname, label }) => {
+        state.isLead = true;
+        state.pathname = pathname;
+        render(<TeamHeader />);
+        const nav = screen.getByRole('navigation', { name: 'Không gian đội' });
+        expect(within(nav).getByRole('link', { name: label, current: 'page' })).toHaveAttribute('href', pathname);
+
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Mở điều hướng đội' }), { key: 'ArrowDown' });
+        const menu = screen.getByRole('menu');
+        expect(within(menu).getByRole('menuitem', { name: 'Kho đội' })).toHaveAttribute('href', '/team/warehouse');
+        expect(within(menu).getByRole('menuitem', { name: label, current: 'page' })).toBeInTheDocument();
+    });
+
+    it.each(['/team/my-orders', '/team/orders'])('offers account information and logout from the compact menu for %s', (pathname) => {
+        state.pathname = pathname;
+        render(<TeamHeader />);
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Tài khoản' }), { key: 'ArrowDown' });
+        const menu = screen.getByRole('menu');
+        expect(within(menu).getByText('Thành viên kiểm thử')).toBeVisible();
+        expect(within(menu).getByText('Nhân viên đội')).toBeVisible();
+        fireEvent.click(within(menu).getByRole('menuitem', { name: 'Đăng xuất' }));
+        expect(state.logout).toHaveBeenCalledOnce();
     });
 
     it('opens the full campaign leaderboard in the admin workspace for ADMIN accounts', () => {
