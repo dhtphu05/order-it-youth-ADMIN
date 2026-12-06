@@ -1,13 +1,15 @@
 "use client";
 
-import { CalendarDays, ChevronRight, PackageCheck } from "lucide-react";
-import { useState } from "react";
+import { CalendarDays, ChevronDown, ChevronRight, PackageCheck } from "lucide-react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { WarehouseBatchDetail, WarehouseBatchSummary, WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { formatDateTime } from "@/src/lib/utils/team-operations";
 import { useTeamWarehouseQuery } from "./warehouse-data";
 import { canHandoverOrder, type LeadAction } from "./warehouse-lead-actions";
 import { LeadOrderRows } from "./warehouse-lead-orders";
+import { WarehouseHandoverItems } from "./warehouse-handover-items";
 import {
     useWarehouseTrigger, WarehouseDialog, warehouseField, WarehouseMessage,
     warehousePanel, WarehousePager, warehouseTable,
@@ -136,6 +138,8 @@ function BatchOrders({ detail, filter, onOpenOrder, onAction }: {
 }
 
 function BatchHandover({ detail, onAction }: { detail: WarehouseBatchDetail; onAction: (action: LeadAction) => void }) {
+    const panelPrefix = useId();
+    const [expandedVolunteer, setExpandedVolunteer] = useState<string | null>(null);
     const groups = new Map<string, { name: string; orders: WarehouseOrder[] }>();
     for (const order of detail.orders) {
         if (!canHandoverOrder(order) || !order.suggestedVolunteerId) continue;
@@ -145,21 +149,51 @@ function BatchHandover({ detail, onAction }: { detail: WarehouseBatchDetail; onA
             orders: [...(current?.orders ?? []), order],
         });
     }
-    const bulk = Array.from(groups.entries()).filter(([, group]) => group.orders.length > 1);
-    if (!bulk.length) return null;
+    if (!groups.size) return null;
 
     return (
         <section aria-label="Bàn giao theo TNV" className="space-y-2 rounded-xl border border-border bg-muted/40 p-3">
             <h2 className="text-sm font-semibold">Bàn giao theo TNV</h2>
-            <ul className="space-y-2">
-                {bulk.map(([suggestedVolunteer, group]) => (
-                    <li className="flex flex-wrap items-center justify-between gap-2" key={suggestedVolunteer}>
-                        <div className="min-w-0"><p className="break-words text-sm font-semibold">{group.name}</p><p className="text-xs text-muted-foreground">{group.orders.length} đơn đủ hàng</p></div>
-                        <Button variant="outline" size="sm" onClick={() => onAction({ kind: "handover", batchId: detail.id, orders: group.orders, suggestedVolunteer })}>
-                            <PackageCheck aria-hidden="true" />Giao cả nhóm
-                        </Button>
-                    </li>
-                ))}
+            <ul className="divide-y divide-border">
+                {[...groups].map(([suggestedVolunteer, group]) => {
+                    const expanded = expandedVolunteer === suggestedVolunteer;
+                    const panelId = `${panelPrefix}-${suggestedVolunteer}`;
+                    const actionLabel = group.orders.length > 1 ? "Giao cả nhóm" : "Bàn giao";
+                    return (
+                        <li key={suggestedVolunteer} className="min-w-0 space-y-2 py-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                                <button
+                                    type="button"
+                                    aria-label={`Xem chi tiết ${group.name}`}
+                                    aria-expanded={expanded}
+                                    aria-controls={expanded ? panelId : undefined}
+                                    className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                                    onClick={() => setExpandedVolunteer(expanded ? null : suggestedVolunteer)}
+                                >
+                                    <span className="min-w-0">
+                                        <span className="block text-sm font-semibold [overflow-wrap:anywhere]">{group.name}</span>
+                                        <span className="block text-xs text-muted-foreground">{group.orders.length} đơn đủ hàng</span>
+                                    </span>
+                                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+                                        <span className="hidden sm:inline">{expanded ? "Ẩn món" : "Xem món"}</span>
+                                        <ChevronDown className={cn("size-4 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} aria-hidden="true" />
+                                    </span>
+                                </button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-11 shrink-0"
+                                    aria-label={`${actionLabel} cho ${group.name}`}
+                                    onClick={() => onAction({ kind: "handover", batchId: detail.id, orders: group.orders, suggestedVolunteer })}
+                                >
+                                    <PackageCheck aria-hidden="true" />{actionLabel}
+                                </Button>
+                            </div>
+                            {expanded && <WarehouseHandoverItems id={panelId} orders={group.orders} />}
+                        </li>
+                    );
+                })}
             </ul>
         </section>
     );

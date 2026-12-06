@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { WarehouseOrder } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { useTeamWarehouseQuery, useWarehouseTeamAction } from "./warehouse-data";
+import { WarehouseHandoverItems } from "./warehouse-handover-items";
 import { WarehouseDialog, warehouseErrorMessage, warehouseField, WarehouseMessage, useWarehouseTrigger } from "./warehouse-shared";
 
 export type LeadAction =
@@ -114,6 +115,7 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
                         {members.isSuccess && !members.data.data.length && <WarehouseMessage>Đội chưa có TNV nhận hàng.</WarehouseMessage>}
                         <section className="space-y-2 rounded-xl border border-border bg-muted/30 p-3" aria-label="Kiểm đếm trước khi bàn giao">
                             <p className="text-sm leading-6">Kiểm đếm từng món và trao đủ hàng cho TNV đã chọn trước khi xác nhận.</p>
+                            {active.orders.length > 1 && <WarehouseHandoverItems orders={active.orders} />}
                             <ul aria-label="Món cần kiểm đếm" className="max-h-56 space-y-3 overflow-y-auto text-sm">
                                 {active.orders.map(order => (
                                     <li key={order.id}>
