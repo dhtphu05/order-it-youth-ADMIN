@@ -57,6 +57,78 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("team custody workspace", () => {
+    it("filters my orders by payment preference before pagination while keeping the search and focus", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? Promise.resolve({ data: [mine], total: 40 })
+            : respond(config));
+        renderWorkspace(<TeamMyWarehouseOrders initialSearch="ORD" />);
+        fireEvent.click(await screen.findByRole("button", { name: "Cần giao" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/mine", params: expect.objectContaining({ page: 2 }),
+        })));
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/mine",
+            params: expect.objectContaining({ teamId: "team-1", page: 1, q: "ORD", focus: "DELIVERY", paymentMethod: "CASH" }),
+        })));
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/mine", params: expect.objectContaining({ paymentMethod: "TRANSFER", q: "ORD", focus: "DELIVERY" }),
+        })));
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "" } });
+        expect(screen.getByRole("combobox", { name: "Phương thức thanh toán" })).toHaveValue("");
+        expect(screen.getByRole("option", { name: "Tất cả phương thức" })).toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "Thanh toán khi nhận hàng" })).toHaveValue("CASH");
+        expect(screen.getByRole("option", { name: "Chuyển khoản" })).toHaveValue("TRANSFER");
+        expect(screen.getByRole("searchbox")).toHaveValue("ORD");
+        expect(screen.getByRole("button", { name: "Cần giao" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("combines the lead payment filter with volunteer, phase and search and resets pagination", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/orders")
+            ? Promise.resolve({ data: [mine], total: 40 })
+            : respond(config));
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: "TNV" }));
+        fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
+        fireEvent.change(screen.getByRole("combobox", { name: "Lọc theo trạng thái" }), { target: { value: "AT_VOLUNTEER" } });
+        fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ORD" } });
+        fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders", params: expect.objectContaining({ page: 2 }),
+        })));
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "CASH" } });
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders", params: expect.objectContaining({
+                teamId: "team-1", page: 1, q: "ORD", volunteerId: "staff-1", phase: "AT_VOLUNTEER", paymentMethod: "CASH",
+            }),
+        })));
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders", params: expect.objectContaining({ paymentMethod: "TRANSFER", volunteerId: "staff-1", phase: "AT_VOLUNTEER" }),
+        })));
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "" } });
+        expect(screen.getByRole("combobox", { name: "Phương thức thanh toán" })).toHaveValue("");
+        expect(screen.getByRole("combobox", { name: "Lọc theo TNV" })).toHaveValue("staff-1");
+        expect(screen.getByRole("combobox", { name: "Lọc theo trạng thái" })).toHaveValue("AT_VOLUNTEER");
+        expect(screen.getByRole("searchbox")).toHaveValue("ORD");
+    });
+
+    it("keeps pending recovery scoped when a lead filters transfer orders", async () => {
+        renderWorkspace(<TeamWarehouse />);
+        fireEvent.click(await screen.findByRole("tab", { name: "Thu hồi" }));
+        fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
+        fireEvent.change(screen.getByRole("combobox", { name: "Phương thức thanh toán" }), { target: { value: "TRANSFER" } });
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders", params: expect.objectContaining({
+                teamId: "team-1", pendingRecovery: true, volunteerId: "staff-1", paymentMethod: "TRANSFER", page: 1,
+            }),
+        })));
+    });
+
     it("opens the preparation workspace only inside a managed team", async () => {
         renderWorkspace(<TeamWarehouse />);
         const tab = await screen.findByRole("tab", { name: "Chuẩn bị đặt đồ" });
