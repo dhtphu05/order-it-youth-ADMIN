@@ -5,6 +5,7 @@ export const warehouseSelectClass = "min-h-11 w-full min-w-0 rounded-lg border b
 
 export const emptyWarehouseDateRange = { fromDate: "", fromTime: "", toDate: "", toTime: "" };
 export type WarehouseDateRange = typeof emptyWarehouseDateRange;
+export type WarehouseFilterTeam = { id: string; name: string; isActive: boolean };
 
 const timeOptions = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"))
   .flatMap((hour) => [`${hour}:00`, `${hour}:30`]);

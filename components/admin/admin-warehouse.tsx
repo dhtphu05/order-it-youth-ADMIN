@@ -8,7 +8,7 @@ import {
   warehouseRequest, type WarehouseBatchSummary, type WarehousePage,
 } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { WarehouseBatchDialog, WarehouseLoadError, warehouseQuantity, warehouseTableClass } from "./admin-warehouse-detail";
-import { emptyWarehouseDateRange } from "./admin-warehouse-filters";
+import { emptyWarehouseDateRange, type WarehouseFilterTeam } from "./admin-warehouse-filters";
 import { AdminWarehouseLegacy } from "./admin-warehouse-legacy";
 import {
   adminWarehouseKey, adminWarehousePath, WarehouseOrderPicker, WarehousePagination, warehouseSelectClass, type WarehouseAdminTeam,
@@ -111,10 +111,10 @@ function BatchList({ teamId, leaderId, page, onPage, onOpen }: {
 
 export function AdminWarehouse() {
   const [tab, setTab] = useState<WarehouseTab>("batches");
-  const [teamId, setTeamId] = useState("");
+  const [selectedTeam, setSelectedTeam] = useState<WarehouseFilterTeam | null>(null);
   const [leaderId, setLeaderId] = useState("");
   const [previewLeaders, setPreviewLeaders] = useState<Record<string, string>>({});
-  const [previewDates, setPreviewDates] = useState(emptyWarehouseDateRange);
+  const [dateRange, setDateRange] = useState(emptyWarehouseDateRange);
   const [page, setPage] = useState(1);
   const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
   const batchTrigger = useRef<HTMLButtonElement | null>(null);
@@ -123,16 +123,23 @@ export function AdminWarehouse() {
     queryFn: ({ signal }) => warehouseRequest<{ teams: WarehouseAdminTeam[] }>({ url: `${adminWarehousePath}/options`, signal }),
   });
   const teams = options.data?.teams ?? [];
+  const teamId = selectedTeam?.isActive ? selectedTeam.id : "";
   const leaders = teams.find((team) => team.id === teamId)?.leaders ?? [];
   const previewLeader = leaders.find((leader) => leader.id === previewLeaders[teamId]);
-  const pickerLeaderId = tab === "preview"
+  const isComparisonTab = tab === "preview" || tab === "sales";
+  const pickerLeaderId = isComparisonTab
     ? previewLeader?.id ?? (leaders.length === 1 ? leaders[0].id : "")
     : leaderId;
 
-  function changeTeam(id: string) {
-    setTeamId(id);
+  function changeTeam(team: WarehouseFilterTeam | null) {
+    setSelectedTeam(team);
     setLeaderId("");
     setPage(1);
+  }
+
+  function changeActiveTeam(id: string) {
+    const team = teams.find((option) => option.id === id);
+    changeTeam(team ? { id: team.id, name: team.name, isActive: true } : null);
   }
 
   return (
@@ -141,7 +148,7 @@ export function AdminWarehouse() {
         title="Gom đơn & bàn giao kho"
         description="Soạn theo món, giao cho trưởng nhóm và theo dõi hàng đang ở từng đội."
         actions={options.data && <WarehouseOrderPicker teams={teams} initialTeamId={teamId} initialLeaderId={pickerLeaderId}
-          initialDates={tab === "preview" ? previewDates : undefined} onCreated={(id, trigger) => {
+          initialDates={isComparisonTab ? dateRange : undefined} onCreated={(id, trigger) => {
           setTab("batches");
           setPage(1);
           batchTrigger.current = trigger;
@@ -161,7 +168,7 @@ export function AdminWarehouse() {
       {(tab === "batches" || tab === "stock") && (
         <div className="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,16rem)_minmax(0,16rem)]">
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">Đội bán hàng
-            <select className={warehouseSelectClass} value={teamId} disabled={options.isPending || options.isError} onChange={(event) => changeTeam(event.target.value)}>
+            <select className={warehouseSelectClass} value={teamId} disabled={options.isPending || options.isError} onChange={(event) => changeActiveTeam(event.target.value)}>
               <option value="">Tất cả đội</option>
               {teams.map((team) => <option value={team.id} key={team.id}>{team.name}</option>)}
             </select>
@@ -184,14 +191,15 @@ export function AdminWarehouse() {
         <WarehouseLoadError onRetry={() => void options.refetch()}>Không tải được danh sách đội và trưởng nhóm.</WarehouseLoadError>
       )}
       {tab === "preview" && (
-        <AdminWarehousePreview teams={teams} teamId={teamId} selectedLeaders={previewLeaders}
-          dateRange={previewDates} onDateRangeChange={setPreviewDates}
+        <AdminWarehousePreview teams={teams} selectedTeam={selectedTeam} selectedLeaders={previewLeaders}
+          dateRange={dateRange} onDateRangeChange={setDateRange}
           onTeamChange={changeTeam}
           onLeaderChange={(id, leader) => setPreviewLeaders((current) => ({ ...current, [id]: leader }))}
           reloadTeams={() => void options.refetch()}
         />
       )}
-      {tab === "sales" && <AdminWarehouseSales />}
+      {tab === "sales" && <AdminWarehouseSales selectedTeam={selectedTeam} onTeamChange={changeTeam}
+        dateRange={dateRange} onDateRangeChange={setDateRange} />}
       {tab === "stock" && <AdminWarehouseStock teamId={teamId} leaderId={leaderId} />}
       {tab === "legacy" && <AdminWarehouseLegacy />}
       <WarehouseBatchDialog batchId={selectedBatch} onClose={() => setSelectedBatch(null)} trigger={batchTrigger} />

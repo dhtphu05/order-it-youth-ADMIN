@@ -220,6 +220,65 @@ describe("warehouse preparation and item sales", () => {
     expect(request.mock.calls.some(([config]) => config.url.endsWith("/batches") && config.method === "POST")).toBe(false);
   });
 
+  it("keeps the selected team and date-time range in both directions between preview and sales", async () => {
+    setup();
+    await screen.findByRole("button", { name: "Chốt đợt" });
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    fireEvent.change(screen.getByLabelText("Phạm vi xem"), { target: { value: team.id } });
+    fireEvent.change(screen.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-07" } });
+    fireEvent.change(screen.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-07" } });
+    fireEvent.change(screen.getByLabelText("Giờ bắt đầu"), { target: { value: "08:30" } });
+    fireEvent.change(screen.getByLabelText("Giờ kết thúc"), { target: { value: "11:00" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Số lượng bán" }));
+    await screen.findByRole("table", { name: "Số lượng bán theo mặt hàng" });
+    expect(screen.getByLabelText("Đội bán hàng")).toHaveValue(team.id);
+    expect(screen.getByLabelText("Ngày tạo từ")).toHaveValue("2026-12-07");
+    expect(screen.getByLabelText("Giờ bắt đầu")).toHaveValue("08:30");
+    expect(screen.getByLabelText("Ngày tạo đến")).toHaveValue("2026-12-07");
+    expect(screen.getByLabelText("Giờ kết thúc")).toHaveValue("11:00");
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/statistics/items",
+      params: { teamId: team.id, from: "2026-12-07T01:30:00.000Z", to: "2026-12-07T04:00:59.999Z" },
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Chốt đợt" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Chốt đợt gom đơn" }));
+    expect(dialog.getByLabelText("Đội bán hàng")).toHaveValue(team.id);
+    expect(dialog.getByLabelText("Giờ kết thúc")).toHaveValue("11:00");
+    fireEvent.click(dialog.getByRole("button", { name: "Hủy" }));
+
+    fireEvent.change(screen.getByLabelText("Đội bán hàng"), { target: { value: secondTeam.id } });
+    fireEvent.change(screen.getByLabelText("Giờ kết thúc"), { target: { value: "11:30" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    expect(screen.getByLabelText("Phạm vi xem")).toHaveValue(secondTeam.id);
+    expect(screen.getByLabelText("Giờ kết thúc")).toHaveValue("11:30");
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/warehouse/team-flow/preview",
+      data: { leaders: [], from: "2026-12-07T01:30:00.000Z", to: "2026-12-07T04:30:59.999Z" },
+    })));
+    fireEvent.click(screen.getByRole("button", { name: "Xóa khoảng thời gian" }));
+    fireEvent.click(screen.getByRole("button", { name: "Số lượng bán" }));
+    await screen.findByRole("table", { name: "Số lượng bán theo mặt hàng" });
+    expect(screen.getByLabelText("Đội bán hàng")).toHaveValue(secondTeam.id);
+    expect(screen.getByLabelText("Ngày tạo từ")).toHaveValue("");
+    expect(screen.getByLabelText("Giờ kết thúc")).toHaveValue("");
+  });
+
+  it("keeps an inactive sales team selected and explains its preview scope", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Số lượng bán" }));
+    await screen.findByRole("option", { name: "Đội cũ · Ngừng hoạt động" });
+    fireEvent.change(screen.getByLabelText("Đội bán hàng"), { target: { value: "retired-team" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    expect(screen.getByLabelText("Phạm vi xem")).toHaveValue("retired-team");
+    expect(screen.getByText(/Đội đã ngừng hoạt động.*Số lượng bán/)).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Số lượng cần chuẩn bị" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Số lượng bán" }));
+    expect(screen.getByLabelText("Đội bán hàng")).toHaveValue("retired-team");
+    await screen.findByRole("table", { name: "Số lượng bán theo mặt hàng" });
+  });
+
   it("shows paid and pending quantities and filters sales by Vietnam time and team", async () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Số lượng bán" }));

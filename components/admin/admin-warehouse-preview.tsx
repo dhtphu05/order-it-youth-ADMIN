@@ -6,7 +6,7 @@ import { ChevronRight, ClipboardCopy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { warehouseRequest } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { getErrorMessage } from "./admin-order-display";
-import { emptyWarehouseDateRange, readWarehouseDateRange, WarehouseDateRangeFields, type WarehouseDateRange } from "./admin-warehouse-filters";
+import { emptyWarehouseDateRange, readWarehouseDateRange, WarehouseDateRangeFields, type WarehouseDateRange, type WarehouseFilterTeam } from "./admin-warehouse-filters";
 import { WarehouseLoadError, warehouseQuantity, warehouseTableClass } from "./admin-warehouse-detail";
 import {
   adminWarehouseKey,
@@ -140,7 +140,7 @@ function PreviewScope({
   teamId: string;
   teams: WarehouseAdminTeam[];
   selectedLeaders: Record<string, string>;
-  onTeamChange: (id: string) => void;
+  onTeamChange: (team: WarehouseFilterTeam | null) => void;
   onLeaderChange: (teamId: string, leaderId: string) => void;
   isFetching: boolean;
   rangeDescription: string;
@@ -230,7 +230,7 @@ function PreviewScope({
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {preview.teams.map((team) => (
               <li key={team.teamId} className="min-w-0">
-                <button type="button" aria-label={`Xem đội ${team.teamName}`} onClick={() => onTeamChange(team.teamId)} className="flex min-h-11 w-full min-w-0 items-start justify-between gap-2 rounded-xl border border-border p-3 text-left hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring">
+                <button type="button" aria-label={`Xem đội ${team.teamName}`} onClick={() => onTeamChange({ id: team.teamId, name: team.teamName, isActive: true })} className="flex min-h-11 w-full min-w-0 items-start justify-between gap-2 rounded-xl border border-border p-3 text-left hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring">
                   <span className="min-w-0">
                     <span className="block break-words text-sm font-semibold">{team.teamName}</span>
                     <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{warehouseQuantity(team.totalOrders)} đơn · {warehouseQuantity(team.paidOrders)} đã thanh toán · {warehouseQuantity(team.pendingOrders)} chờ thanh toán</span>
@@ -247,17 +247,20 @@ function PreviewScope({
 }
 
 export function AdminWarehousePreview({
-  teams, teamId, selectedLeaders, dateRange, onDateRangeChange, onTeamChange, onLeaderChange, reloadTeams,
+  teams, selectedTeam, selectedLeaders, dateRange, onDateRangeChange, onTeamChange, onLeaderChange, reloadTeams,
 }: {
   teams: WarehouseAdminTeam[];
-  teamId: string;
+  selectedTeam: WarehouseFilterTeam | null;
   selectedLeaders: Record<string, string>;
   dateRange: WarehouseDateRange;
   onDateRangeChange: (value: WarehouseDateRange) => void;
-  onTeamChange: (id: string) => void;
+  onTeamChange: (team: WarehouseFilterTeam | null) => void;
   onLeaderChange: (teamId: string, leaderId: string) => void;
   reloadTeams: () => void;
 }) {
+  const teamId = selectedTeam?.id ?? "";
+  const historicalTeam = selectedTeam?.isActive === false ? selectedTeam : null;
+  const extraTeam = selectedTeam && !teams.some((team) => team.id === selectedTeam.id) ? selectedTeam : null;
   const leaders = teams.flatMap((team) => {
     const leaderId = selectedLeaders[team.id];
     return team.leaders.some((leader) => leader.id === leaderId) ? [{ teamId: team.id, leaderId }] : [];
@@ -270,12 +273,12 @@ export function AdminWarehousePreview({
   ].filter(Boolean).join(" ");
   const query = useQuery<Preview>({
     queryKey: [...adminWarehouseKey, "preview", rangeKey, leaders],
-    enabled: !dateError,
+    enabled: !dateError && !historicalTeam,
     queryFn: ({ signal }) => warehouseRequest<Preview>({ url: `${adminWarehousePath}/preview`, method: "POST", data: { leaders, ...dates }, signal }),
     placeholderData: (previous, previousQuery) => previousQuery?.queryKey[2] === rangeKey ? previous : undefined,
     retry: false,
   });
-  const preview = dateError ? undefined : query.data;
+  const preview = dateError || historicalTeam ? undefined : query.data;
   const refresh = () => {
     reloadTeams();
     void query.refetch();
@@ -289,15 +292,19 @@ export function AdminWarehousePreview({
           <p className="mt-1 text-sm text-muted-foreground">Chỉ tính đơn đủ điều kiện chờ gom. Đơn đang giao và đã giao được tính ở Số lượng bán.</p>
           {preview && <p className="mt-1 text-xs text-muted-foreground">Cập nhật lúc <time dateTime={preview.computedAt}>{updatedTime.format(new Date(preview.computedAt))}</time></p>}
         </div>
-        <Button type="button" variant="outline" className="min-h-11" disabled={query.isFetching || Boolean(dateError)} onClick={refresh}>
+        <Button type="button" variant="outline" className="min-h-11" disabled={query.isFetching || Boolean(dateError || historicalTeam)} onClick={refresh}>
           <RefreshCw className={query.isFetching ? "animate-spin" : ""} aria-hidden="true" /> Làm mới
         </Button>
       </div>
       <div className="grid min-w-0 gap-4 rounded-xl border border-border bg-muted/35 p-3 sm:p-4 lg:grid-cols-[minmax(0,14rem)_minmax(0,32rem)]">
         <label className="grid min-w-0 gap-1.5 self-start text-sm font-medium">
           Phạm vi xem
-          <select className={warehouseSelectClass} value={teamId} onChange={(event) => onTeamChange(event.target.value)}>
+          <select className={warehouseSelectClass} value={teamId} onChange={(event) => {
+            const team = teams.find((option) => option.id === event.target.value);
+            onTeamChange(team ? { id: team.id, name: team.name, isActive: true } : null);
+          }}>
             <option value="">Toàn đợt</option>
+            {extraTeam && <option value={extraTeam.id}>{extraTeam.name}{!extraTeam.isActive && " · Ngừng hoạt động"}</option>}
             {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
           </select>
         </label>
@@ -313,8 +320,9 @@ export function AdminWarehousePreview({
           )}
         </div>
       </div>
-      {query.isFetching && <p role="status" className="text-sm text-muted-foreground">{preview ? "Đang cập nhật số lượng…" : "Đang tính số lượng cần chuẩn bị…"}</p>}
-      {!dateError && query.isError && <WarehouseLoadError onRetry={refresh}>{getErrorMessage(query.error)}</WarehouseLoadError>}
+      {historicalTeam && <p className="text-sm text-muted-foreground">Đội đã ngừng hoạt động. Bạn có thể đối chiếu số liệu lịch sử ở tab Số lượng bán.</p>}
+      {!historicalTeam && query.isFetching && <p role="status" className="text-sm text-muted-foreground">{preview ? "Đang cập nhật số lượng…" : "Đang tính số lượng cần chuẩn bị…"}</p>}
+      {!dateError && !historicalTeam && query.isError && <WarehouseLoadError onRetry={refresh}>{getErrorMessage(query.error)}</WarehouseLoadError>}
       {preview && !query.isError && (
         <PreviewScope preview={preview} teamId={teamId} teams={teams} selectedLeaders={selectedLeaders} onTeamChange={onTeamChange} onLeaderChange={onLeaderChange} isFetching={query.isFetching} rangeDescription={rangeDescription} />
       )}

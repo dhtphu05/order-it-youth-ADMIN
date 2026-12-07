@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { customInstance } from "@/lib/api/custom-instance";
 import { WarehouseLoadError, warehouseQuantity, warehouseTableClass } from "./admin-warehouse-detail";
-import { emptyWarehouseDateRange, readWarehouseDateRange, WarehouseDateRangeFields, warehouseSelectClass } from "./admin-warehouse-filters";
+import { emptyWarehouseDateRange, readWarehouseDateRange, WarehouseDateRangeFields, warehouseSelectClass, type WarehouseDateRange, type WarehouseFilterTeam } from "./admin-warehouse-filters";
 
 type SalesItem = {
   id: string;
@@ -20,7 +19,7 @@ type SalesItem = {
 
 type ItemSales = {
   items: SalesItem[];
-  teams: { id: string; name: string; isActive: boolean }[];
+  teams: WarehouseFilterTeam[];
 };
 
 const columns = [
@@ -82,9 +81,13 @@ function SalesItems({ items }: { items: SalesItem[] }) {
   );
 }
 
-export function AdminWarehouseSales() {
-  const [teamId, setTeamId] = useState("");
-  const [dateRange, setDateRange] = useState(emptyWarehouseDateRange);
+export function AdminWarehouseSales({ selectedTeam, onTeamChange, dateRange, onDateRangeChange }: {
+  selectedTeam: WarehouseFilterTeam | null;
+  onTeamChange: (team: WarehouseFilterTeam | null) => void;
+  dateRange: WarehouseDateRange;
+  onDateRangeChange: (range: WarehouseDateRange) => void;
+}) {
+  const teamId = selectedTeam?.id ?? "";
   const { dates, error } = readWarehouseDateRange(dateRange);
   const params = { teamId: teamId || undefined, ...dates };
   const hasFilters = Boolean(teamId) || Object.values(dateRange).some(Boolean);
@@ -94,6 +97,9 @@ export function AdminWarehouseSales() {
     placeholderData: (previous) => previous,
     queryFn: ({ signal }) => customInstance<ItemSales>({ url: "/api/admin/statistics/items", params, signal }),
   });
+  const salesTeams = query.data?.teams ?? [];
+  const teams = selectedTeam && !salesTeams.some((team) => team.id === selectedTeam.id)
+    ? [...salesTeams, selectedTeam] : salesTeams;
 
   return (
     <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="warehouse-sales-title" aria-busy={query.isFetching}>
@@ -109,17 +115,18 @@ export function AdminWarehouseSales() {
       <div className="grid min-w-0 gap-4 rounded-xl border border-border bg-muted/35 p-3 sm:p-4 lg:grid-cols-[minmax(0,14rem)_minmax(0,32rem)]">
         <label className="grid min-w-0 gap-1.5 self-start text-sm font-medium">
           Đội bán hàng
-          <select className={warehouseSelectClass} value={teamId} onChange={(event) => setTeamId(event.target.value)}>
+          <select className={warehouseSelectClass} value={teamId}
+            onChange={(event) => onTeamChange(teams.find((team) => team.id === event.target.value) ?? null)}>
             <option value="">Tất cả đội</option>
-            {query.data?.teams.map((team) => <option key={team.id} value={team.id}>{team.name}{team.isActive ? "" : " · Ngừng hoạt động"}</option>)}
+            {teams.map((team) => <option key={team.id} value={team.id}>{team.name}{team.isActive ? "" : " · Ngừng hoạt động"}</option>)}
           </select>
         </label>
         <div className="min-w-0 space-y-2">
-          <WarehouseDateRangeFields value={dateRange} onChange={setDateRange} invalid={Boolean(error)} />
+          <WarehouseDateRangeFields value={dateRange} onChange={onDateRangeChange} invalid={Boolean(error)} />
           {(error || hasFilters) && (
             <div className="flex flex-wrap items-center gap-x-3">
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Button type="button" variant="link" className="ml-auto min-h-11 p-0" onClick={() => { setTeamId(""); setDateRange(emptyWarehouseDateRange); }}>
+              <Button type="button" variant="link" className="ml-auto min-h-11 p-0" onClick={() => { onTeamChange(null); onDateRangeChange(emptyWarehouseDateRange); }}>
                 Xóa bộ lọc
               </Button>
             </div>
