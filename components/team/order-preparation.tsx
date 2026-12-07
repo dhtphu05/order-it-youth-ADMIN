@@ -19,10 +19,24 @@ import { WarehousePager } from "./warehouse-shared";
 import styles from "./order-preparation.module.css";
 
 type Props = { teamId: string; teamName?: string };
-type FilterForm = { q: string; volunteerId: string; orderStatus: string; paymentStatus: string; paymentMethod: string; fromDate: string; toDate: string; variantId: string; batchState: string };
-const blankFilters: FilterForm = { q: "", volunteerId: "", orderStatus: "", paymentStatus: "", paymentMethod: "", fromDate: "", toDate: "", variantId: "", batchState: "ALL" };
+type FilterForm = {
+    q: string; volunteerId: string; orderStatus: string; paymentStatus: string; paymentMethod: string;
+    fromDate: string; fromTime: string; toDate: string; toTime: string; variantId: string; batchState: string;
+};
+const blankFilters: FilterForm = {
+    q: "", volunteerId: "", orderStatus: "", paymentStatus: "", paymentMethod: "",
+    fromDate: "", fromTime: "", toDate: "", toTime: "", variantId: "", batchState: "ALL",
+};
+const dateFields = [
+    { date: "fromDate", time: "fromTime", dateLabel: "Từ ngày", timeLabel: "Từ giờ", defaultTime: "Đầu ngày" },
+    { date: "toDate", time: "toTime", dateLabel: "Đến ngày", timeLabel: "Đến giờ", defaultTime: "Cuối ngày" },
+] as const;
+const timeOptions = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"))
+    .flatMap(hour => [`${hour}:00`, `${hour}:30`]);
 const emptySelection = (): PreparationSelection => ({ mode: "EXPLICIT", orderIds: [] });
-const dateLabel = (value: string) => new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
+const orderCreatedAt = (value: string) => new Date(value).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
 const number = (value: number) => value.toLocaleString("vi-VN");
 
 export function OrderPreparation(props: Props) {
@@ -82,7 +96,7 @@ function PreparationContent({ teamId, teamName }: Props) {
         event.preventDefault();
         try {
             const next: PreparationFilters = {
-                ...preparationDateRange(draft.fromDate, draft.toDate),
+                ...preparationDateRange(draft.fromDate, draft.toDate, { fromTime: draft.fromTime, toTime: draft.toTime }),
                 ...(draft.q.trim() ? { q: draft.q.trim() } : {}),
                 ...(draft.volunteerId ? { volunteerId: draft.volunteerId } : {}),
                 ...(draft.variantId ? { variantId: draft.variantId } : {}),
@@ -101,7 +115,7 @@ function PreparationContent({ teamId, teamName }: Props) {
             }
             setMessage("Đã áp dụng bộ lọc và đã xóa lựa chọn trước đó.");
         } catch (cause) {
-            setError(cause instanceof RangeError ? cause.message : "Chưa áp dụng được bộ lọc. Vui lòng kiểm tra lại ngày.");
+            setError(cause instanceof RangeError ? cause.message : "Chưa áp dụng được bộ lọc. Vui lòng kiểm tra lại ngày và giờ.");
         }
     }
 
@@ -221,9 +235,25 @@ function PreparationContent({ teamId, teamName }: Props) {
                             {members.data?.data.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
                         </select>
                     </label>
-                    <label>Từ ngày<Input type="date" value={draft.fromDate} onChange={event => updateDraft("fromDate", event.target.value)} /></label>
-                    <label>Đến ngày<Input type="date" value={draft.toDate} onChange={event => updateDraft("toDate", event.target.value)} /></label>
-                    <label>
+                    {dateFields.map(({ date, time, dateLabel, timeLabel, defaultTime }) => (
+                        <div key={date} className={styles.dateBoundary}>
+                            <label>
+                                {dateLabel}
+                                <Input type="date" value={draft[date]} onChange={event => {
+                                    const value = event.target.value;
+                                    setDraft(previous => ({ ...previous, [date]: value, [time]: value ? previous[time] : "" }));
+                                }} />
+                            </label>
+                            <label>
+                                {timeLabel}
+                                <select value={draft[time]} disabled={!draft[date]} onChange={event => updateDraft(time, event.target.value)}>
+                                    <option value="">{defaultTime}</option>
+                                    {timeOptions.map(option => <option key={option} value={option}>{option}</option>)}
+                                </select>
+                            </label>
+                        </div>
+                    ))}
+                    <label className={styles.productFilter}>
                         Mặt hàng trong đơn
                         <select value={draft.variantId} onChange={event => updateDraft("variantId", event.target.value)}>
                             <option value="">Tất cả mặt hàng</option>
@@ -299,7 +329,7 @@ function PreparationContent({ teamId, teamName }: Props) {
                                         </td>
                                         <td className={styles.orderIdentity} role="cell">
                                             <p>{order.customerName}</p>
-                                            <div className={styles.orderMeta}><strong>{order.code}</strong><time dateTime={order.createdAt}>{dateLabel(order.createdAt)}</time></div>
+                                            <div className={styles.orderMeta}><strong>{order.code}</strong><time dateTime={order.createdAt}>{orderCreatedAt(order.createdAt)}</time></div>
                                             <small>{order.volunteerName ? `Người tạo · ${order.volunteerName}` : "Chưa rõ TNV"}</small>
                                             <div className={styles.orderFlags}>
                                                 <StatusBadge status={order.orderStatus} kind="order" />

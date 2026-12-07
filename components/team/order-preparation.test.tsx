@@ -154,6 +154,52 @@ describe("team order preparation", () => {
         expect(state.orders.mock.calls.at(-1)![1]).toMatchObject({ from: "2026-12-05T17:00:00.000Z", to: "2026-12-06T16:59:59.999Z" });
     });
 
+    it("uses half-hour dropdowns and shares the applied Vietnam time range with select-all totals", () => {
+        render(<OrderPreparation teamId="team-a" />);
+        filterDetails();
+        const fromTime = screen.getByRole("combobox", { name: "Từ giờ" });
+        const toTime = screen.getByRole("combobox", { name: "Đến giờ" });
+        expect(fromTime).toBeDisabled();
+        expect(toTime).toBeDisabled();
+        fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-12-07" } });
+        fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-12-07" } });
+        const hours = within(fromTime).getAllByRole("option").slice(1).map(option => option.textContent);
+        expect(hours).toHaveLength(48);
+        expect(hours.slice(0, 4)).toEqual(["00:00", "00:30", "01:00", "01:30"]);
+        expect(hours.at(-1)).toBe("23:30");
+
+        fireEvent.change(fromTime, { target: { value: "07:30" } });
+        fireEvent.change(toTime, { target: { value: "08:00" } });
+        expect(state.orders.mock.calls.at(-1)![1]).toEqual({});
+        fireEvent.click(screen.getByRole("button", { name: "Áp dụng bộ lọc" }));
+        const range = { from: "2026-12-07T00:30:00.000Z", to: "2026-12-07T01:00:59.999Z" };
+        expect(state.orders.mock.calls.at(-1)).toEqual(["team-a", range, 1]);
+        fireEvent.click(screen.getByRole("button", { name: "Chọn tất cả 140 đơn phù hợp" }));
+        expect(state.summary.mock.calls.at(-1)).toEqual(["team-a", range, { mode: "ALL", excludedOrderIds: [] }, true]);
+
+        filterDetails();
+        fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "" } });
+        expect(fromTime).toBeDisabled();
+        expect(fromTime).toHaveValue("");
+        fireEvent.click(screen.getByRole("button", { name: "Xóa bộ lọc" }));
+        expect(toTime).toHaveValue("");
+        expect(state.orders.mock.calls.at(-1)![1]).toEqual({});
+    });
+
+    it("keeps selected orders and shows an error if the end time comes before the start time", () => {
+        render(<OrderPreparation teamId="team-a" />);
+        choose("OIY-001");
+        filterDetails();
+        fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-12-07" } });
+        fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-12-07" } });
+        fireEvent.change(screen.getByRole("combobox", { name: "Từ giờ" }), { target: { value: "08:30" } });
+        fireEvent.change(screen.getByRole("combobox", { name: "Đến giờ" }), { target: { value: "08:00" } });
+        fireEvent.click(screen.getByRole("button", { name: "Áp dụng bộ lọc" }));
+        expect(screen.getByRole("alert")).toHaveTextContent(/giờ kết thúc/i);
+        expect(latestSelection()).toEqual({ mode: "EXPLICIT", orderIds: ["001"] });
+        expect(state.orders.mock.calls.at(-1)![1]).toEqual({});
+    });
+
     it("clears filters and selections with a single action", () => {
         render(<OrderPreparation teamId="team-a" />);
         fireEvent.change(screen.getByLabelText("Tìm đơn hàng"), { target: { value: "ABC" } });

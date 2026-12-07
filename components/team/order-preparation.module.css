@@ -98,6 +98,23 @@
     font-weight: 600;
 }
 
+.dateBoundary {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: .625rem;
+}
+
+.dateBoundary select:disabled {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+}
+
+.productFilter {
+    grid-column: span 2;
+}
+
 .filterActions {
     display: flex;
     flex-wrap: wrap;
@@ -533,6 +550,10 @@
     .filters input,
     .filters select {
         font-size: 1rem;
+    }
+
+    .dateBoundary {
+        grid-column: 1 / -1;
     }
 
     .orderHeading {
