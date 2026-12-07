@@ -10,6 +10,21 @@ describe('preparation dates in Vietnam', () => {
         expect(preparationDateRange('2026-12-06', '')).toEqual({ from: '2026-12-05T17:00:00.000Z' });
         expect(preparationDateRange('', '2026-12-06')).toEqual({ to: '2026-12-06T16:59:59.999Z' });
     });
+    it('converts Vietnamese hours and includes the whole final minute', () => {
+        expect(preparationDateRange('2026-12-07', '2026-12-07', { fromTime: '06:30', toTime: '11:00' })).toEqual({
+            from: '2026-12-06T23:30:00.000Z', to: '2026-12-07T04:00:59.999Z',
+        });
+        expect(preparationDateRange('2026-12-07', '2026-12-07', { toTime: '08:30' })).toEqual({
+            from: '2026-12-06T17:00:00.000Z', to: '2026-12-07T01:30:59.999Z',
+        });
+    });
+    it('rejects a reversed time within one day, while allowing an overnight interval', () => {
+        const times = { fromTime: '23:00', toTime: '01:00' };
+        expect(() => preparationDateRange('2026-12-07', '2026-12-07', times)).toThrow(RangeError);
+        expect(preparationDateRange('2026-12-07', '2026-12-08', times)).toEqual({
+            from: '2026-12-07T16:00:00.000Z', to: '2026-12-07T18:00:59.999Z',
+        });
+    });
     it.each([['2026-12-07', '2026-12-06'], ['bad-date', ''], ['2026-02-30', ''], ['', '2026-13-01']])('rejects invalid or reversed calendar input %s %s', (from, to) => {
         expect(() => preparationDateRange(from, to)).toThrow(RangeError);
     });

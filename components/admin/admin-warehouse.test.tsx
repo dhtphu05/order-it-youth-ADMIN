@@ -295,7 +295,18 @@ describe("warehouse team workflow for admins", () => {
     fireEvent.change(dialog.getByLabelText("Tình nguyện viên"), { target: { value: "volunteer-1" } });
     fireEvent.change(dialog.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-06" } });
     fireEvent.change(dialog.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-07" } });
-    const filters = { paymentStatus: "PENDING", volunteerId: "volunteer-1", from: "2026-12-05T17:00:00.000Z", to: "2026-12-07T16:59:59.999Z" };
+    const startTime = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Giờ bắt đầu" });
+    const endTime = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Giờ kết thúc" });
+    for (const select of [startTime, endTime]) {
+      const minutes = Array.from(select.options).slice(1).map(({ value }) => {
+        const [hour, minute] = value.split(":").map(Number);
+        return hour * 60 + minute;
+      });
+      expect(minutes).toEqual(Array.from({ length: 48 }, (_, index) => index * 30));
+    }
+    fireEvent.change(startTime, { target: { value: "06:30" } });
+    fireEvent.change(endTime, { target: { value: "11:00" } });
+    const filters = { paymentStatus: "PENDING", volunteerId: "volunteer-1", from: "2026-12-05T23:30:00.000Z", to: "2026-12-07T04:00:59.999Z" };
     await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
       url: "/api/admin/warehouse/team-flow/candidates",
       params: expect.objectContaining({ ...filters, teamId: team.id, page: 1 }),
@@ -326,6 +337,11 @@ describe("warehouse team workflow for admins", () => {
     fireEvent.change(dialog.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-06" } });
     expect(dialog.getByText("Ngày kết thúc phải từ ngày bắt đầu trở đi.")).toBeVisible();
     expect(dialog.getByRole("button", { name: "Chốt đợt" })).toBeDisabled();
+    expect(dialog.queryByRole("button", { name: "Chọn tất cả đơn phù hợp" })).not.toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-07" } });
+    fireEvent.change(dialog.getByLabelText("Giờ bắt đầu"), { target: { value: "12:30" } });
+    fireEvent.change(dialog.getByLabelText("Giờ kết thúc"), { target: { value: "11:00" } });
+    expect(dialog.getByText("Giờ kết thúc phải từ giờ bắt đầu trở đi.")).toBeVisible();
     expect(dialog.queryByRole("button", { name: "Chọn tất cả đơn phù hợp" })).not.toBeInTheDocument();
   });
 

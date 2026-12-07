@@ -47,7 +47,11 @@ export type PreparationSummary = {
     items: PreparationItem[];
 };
 
-export function preparationDateRange(fromDate: string, toDate: string): Pick<PreparationFilters, 'from' | 'to'> {
+export function preparationDateRange(
+    fromDate: string,
+    toDate: string,
+    { fromTime = '', toTime = '' }: { fromTime?: string; toTime?: string } = {},
+): Pick<PreparationFilters, 'from' | 'to'> {
     for (const date of [fromDate, toDate].filter(Boolean)) {
         const parsed = new Date(`${date}T00:00:00.000Z`);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
@@ -55,9 +59,16 @@ export function preparationDateRange(fromDate: string, toDate: string): Pick<Pre
         }
     }
     if (fromDate && toDate && fromDate > toDate) throw new RangeError('Ngày kết thúc phải từ ngày bắt đầu trở đi.');
+    const minutes = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if ((fromTime && (!fromDate || !minutes.test(fromTime))) || (toTime && (!toDate || !minutes.test(toTime)))) {
+        throw new RangeError('Chọn ngày và giờ lọc hợp lệ.');
+    }
+    const startTime = fromTime || '00:00';
+    const endTime = toTime || '23:59';
+    if (fromDate === toDate && startTime > endTime) throw new RangeError('Giờ kết thúc phải từ giờ bắt đầu trở đi.');
     return {
-        ...(fromDate ? { from: new Date(`${fromDate}T00:00:00.000+07:00`).toISOString() } : {}),
-        ...(toDate ? { to: new Date(`${toDate}T23:59:59.999+07:00`).toISOString() } : {}),
+        ...(fromDate ? { from: new Date(`${fromDate}T${startTime}:00.000+07:00`).toISOString() } : {}),
+        ...(toDate ? { to: new Date(`${toDate}T${endTime}:59.999+07:00`).toISOString() } : {}),
     };
 }
 

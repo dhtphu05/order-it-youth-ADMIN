@@ -12,6 +12,8 @@ import { preparationDateRange, type PreparationFilters } from "@/src/lib/order-p
 import { getErrorMessage } from "./admin-order-display";
 
 const candidatePageSize = 10;
+const timeOptions = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"))
+  .flatMap((hour) => [`${hour}:00`, `${hour}:30`]);
 
 export const adminWarehousePath = "/api/admin/warehouse/team-flow";
 export const adminWarehouseKey = ["admin-warehouse-team"] as const;
@@ -29,7 +31,7 @@ type Candidate = {
 };
 
 type CandidateFilters = Pick<PreparationFilters, "q" | "paymentStatus" | "volunteerId" | "from" | "to">;
-const emptyFilters = { search: "", paymentStatus: "" as NonNullable<CandidateFilters["paymentStatus"]> | "", volunteerId: "", fromDate: "", toDate: "" };
+const emptyFilters = { search: "", paymentStatus: "" as NonNullable<CandidateFilters["paymentStatus"]> | "", volunteerId: "", fromDate: "", fromTime: "", toDate: "", toTime: "" };
 type Selection = { mode: "EXPLICIT"; ids: ReadonlySet<string> } | { mode: "ALL"; total: number; ids: ReadonlySet<string> };
 const emptySelection: Selection = { mode: "EXPLICIT", ids: new Set() };
 
@@ -86,7 +88,7 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, on
   let dates: Pick<CandidateFilters, "from" | "to"> = {};
   let dateError = "";
   try {
-    dates = preparationDateRange(filters.fromDate, filters.toDate);
+    dates = preparationDateRange(filters.fromDate, filters.toDate, filters);
   } catch (error) {
     dateError = error instanceof RangeError ? error.message : "Ngày lọc không hợp lệ.";
   }
@@ -255,20 +257,51 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, on
                         </select>
                       </label>
                     </div>
-                    <div className="grid gap-2 min-[380px]:grid-cols-2 sm:gap-3">
-                      <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                        Ngày tạo từ
-                        <Input type="date" value={filters.fromDate} aria-invalid={Boolean(dateError)}
-                          className="min-h-11 min-w-0 bg-background px-2 sm:px-3"
-                          onChange={(event) => changeFilters({ ...filters, fromDate: event.target.value })} />
-                      </label>
-                      <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                        Ngày tạo đến
-                        <Input type="date" value={filters.toDate} aria-invalid={Boolean(dateError)}
-                          className="min-h-11 min-w-0 bg-background px-2 sm:px-3"
-                          onChange={(event) => changeFilters({ ...filters, toDate: event.target.value })} />
-                      </label>
-                    </div>
+                    <fieldset className="min-w-0">
+                      <legend className="mb-2 text-xs font-medium text-muted-foreground">Thời gian tạo đơn · Giờ Việt Nam (UTC+7)</legend>
+                      <div className="grid gap-3 min-[380px]:grid-cols-2">
+                        <div className="grid min-w-0 gap-2">
+                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                            Ngày tạo từ
+                            <Input type="date" value={filters.fromDate} aria-invalid={Boolean(dateError)}
+                              className="min-h-11 min-w-0 bg-background px-2 sm:px-3"
+                              onChange={(event) => {
+                                const fromDate = event.target.value;
+                                changeFilters({ ...filters, fromDate, fromTime: fromDate ? filters.fromTime : "" });
+                              }} />
+                          </label>
+                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                            Giờ bắt đầu
+                            <select value={filters.fromTime} disabled={!filters.fromDate} aria-invalid={Boolean(dateError)}
+                              className={warehouseSelectClass}
+                              onChange={(event) => changeFilters({ ...filters, fromTime: event.target.value })}>
+                              <option value="">Từ đầu ngày</option>
+                              {timeOptions.map((time) => <option key={time} value={time}>{time}</option>)}
+                            </select>
+                          </label>
+                        </div>
+                        <div className="grid min-w-0 gap-2">
+                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                            Ngày tạo đến
+                            <Input type="date" value={filters.toDate} aria-invalid={Boolean(dateError)}
+                              className="min-h-11 min-w-0 bg-background px-2 sm:px-3"
+                              onChange={(event) => {
+                                const toDate = event.target.value;
+                                changeFilters({ ...filters, toDate, toTime: toDate ? filters.toTime : "" });
+                              }} />
+                          </label>
+                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                            Giờ kết thúc
+                            <select value={filters.toTime} disabled={!filters.toDate} aria-invalid={Boolean(dateError)}
+                              className={warehouseSelectClass}
+                              onChange={(event) => changeFilters({ ...filters, toTime: event.target.value })}>
+                              <option value="">Đến hết ngày</option>
+                              {timeOptions.map((time) => <option key={time} value={time}>{time}</option>)}
+                            </select>
+                          </label>
+                        </div>
+                      </div>
+                    </fieldset>
                     {(dateError || volunteers.isError || hasFilters) && (
                       <div className="flex flex-wrap items-center gap-x-3">
                         {dateError && <p role="alert" className="text-sm text-destructive">{dateError}</p>}
