@@ -4,11 +4,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { customInstance } from "@/lib/api/custom-instance";
-import { validateDateRange } from "@/src/lib/utils/admin-ux";
 import { WarehouseLoadError, warehouseQuantity, warehouseTableClass } from "./admin-warehouse-detail";
-import { warehouseSelectClass } from "./admin-warehouse-picker";
+import { emptyWarehouseDateRange, readWarehouseDateRange, WarehouseDateRangeFields, warehouseSelectClass } from "./admin-warehouse-filters";
 
 type SalesItem = {
   id: string;
@@ -86,10 +84,10 @@ function SalesItems({ items }: { items: SalesItem[] }) {
 
 export function AdminWarehouseSales() {
   const [teamId, setTeamId] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const error = Boolean(from) !== Boolean(to) ? "Chọn cả ngày bắt đầu và ngày kết thúc." : validateDateRange(from, to);
-  const params = { teamId: teamId || undefined, from: from || undefined, to: to || undefined };
+  const [dateRange, setDateRange] = useState(emptyWarehouseDateRange);
+  const { dates, error } = readWarehouseDateRange(dateRange);
+  const params = { teamId: teamId || undefined, ...dates };
+  const hasFilters = Boolean(teamId) || Object.values(dateRange).some(Boolean);
   const query = useQuery<ItemSales>({
     queryKey: ["admin-warehouse-item-sales", params],
     enabled: !error,
@@ -102,35 +100,32 @@ export function AdminWarehouseSales() {
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="warehouse-sales-title" className="text-lg font-bold">Số lượng bán theo mặt hàng</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Xếp theo số lượng đã thanh toán. Khoảng ngày tính theo ngày tạo đơn, giờ Việt Nam.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Xếp theo số lượng đã thanh toán.</p>
         </div>
         <Button type="button" variant="outline" className="min-h-11" onClick={() => void query.refetch()} disabled={query.isFetching || !!error}>
           <RefreshCw aria-hidden="true" className={query.isFetching ? "animate-spin" : ""} /> Làm mới
         </Button>
       </div>
-      <div className="grid min-w-0 gap-3 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-3">
-        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+      <div className="grid min-w-0 gap-4 rounded-xl border border-border bg-muted/35 p-3 sm:p-4 lg:grid-cols-[minmax(0,14rem)_minmax(0,32rem)]">
+        <label className="grid min-w-0 gap-1.5 self-start text-sm font-medium">
           Đội bán hàng
           <select className={warehouseSelectClass} value={teamId} onChange={(event) => setTeamId(event.target.value)}>
             <option value="">Tất cả đội</option>
             {query.data?.teams.map((team) => <option key={team.id} value={team.id}>{team.name}{team.isActive ? "" : " · Ngừng hoạt động"}</option>)}
           </select>
         </label>
-        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-          Từ ngày
-          <Input type="date" className="min-h-11 min-w-0 w-full" value={from} onChange={(event) => setFrom(event.target.value)} />
-        </label>
-        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-          Đến ngày
-          <Input type="date" className="min-h-11 min-w-0 w-full" value={to} onChange={(event) => setTo(event.target.value)} />
-        </label>
-        {Boolean(teamId || from || to) && (
-          <Button type="button" variant="ghost" className="min-h-11 justify-self-start" onClick={() => { setTeamId(""); setFrom(""); setTo(""); }}>
-            Xóa bộ lọc
-          </Button>
-        )}
+        <div className="min-w-0 space-y-2">
+          <WarehouseDateRangeFields value={dateRange} onChange={setDateRange} invalid={Boolean(error)} />
+          {(error || hasFilters) && (
+            <div className="flex flex-wrap items-center gap-x-3">
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              <Button type="button" variant="link" className="ml-auto min-h-11 p-0" onClick={() => { setTeamId(""); setDateRange(emptyWarehouseDateRange); }}>
+                Xóa bộ lọc
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!error && (query.isPending || query.isPlaceholderData) && <p role="status" className="text-sm text-muted-foreground">Đang tải số lượng bán…</p>}
       {!error && query.isError && <WarehouseLoadError onRetry={() => void query.refetch()}>Không tải được số lượng bán.</WarehouseLoadError>}
       {!error && query.data && !query.isPlaceholderData && !query.isError && <SalesItems items={query.data.items} />}

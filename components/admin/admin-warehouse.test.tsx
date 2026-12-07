@@ -220,7 +220,7 @@ describe("warehouse preparation and item sales", () => {
     expect(request.mock.calls.some(([config]) => config.url.endsWith("/batches") && config.method === "POST")).toBe(false);
   });
 
-  it("shows paid and pending item counts separately and filters sales by complete dates and team", async () => {
+  it("shows paid and pending quantities and filters sales by Vietnam time and team", async () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Số lượng bán" }));
     const table = await screen.findByRole("table", { name: "Số lượng bán theo mặt hàng" });
@@ -228,12 +228,23 @@ describe("warehouse preparation and item sales", () => {
     expect(within(table).getByRole("row", { name: /Combo trà/ })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Đội cũ · Ngừng hoạt động" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Đội bán hàng"), { target: { value: "retired-team" } });
-    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-12-01" } });
-    expect(screen.getByRole("alert")).toHaveTextContent("Chọn cả ngày bắt đầu và ngày kết thúc");
-    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-12-05" } });
+    fireEvent.change(screen.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-07" } });
+    const start = screen.getByRole("combobox", { name: "Giờ bắt đầu" });
+    fireEvent.change(start, { target: { value: "08:30" } });
     await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
-      url: "/api/admin/statistics/items", params: { teamId: "retired-team", from: "2026-12-01", to: "2026-12-05" },
+      url: "/api/admin/statistics/items", params: { teamId: "retired-team", from: "2026-12-07T01:30:00.000Z" },
     })));
+    fireEvent.change(screen.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-07" } });
+    const end = screen.getByRole("combobox", { name: "Giờ kết thúc" });
+    fireEvent.change(end, { target: { value: "11:30" } });
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/statistics/items", params: { teamId: "retired-team", from: "2026-12-07T01:30:00.000Z", to: "2026-12-07T04:30:59.999Z" },
+    })));
+    fireEvent.change(end, { target: { value: "08:00" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Giờ kết thúc phải từ giờ bắt đầu trở đi.");
+    expect(screen.queryByRole("table", { name: "Số lượng bán theo mặt hàng" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xóa bộ lọc" }));
+    expect(await screen.findByRole("table", { name: "Số lượng bán theo mặt hàng" })).toBeVisible();
   });
 });
 
