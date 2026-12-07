@@ -129,6 +129,56 @@ describe("warehouse preparation and item sales", () => {
     expect(text).not.toContain("NUOC-01");
   });
 
+  it("filters preview quantities by Vietnam time and carries the range into a new batch", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    const fetch = request.getMockImplementation()!;
+    request.mockImplementation(async (config: AxiosRequestConfig) => {
+      const result = await fetch(config);
+      return config.url?.endsWith("/preview") && config.data.to === "2026-12-07T04:00:59.999Z"
+        ? { ...result, totalOrders: 1, paidOrders: 1, pendingOrders: 0, items: [previewLine(3, 0)] }
+        : result;
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    await screen.findByRole("table", { name: "Số lượng cần chuẩn bị" });
+    fireEvent.change(screen.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-07" } });
+    fireEvent.change(screen.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-07" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Giờ bắt đầu" }), { target: { value: "08:30" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Giờ kết thúc" }), { target: { value: "11:00" } });
+    const bounds = { from: "2026-12-07T01:30:00.000Z", to: "2026-12-07T04:00:59.999Z" };
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/warehouse/team-flow/preview", data: { leaders: [], ...bounds },
+    })));
+    const table = await screen.findByRole("table", { name: "Số lượng cần chuẩn bị" });
+    const tea = within(table).getByRole("row", { name: /Trà đào/ });
+    expect(within(tea).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Trà đàoTRA-01", "3", "0", "3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách đặt hàng" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/Thời gian tạo đơn \(giờ Việt Nam\).*08:30.*11:00/)));
+
+    fireEvent.click(screen.getByRole("button", { name: "Chốt đợt" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Chốt đợt gom đơn" }));
+    fireEvent.change(dialog.getByLabelText("Đội bán hàng"), { target: { value: team.id } });
+    expect(dialog.getByLabelText("Giờ bắt đầu")).toHaveValue("08:30");
+    expect(dialog.getByLabelText("Giờ kết thúc")).toHaveValue("11:00");
+    await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+      url: "/api/admin/warehouse/team-flow/candidates", params: expect.objectContaining({ teamId: team.id, ...bounds }),
+    })));
+  });
+
+  it("hides quantities and disables refresh for an invalid preview range", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
+    await screen.findByRole("table", { name: "Số lượng cần chuẩn bị" });
+    fireEvent.change(screen.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-07" } });
+    fireEvent.change(screen.getByLabelText("Ngày tạo đến"), { target: { value: "2026-12-06" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
+    expect(screen.queryByRole("table", { name: "Số lượng cần chuẩn bị" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Làm mới" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Xóa khoảng thời gian" }));
+    expect(await screen.findByRole("table", { name: "Số lượng cần chuẩn bị" })).toBeVisible();
+  });
+
   it("keeps each catalog item on one copyable row when the clipboard is unavailable", async () => {
     const writeText = vi.fn().mockRejectedValue(new Error("Clipboard unavailable"));
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));

@@ -8,6 +8,7 @@ import {
   warehouseRequest, type WarehouseBatchSummary, type WarehousePage,
 } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { WarehouseBatchDialog, WarehouseLoadError, warehouseQuantity, warehouseTableClass } from "./admin-warehouse-detail";
+import { emptyWarehouseDateRange } from "./admin-warehouse-filters";
 import { AdminWarehouseLegacy } from "./admin-warehouse-legacy";
 import {
   adminWarehouseKey, adminWarehousePath, WarehouseOrderPicker, WarehousePagination, warehouseSelectClass, type WarehouseAdminTeam,
@@ -113,6 +114,7 @@ export function AdminWarehouse() {
   const [teamId, setTeamId] = useState("");
   const [leaderId, setLeaderId] = useState("");
   const [previewLeaders, setPreviewLeaders] = useState<Record<string, string>>({});
+  const [previewDates, setPreviewDates] = useState(emptyWarehouseDateRange);
   const [page, setPage] = useState(1);
   const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
   const batchTrigger = useRef<HTMLButtonElement | null>(null);
@@ -138,7 +140,8 @@ export function AdminWarehouse() {
       <PageHeader
         title="Gom đơn & bàn giao kho"
         description="Soạn theo món, giao cho trưởng nhóm và theo dõi hàng đang ở từng đội."
-        actions={options.data && <WarehouseOrderPicker teams={teams} initialTeamId={teamId} initialLeaderId={pickerLeaderId} onCreated={(id, trigger) => {
+        actions={options.data && <WarehouseOrderPicker teams={teams} initialTeamId={teamId} initialLeaderId={pickerLeaderId}
+          initialDates={tab === "preview" ? previewDates : undefined} onCreated={(id, trigger) => {
           setTab("batches");
           setPage(1);
           batchTrigger.current = trigger;
@@ -182,6 +185,7 @@ export function AdminWarehouse() {
       )}
       {tab === "preview" && (
         <AdminWarehousePreview teams={teams} teamId={teamId} selectedLeaders={previewLeaders}
+          dateRange={previewDates} onDateRangeChange={setPreviewDates}
           onTeamChange={changeTeam}
           onLeaderChange={(id, leader) => setPreviewLeaders((current) => ({ ...current, [id]: leader }))}
           reloadTeams={() => void options.refetch()}

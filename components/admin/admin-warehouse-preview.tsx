@@ -6,6 +6,7 @@ import { ChevronRight, ClipboardCopy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { warehouseRequest } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { getErrorMessage } from "./admin-order-display";
+import { emptyWarehouseDateRange, readWarehouseDateRange, WarehouseDateRangeFields, type WarehouseDateRange } from "./admin-warehouse-filters";
 import { WarehouseLoadError, warehouseQuantity, warehouseTableClass } from "./admin-warehouse-detail";
 import {
   adminWarehouseKey,
@@ -72,7 +73,7 @@ function PurchaseListCopy({ text, disabled }: { text: string; disabled: boolean 
         <ClipboardCopy aria-hidden="true" /> Sao chép danh sách đặt hàng
       </Button>
       {feedback === "copied" && <p role="status" className="text-sm text-emerald-700">Đã sao chép danh sách.</p>}
-      {feedback === "manual" && (
+      {feedback === "manual" && !disabled && (
         <label className="grid gap-1.5 text-sm text-muted-foreground">
           Chọn nội dung để sao chép
           <textarea value={text} readOnly rows={4} onFocus={(event) => event.target.select()} className="w-full resize-y rounded-lg border border-input bg-background p-2" />
@@ -133,7 +134,7 @@ function PreviewItems({ items }: { items: PreviewItem[] }) {
 }
 
 function PreviewScope({
-  preview, teamId, teams, selectedLeaders, onTeamChange, onLeaderChange, isFetching,
+  preview, teamId, teams, selectedLeaders, onTeamChange, onLeaderChange, isFetching, rangeDescription,
 }: {
   preview: Preview;
   teamId: string;
@@ -142,6 +143,7 @@ function PreviewScope({
   onTeamChange: (id: string) => void;
   onLeaderChange: (teamId: string, leaderId: string) => void;
   isFetching: boolean;
+  rangeDescription: string;
 }) {
   const selected = preview.teams.find((team) => team.teamId === teamId);
   const totals = teamId
@@ -162,6 +164,7 @@ function PreviewScope({
     : "";
   const copyText = [
     `Danh sách đặt hàng – ${currentTeam?.name ?? "Toàn đợt"}`,
+    rangeDescription && `Thời gian tạo đơn (giờ Việt Nam) ${rangeDescription}`,
     `Cập nhật ${updatedTime.format(new Date(preview.computedAt))}`,
     "SKU\tMón\tKho cần chuẩn bị",
     ...toOrder.map((item) => [clipboardCell(item.sku), clipboardCell(item.name), item.centralRequired].join("\t")),
@@ -244,11 +247,13 @@ function PreviewScope({
 }
 
 export function AdminWarehousePreview({
-  teams, teamId, selectedLeaders, onTeamChange, onLeaderChange, reloadTeams,
+  teams, teamId, selectedLeaders, dateRange, onDateRangeChange, onTeamChange, onLeaderChange, reloadTeams,
 }: {
   teams: WarehouseAdminTeam[];
   teamId: string;
   selectedLeaders: Record<string, string>;
+  dateRange: WarehouseDateRange;
+  onDateRangeChange: (value: WarehouseDateRange) => void;
   onTeamChange: (id: string) => void;
   onLeaderChange: (teamId: string, leaderId: string) => void;
   reloadTeams: () => void;
@@ -257,13 +262,20 @@ export function AdminWarehousePreview({
     const leaderId = selectedLeaders[team.id];
     return team.leaders.some((leader) => leader.id === leaderId) ? [{ teamId: team.id, leaderId }] : [];
   });
-  const query = useQuery({
-    queryKey: [...adminWarehouseKey, "preview", leaders],
-    queryFn: ({ signal }) => warehouseRequest<Preview>({ url: `${adminWarehousePath}/preview`, method: "POST", data: { leaders }, signal }),
-    placeholderData: (previousPreview) => previousPreview,
+  const { dates, error: dateError } = readWarehouseDateRange(dateRange);
+  const rangeKey = JSON.stringify(dates);
+  const rangeDescription = [
+    dates.from && `từ ${updatedTime.format(new Date(dates.from))}`,
+    dates.to && `đến ${updatedTime.format(new Date(dates.to))}`,
+  ].filter(Boolean).join(" ");
+  const query = useQuery<Preview>({
+    queryKey: [...adminWarehouseKey, "preview", rangeKey, leaders],
+    enabled: !dateError,
+    queryFn: ({ signal }) => warehouseRequest<Preview>({ url: `${adminWarehousePath}/preview`, method: "POST", data: { leaders, ...dates }, signal }),
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[2] === rangeKey ? previous : undefined,
     retry: false,
   });
-  const preview = query.data;
+  const preview = dateError ? undefined : query.data;
   const refresh = () => {
     reloadTeams();
     void query.refetch();
@@ -277,21 +289,34 @@ export function AdminWarehousePreview({
           <p className="mt-1 text-sm text-muted-foreground">Chỉ tính đơn đủ điều kiện chờ gom. Đơn đang giao và đã giao được tính ở Số lượng bán.</p>
           {preview && <p className="mt-1 text-xs text-muted-foreground">Cập nhật lúc <time dateTime={preview.computedAt}>{updatedTime.format(new Date(preview.computedAt))}</time></p>}
         </div>
-        <Button type="button" variant="outline" className="min-h-11" disabled={query.isFetching} onClick={refresh}>
+        <Button type="button" variant="outline" className="min-h-11" disabled={query.isFetching || Boolean(dateError)} onClick={refresh}>
           <RefreshCw className={query.isFetching ? "animate-spin" : ""} aria-hidden="true" /> Làm mới
         </Button>
       </div>
-      <label className="grid min-w-0 gap-1.5 text-sm font-medium sm:max-w-64">
-        Phạm vi xem
-        <select className={warehouseSelectClass} value={teamId} onChange={(event) => onTeamChange(event.target.value)}>
-          <option value="">Toàn đợt</option>
-          {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-        </select>
-      </label>
+      <div className="grid min-w-0 gap-4 rounded-xl border border-border bg-muted/35 p-3 sm:p-4 lg:grid-cols-[minmax(0,14rem)_minmax(0,32rem)]">
+        <label className="grid min-w-0 gap-1.5 self-start text-sm font-medium">
+          Phạm vi xem
+          <select className={warehouseSelectClass} value={teamId} onChange={(event) => onTeamChange(event.target.value)}>
+            <option value="">Toàn đợt</option>
+            {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+          </select>
+        </label>
+        <div className="min-w-0 space-y-2">
+          <WarehouseDateRangeFields value={dateRange} onChange={onDateRangeChange} invalid={Boolean(dateError)} />
+          {(dateError || Object.values(dateRange).some(Boolean)) && (
+            <div className="flex flex-wrap items-center gap-x-3">
+              {dateError && <p role="alert" className="text-sm text-destructive">{dateError}</p>}
+              <Button type="button" variant="link" className="ml-auto min-h-11 p-0" onClick={() => onDateRangeChange(emptyWarehouseDateRange)}>
+                Xóa khoảng thời gian
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
       {query.isFetching && <p role="status" className="text-sm text-muted-foreground">{preview ? "Đang cập nhật số lượng…" : "Đang tính số lượng cần chuẩn bị…"}</p>}
-      {query.isError && <WarehouseLoadError onRetry={refresh}>{getErrorMessage(query.error)}</WarehouseLoadError>}
+      {!dateError && query.isError && <WarehouseLoadError onRetry={refresh}>{getErrorMessage(query.error)}</WarehouseLoadError>}
       {preview && !query.isError && (
-        <PreviewScope preview={preview} teamId={teamId} teams={teams} selectedLeaders={selectedLeaders} onTeamChange={onTeamChange} onLeaderChange={onLeaderChange} isFetching={query.isFetching} />
+        <PreviewScope preview={preview} teamId={teamId} teams={teams} selectedLeaders={selectedLeaders} onTeamChange={onTeamChange} onLeaderChange={onLeaderChange} isFetching={query.isFetching} rangeDescription={rangeDescription} />
       )}
     </section>
   );

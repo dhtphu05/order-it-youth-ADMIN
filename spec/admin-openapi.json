@@ -6413,6 +6413,14 @@
             "items": {
               "$ref": "#/components/schemas/WarehousePreviewLeaderDto"
             }
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

@@ -8,16 +8,16 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { warehouseRequest, type WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
-import { preparationDateRange, type PreparationFilters } from "@/src/lib/order-preparation";
+import type { PreparationFilters } from "@/src/lib/order-preparation";
 import { getErrorMessage } from "./admin-order-display";
+import { emptyWarehouseDateRange, readWarehouseDateRange, WarehouseDateRangeFields, warehouseSelectClass, type WarehouseDateRange } from "./admin-warehouse-filters";
+
+export { warehouseSelectClass } from "./admin-warehouse-filters";
 
 const candidatePageSize = 10;
-const timeOptions = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"))
-  .flatMap((hour) => [`${hour}:00`, `${hour}:30`]);
 
 export const adminWarehousePath = "/api/admin/warehouse/team-flow";
 export const adminWarehouseKey = ["admin-warehouse-team"] as const;
-export const warehouseSelectClass = "min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
 
 export type WarehouseAdminTeam = { id: string; name: string; leaders: { id: string; name: string }[] };
 
@@ -31,7 +31,7 @@ type Candidate = {
 };
 
 type CandidateFilters = Pick<PreparationFilters, "q" | "paymentStatus" | "volunteerId" | "from" | "to">;
-const emptyFilters = { search: "", paymentStatus: "" as NonNullable<CandidateFilters["paymentStatus"]> | "", volunteerId: "", fromDate: "", fromTime: "", toDate: "", toTime: "" };
+const emptyFilters = { search: "", paymentStatus: "" as NonNullable<CandidateFilters["paymentStatus"]> | "", volunteerId: "", dateRange: emptyWarehouseDateRange };
 type Selection = { mode: "EXPLICIT"; ids: ReadonlySet<string> } | { mode: "ALL"; total: number; ids: ReadonlySet<string> };
 const emptySelection: Selection = { mode: "EXPLICIT", ids: new Set() };
 
@@ -60,10 +60,11 @@ export function WarehousePagination({ page, pages, disabled, onPage }: {
   );
 }
 
-export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, onCreated }: {
+export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, initialDates = emptyWarehouseDateRange, onCreated }: {
   teams: WarehouseAdminTeam[];
   initialTeamId: string;
   initialLeaderId: string;
+  initialDates?: WarehouseDateRange;
   onCreated: (batchId: string, trigger: HTMLButtonElement | null) => void;
 }) {
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -85,13 +86,7 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, on
       void queryClient.invalidateQueries({ queryKey: ["admin-warehouse"] });
     },
   });
-  let dates: Pick<CandidateFilters, "from" | "to"> = {};
-  let dateError = "";
-  try {
-    dates = preparationDateRange(filters.fromDate, filters.toDate, filters);
-  } catch (error) {
-    dateError = error instanceof RangeError ? error.message : "Ngày lọc không hợp lệ.";
-  }
+  const { dates, error: dateError } = readWarehouseDateRange(filters.dateRange);
   const candidateFilters: CandidateFilters = {
     ...dates,
     ...(filters.search.trim() ? { q: filters.search.trim() } : {}),
@@ -121,7 +116,7 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, on
   const total = dateError ? 0 : candidates.data?.total ?? 0;
   const selectedCount = selection.mode === "ALL" ? Math.max(0, selection.total - selection.ids.size) : selection.ids.size;
   const canSubmit = Boolean(name.trim() && teamId && leaderId && selectedCount && !dateError) && !create.isPending;
-  const hasFilters = Object.values(filters).some(Boolean);
+  const hasFilters = Boolean(filters.search || filters.paymentStatus || filters.volunteerId) || Object.values(filters.dateRange).some(Boolean);
   const isSelected = (id: string) => selection.mode === "ALL" ? !selection.ids.has(id) : selection.ids.has(id);
   const pageSelected = orders.length > 0 && orders.every((order) => isSelected(order.id));
 
@@ -131,10 +126,10 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, on
     create.reset();
   }
 
-  function changeTeam(id: string, initialLeader = "") {
+  function changeTeam(id: string, initialLeader = "", dateRange = filters.dateRange) {
     setTeamId(id);
     setLeaderId(initialLeader);
-    setFilters(emptyFilters);
+    setFilters({ ...emptyFilters, dateRange });
     setPage(1);
     clearSelection();
   }
@@ -143,7 +138,7 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, on
     if (create.isPending) return;
     if (next) {
       const initialTeam = teams.find((team) => team.id === initialTeamId);
-      changeTeam(initialTeam?.id ?? "", initialTeam?.leaders.some((leader) => leader.id === initialLeaderId) ? initialLeaderId : "");
+      changeTeam(initialTeam?.id ?? "", initialTeam?.leaders.some((leader) => leader.id === initialLeaderId) ? initialLeaderId : "", initialDates);
       setName("");
     }
     setOpen(next);
@@ -257,51 +252,8 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, on
                         </select>
                       </label>
                     </div>
-                    <fieldset className="min-w-0">
-                      <legend className="mb-2 text-xs font-medium text-muted-foreground">Thời gian tạo đơn · Giờ Việt Nam (UTC+7)</legend>
-                      <div className="grid gap-3 min-[380px]:grid-cols-2">
-                        <div className="grid min-w-0 gap-2">
-                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                            Ngày tạo từ
-                            <Input type="date" value={filters.fromDate} aria-invalid={Boolean(dateError)}
-                              className="min-h-11 min-w-0 bg-background px-2 sm:px-3"
-                              onChange={(event) => {
-                                const fromDate = event.target.value;
-                                changeFilters({ ...filters, fromDate, fromTime: fromDate ? filters.fromTime : "" });
-                              }} />
-                          </label>
-                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                            Giờ bắt đầu
-                            <select value={filters.fromTime} disabled={!filters.fromDate} aria-invalid={Boolean(dateError)}
-                              className={warehouseSelectClass}
-                              onChange={(event) => changeFilters({ ...filters, fromTime: event.target.value })}>
-                              <option value="">Từ đầu ngày</option>
-                              {timeOptions.map((time) => <option key={time} value={time}>{time}</option>)}
-                            </select>
-                          </label>
-                        </div>
-                        <div className="grid min-w-0 gap-2">
-                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                            Ngày tạo đến
-                            <Input type="date" value={filters.toDate} aria-invalid={Boolean(dateError)}
-                              className="min-h-11 min-w-0 bg-background px-2 sm:px-3"
-                              onChange={(event) => {
-                                const toDate = event.target.value;
-                                changeFilters({ ...filters, toDate, toTime: toDate ? filters.toTime : "" });
-                              }} />
-                          </label>
-                          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                            Giờ kết thúc
-                            <select value={filters.toTime} disabled={!filters.toDate} aria-invalid={Boolean(dateError)}
-                              className={warehouseSelectClass}
-                              onChange={(event) => changeFilters({ ...filters, toTime: event.target.value })}>
-                              <option value="">Đến hết ngày</option>
-                              {timeOptions.map((time) => <option key={time} value={time}>{time}</option>)}
-                            </select>
-                          </label>
-                        </div>
-                      </div>
-                    </fieldset>
+                    <WarehouseDateRangeFields value={filters.dateRange} invalid={Boolean(dateError)}
+                      onChange={(dateRange) => changeFilters({ ...filters, dateRange })} />
                     {(dateError || volunteers.isError || hasFilters) && (
                       <div className="flex flex-wrap items-center gap-x-3">
                         {dateError && <p role="alert" className="text-sm text-destructive">{dateError}</p>}
