@@ -55,6 +55,7 @@ export function isAdminOrderRoutedToWarehouse(order: OrderListItem) {
 
 export function canRunAdminOrderAction(action: OrderAction, order: OrderListItem) {
   if (action === "delete" && order.warehouse_workflow_version) return false;
+  if (action === "complete" && order.legacy_completion_blocked) return false;
   if (["start", "fail", "retry", "complete"].includes(action) && isAdminOrderRoutedToWarehouse(order)) {
     return false;
   }

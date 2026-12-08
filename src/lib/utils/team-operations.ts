@@ -22,6 +22,7 @@ export type OperationalOrder = OrderResponseDto & {
     warehouse_workflow_version?: number;
     warehouse_batch_id?: string | null;
     legacy_delivery_blocked?: boolean;
+    legacy_completion_blocked?: boolean;
 };
 
 export function getOrderAssigneeName(order: Pick<OperationalOrder, 'shipment'>) {

@@ -50,6 +50,7 @@ const state = vi.hoisted(() => ({
   deliveryStatus: undefined as "WAITING_HANDOVER" | "DELIVERED" | "FAILED" | undefined,
   warehousePhase: undefined as "AT_LEADER" | "DELIVERED" | "AT_VOLUNTEER" | undefined,
   legacyDeliveryBlocked: false,
+  legacyCompletionBlocked: false,
 }));
 function makeOrder(): OrderListItem {
   const order: OrderListItem = {
@@ -71,6 +72,7 @@ function makeOrder(): OrderListItem {
     delivery_failed_reason: state.deliveryStatus === "FAILED" ? "Khách hẹn lại chiều mai" : undefined,
     delivery_status: state.deliveryStatus,
     legacy_delivery_blocked: state.legacyDeliveryBlocked,
+    legacy_completion_blocked: state.legacyCompletionBlocked,
     warehouse_phase: state.warehousePhase,
     grand_total_vnd: 30000,
     note: "Gọi trước khi giao",
@@ -172,6 +174,7 @@ beforeEach(() => {
     deliveryStatus: undefined,
     warehousePhase: undefined,
     legacyDeliveryBlocked: false,
+    legacyCompletionBlocked: false,
   });
   for (const mutation of [
     mocks.payment,
@@ -523,6 +526,28 @@ describe("admin order lifecycle", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu giao" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Trạng thái đơn đã thay đổi");
     expect(mocks.start).not.toHaveBeenCalled();
+  });
+
+  it("routes blocked completion to warehouse and keeps reporting failure available", () => {
+    state.status = "FULFILLING";
+    state.legacyCompletionBlocked = true;
+    render(<AdminOrders />);
+    const detail = within(openDetail());
+    expect(detail.getByText(/trưởng nhóm xác nhận bàn giao đủ hàng/i)).toBeVisible();
+    expect(detail.getByRole("link", { name: "Xem bàn giao trong kho" })).toHaveAttribute("href", "/admin/warehouse");
+    expect(detail.queryByRole("button", { name: "Hoàn tất giao" })).not.toBeInTheDocument();
+    expect(detail.getByRole("button", { name: "Giao thất bại" })).toBeEnabled();
+  });
+
+  it("blocks a stale admin completion when current handoff verification is missing", async () => {
+    state.status = "FULFILLING";
+    const view = render(<AdminOrders />);
+    const dialog = openAction("Hoàn tất giao");
+    state.legacyCompletionBlocked = true;
+    view.rerender(<AdminOrders />);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hoàn tất giao hàng" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Trạng thái đơn đã thay đổi");
+    expect(mocks.complete).not.toHaveBeenCalled();
   });
 
   it("keeps controls unavailable while a mutation is pending", () => {

@@ -267,7 +267,7 @@ export function AdminOrderDetailContent({
   const note = getTeamNote(order);
   const seller = order.seller_name_snapshot;
   const sellerTeam = order.seller_team_name_snapshot;
-  const showWarehouse = !order.deleted_at && isAdminOrderRoutedToWarehouse(order);
+  const showWarehouse = !order.deleted_at && (isAdminOrderRoutedToWarehouse(order) || order.legacy_completion_blocked);
   const payment = order.payments?.find((record) => record.status === "SUCCESS" && record.provider_payload?.source === "VOLUNTEER_CONFIRMATION");
   const actions = ACTIONS.filter(({ type }) => canRunAdminOrderAction(type, order));
   const actionsDisabled = busy || loading || error;
@@ -307,8 +307,10 @@ export function AdminOrderDetailContent({
             <dd><StatusBadge {...getAdminOrderStatus(order)} /></dd>
           </div>
         </dl>
-        {order.delivery_status === "WAITING_HANDOVER" && !order.deleted_at && (
-          <p className="pt-3 text-sm text-muted-foreground">Trưởng nhóm xác nhận bàn giao đủ hàng trong Kho đội để TNV bắt đầu giao.</p>
+        {!order.deleted_at && (order.delivery_status === "WAITING_HANDOVER" || order.legacy_completion_blocked) && (
+          <p className="pt-3 text-sm text-muted-foreground">
+            Trưởng nhóm xác nhận bàn giao đủ hàng trong Kho đội {order.legacy_completion_blocked ? "trước khi hoàn tất giao." : "để TNV bắt đầu giao."}
+          </p>
         )}
         {showWarehouse && (
           <Link href="/admin/warehouse" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline">

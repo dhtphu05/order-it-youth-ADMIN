@@ -54,12 +54,14 @@ function sameActionState(previous: OperationalOrder, latest: OperationalOrder) {
         && previous.payment_status === latest.payment_status
         && previous.payment_method === latest.payment_method
         && previous.legacy_delivery_blocked === latest.legacy_delivery_blocked
+        && Boolean(previous.legacy_completion_blocked) === Boolean(latest.legacy_completion_blocked)
         && previous.delivery_status === latest.delivery_status
         && previous.grand_total_vnd === latest.grand_total_vnd;
 }
 
 const changedOrderMessage = 'Thông tin hoặc quyền xử lý đơn đã thay đổi. Vui lòng kiểm tra lại trước khi thao tác.';
 const missingOrderMessage = 'Đơn này không còn trong hàng đợi hiện tại. Vui lòng làm mới danh sách.';
+const missingHandoverMessage = 'Chờ trưởng nhóm xác nhận bàn giao đủ hàng trước khi giao khách.';
 
 export function ShipperOrdersList() {
     const { user } = useCurrentUser();
@@ -94,6 +96,8 @@ export function ShipperOrdersList() {
     const latestSelected = selected ? query.data?.data.find((order) => order.code === selected.code) : undefined;
     const selectionOwned = tab === 'unassigned' ? !latestSelected?.shipment?.assigned_user_id : Boolean(user?.id && latestSelected?.shipment?.assigned_user_id === user.id);
     const deliveryBlocked = selected?.legacy_delivery_blocked || latestSelected?.legacy_delivery_blocked;
+    const completionBlocked = selected?.legacy_completion_blocked || latestSelected?.legacy_completion_blocked;
+    const visibleConfirmation = completionBlocked && confirmation === 'complete' ? null : confirmation;
     const actions = getDeliveryActions(deliveryBlocked ? undefined : latestSelected?.shipment?.status, latestSelected?.order_status);
     const canHandleFulfillment = selected?.fulfillment_type === 'DELIVERY' || selected?.fulfillment_type === 'PICKUP_SCHOOL';
     const workflow = getFulfillmentContext(selected?.fulfillment_type);
@@ -140,11 +144,12 @@ export function ShipperOrdersList() {
             const latestActions = getDeliveryActions(latest.shipment?.status, latest.order_status);
             const ownerMatches = tab === 'unassigned' ? !latest.shipment?.assigned_user_id : Boolean(user?.id && latest.shipment?.assigned_user_id === user.id);
             const allowed = { assign: latestActions.canAssign, start: latestActions.canStart, complete: latestActions.canComplete, fail: latestActions.canFail }[action];
+            const awaitingHandover = action === 'complete' && latest.legacy_completion_blocked;
             setSelected(latest);
-            if (latest.legacy_delivery_blocked || !sameActionState(selected, latest) || !ownerMatches || !['DELIVERY', 'PICKUP_SCHOOL'].includes(latest.fulfillment_type) || !allowed) {
+            if (awaitingHandover || latest.legacy_delivery_blocked || !sameActionState(selected, latest) || !ownerMatches || !['DELIVERY', 'PICKUP_SCHOOL'].includes(latest.fulfillment_type) || !allowed) {
                 setConfirmation(null);
                 setReason('');
-                setError(changedOrderMessage);
+                setError(awaitingHandover ? missingHandoverMessage : changedOrderMessage);
                 return;
             }
             if (action === 'assign') await assign.mutateAsync(latest.code);
@@ -259,16 +264,16 @@ export function ShipperOrdersList() {
                         <div className="space-y-2 bg-white px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.04)] sm:px-6">
                             {confirmation === 'fail' && <div className="space-y-2"><label htmlFor="delivery-failure-reason" className="text-sm font-medium">{workflow.failureReasonLabel} <span className="text-red-600">*</span></label><Textarea id="delivery-failure-reason" autoFocus value={reason} onChange={(event) => { setReason(event.target.value); setError(''); }} placeholder="Ví dụ: không liên hệ được người nhận" disabled={pending} aria-invalid={Boolean(error && !reason.trim())} /><p className="text-xs text-slate-500">Lý do này giúp đội tiếp tục xử lý đơn hàng.</p></div>}
                             {(error || query.isError) && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error || 'Chưa xác minh được trạng thái đơn hàng. Vui lòng làm mới danh sách trước khi thao tác.'}</p>}{query.isFetching && !pending && <p role="status" className="text-center text-sm text-slate-500">Đang kiểm tra trạng thái mới nhất…</p>}
-                            {confirmation === 'complete' && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Xác nhận khách đã nhận đủ hàng.{selected.payment_status === 'PENDING' && ' Đơn vẫn chờ thanh toán. Kiểm tra giao dịch hoặc thu tiền và xác nhận riêng.'}</p>}
+                            {visibleConfirmation === 'complete' && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Xác nhận khách đã nhận đủ hàng.{selected.payment_status === 'PENDING' && ' Đơn vẫn chờ thanh toán. Kiểm tra giao dịch hoặc thu tiền và xác nhận riêng.'}</p>}
                             {pending && <p role="status" className="flex items-center justify-center gap-2 py-2 text-sm text-primary"><Loader2 className="h-4 w-4 animate-spin" />Đang cập nhật đơn hàng...</p>}
                             {canHandleFulfillment && tab === 'unassigned' && actions.canAssign && <Button className="h-12 w-full" disabled={actionDisabled} onClick={() => void handleAction('assign')}>Nhận đơn hàng này</Button>}
                             {canHandleFulfillment && tab === 'my' && actions.canStart && <Button className="h-12 w-full" disabled={actionDisabled} onClick={() => void handleAction('start')}><Truck className="h-4 w-4" />{workflow.startLabel}</Button>}
-                            {canHandleFulfillment && tab === 'my' && actions.canComplete && confirmation === null && <Button className="h-12 w-full" disabled={actionDisabled} onClick={() => setConfirmation('complete')}><CheckCircle2 className="h-4 w-4" />{workflow.completeLabel}</Button>}
-                            {confirmation && <div className="flex gap-2"><Button variant="outline" className="min-h-11 flex-1" disabled={pending} onClick={() => { setConfirmation(null); setError(''); }}>Quay lại</Button><Button className={`min-h-11 flex-1 ${confirmation === 'fail' ? 'bg-red-600 hover:bg-red-700' : ''}`} disabled={actionDisabled} onClick={() => void handleAction(confirmation)}>{confirmation === 'fail' ? 'Xác nhận thất bại' : workflow.confirmationLabel}</Button></div>}
-                            {deliveryBlocked && <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950"><p>Chờ trưởng nhóm xác nhận bàn giao đủ hàng trước khi giao khách.</p><Link className="inline-flex min-h-11 items-center font-semibold underline" href={`/team/orders/${encodeURIComponent(selected.code)}`}>Xem chi tiết đơn</Link></div>}
+                            {canHandleFulfillment && tab === 'my' && actions.canComplete && !completionBlocked && visibleConfirmation === null && <Button className="h-12 w-full" disabled={actionDisabled} onClick={() => setConfirmation('complete')}><CheckCircle2 className="h-4 w-4" />{workflow.completeLabel}</Button>}
+                            {visibleConfirmation && <div className="flex gap-2"><Button variant="outline" className="min-h-11 flex-1" disabled={pending} onClick={() => { setConfirmation(null); setError(''); }}>Quay lại</Button><Button className={`min-h-11 flex-1 ${visibleConfirmation === 'fail' ? 'bg-red-600 hover:bg-red-700' : ''}`} disabled={actionDisabled} onClick={() => void handleAction(visibleConfirmation)}>{visibleConfirmation === 'fail' ? 'Xác nhận thất bại' : workflow.confirmationLabel}</Button></div>}
+                            {(deliveryBlocked || completionBlocked) && <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950"><p>{missingHandoverMessage}</p><Link className="inline-flex min-h-11 items-center font-semibold underline" href={`/team/orders/${encodeURIComponent(selected.code)}`}>Xem chi tiết đơn</Link></div>}
                             {!deliveryBlocked && (!canHandleFulfillment || !Object.values(actions).some(Boolean)) && <p className="py-2 text-center text-sm text-slate-500">{!canHandleFulfillment ? 'Chưa xác định được hình thức nhận hàng.' : 'Không có thao tác xử lý ở trạng thái hiện tại.'}</p>}
                             {tab === 'my' && !pending && !['FULFILLED', 'CANCELLED'].includes(selected.order_status) && selected.shipment?.status !== 'DELIVERED' && <Button variant="outline" className="min-h-11 w-full" asChild><Link href={`/team/orders/${encodeURIComponent(selected.code)}`}>Chuyển người phụ trách</Link></Button>}
-                            {confirmation === null && <div className="flex gap-2">{canHandleFulfillment && tab === 'my' && actions.canFail && <Button variant="ghost" className="min-h-11 flex-1 text-red-700 hover:bg-red-50 hover:text-red-800" disabled={actionDisabled} onClick={() => setConfirmation('fail')}>{workflow.failureLabel}</Button>}<Button variant="ghost" className="min-h-11 flex-1 text-slate-500" disabled={pending} onClick={closeDetail}>Đóng</Button></div>}
+                            {visibleConfirmation === null && <div className="flex gap-2">{canHandleFulfillment && tab === 'my' && actions.canFail && <Button variant="ghost" className="min-h-11 flex-1 text-red-700 hover:bg-red-50 hover:text-red-800" disabled={actionDisabled} onClick={() => setConfirmation('fail')}>{workflow.failureLabel}</Button>}<Button variant="ghost" className="min-h-11 flex-1 text-slate-500" disabled={pending} onClick={closeDetail}>Đóng</Button></div>}
                         </div>
                     </>}
                 </DialogContent>

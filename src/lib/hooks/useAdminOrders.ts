@@ -37,6 +37,7 @@ export type AdminOrder = Omit<OrderResponseDto, "items" | "team"> & {
   warehouse_phase?: WarehouseOrderPhase | null;
   delivery_status?: "WAITING_HANDOVER" | "UNASSIGNED" | "READY" | "IN_TRANSIT" | "FAILED" | "DELIVERED" | "CANCELLED" | null;
   legacy_delivery_blocked?: boolean;
+  legacy_completion_blocked?: boolean;
   deleted_at?: string | null;
   can_delete?: boolean;
   payments?: (PaymentRecordDto & {

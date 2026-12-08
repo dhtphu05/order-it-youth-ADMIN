@@ -345,6 +345,21 @@ describe('shipper workflow', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Đã xác nhận giao thành công');
     });
 
+    it('keeps failure reporting available when an in-transit order still needs handover before completion', async () => {
+        const waiting = { ...order, legacy_completion_blocked: true, shipment: { ...order.shipment, status: 'IN_TRANSIT' } };
+        mocks.my.mockReturnValue(query([waiting]));
+        render(<ShipperOrdersList />);
+        fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+        const dialog = within(screen.getByRole('dialog'));
+        expect(dialog.getByText(/trưởng nhóm xác nhận bàn giao đủ hàng/i)).toBeVisible();
+        expect(dialog.queryByRole('button', { name: 'Đã giao hàng' })).not.toBeInTheDocument();
+        fireEvent.click(dialog.getByRole('button', { name: 'Giao hàng thất bại' }));
+        fireEvent.change(dialog.getByLabelText(/Lý do giao thất bại/), { target: { value: 'Chưa nhận đủ hàng' } });
+        fireEvent.click(dialog.getByRole('button', { name: 'Xác nhận thất bại' }));
+        await waitFor(() => expect(mocks.fail).toHaveBeenCalledExactlyOnceWith({ code: order.code, data: { reason: 'Chưa nhận đủ hàng' } }));
+        expect(mocks.complete).not.toHaveBeenCalled();
+    });
+
     it('records a trimmed failure reason and shows the saved outcome', async () => {
         mocks.my.mockReturnValue(query([{ ...order, shipment: { status: 'IN_TRANSIT', assigned_user_id: 'shipper-1' } }]));
         render(<ShipperOrdersList />);
@@ -529,6 +544,25 @@ describe('shipper workflow', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã giao' }));
         await waitFor(() => expect(initial.refetch).toHaveBeenCalledOnce());
         expect(await screen.findByRole('alert')).toHaveTextContent('thay đổi');
+        expect(mocks.complete).not.toHaveBeenCalled();
+        expect(mocks.toast).not.toHaveBeenCalled();
+    });
+
+    it('rejects an open completion when verification finds missing handover', async () => {
+        const active = { ...order, shipment: { ...order.shipment, status: 'IN_TRANSIT' } };
+        const initial = query([active]);
+        const waiting = query([{ ...active, legacy_completion_blocked: true }]);
+        initial.refetch.mockImplementation(async () => {
+            mocks.my.mockReturnValue(waiting);
+            return { data: waiting.data, isError: false };
+        });
+        mocks.my.mockReturnValue(initial);
+        render(<ShipperOrdersList />);
+        fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Đã giao hàng' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã giao' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(/trưởng nhóm xác nhận bàn giao đủ hàng/i);
+        expect(screen.queryByRole('button', { name: 'Xác nhận đã giao' })).not.toBeInTheDocument();
         expect(mocks.complete).not.toHaveBeenCalled();
         expect(mocks.toast).not.toHaveBeenCalled();
     });
