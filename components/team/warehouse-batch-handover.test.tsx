@@ -57,11 +57,11 @@ const otherBatch: WarehouseBatchDetail = {
     ...batch, id: "batch-2", name: "Đợt chiều", totalOrders: 0, atLeader: 0, orders: [],
 };
 
-function renderWorkspace() {
+function renderWorkspace(detail: WarehouseBatchDetail = batch) {
     network.mockReset();
     network.mockImplementation(async ({ url }) => {
         if (url.endsWith("/batches")) return { data: [batch, otherBatch], total: 2 };
-        if (url.endsWith("/batches/batch-1")) return batch;
+        if (url.endsWith("/batches/batch-1")) return detail;
         if (url.endsWith("/batches/batch-2")) return otherBatch;
         throw new Error(`Unexpected request: ${url}`);
     });
@@ -75,8 +75,8 @@ function renderWorkspace() {
     return onAction;
 }
 
-async function openBatch() {
-    const onAction = renderWorkspace();
+async function openBatch(detail: WarehouseBatchDetail = batch) {
+    const onAction = renderWorkspace(detail);
     fireEvent.click(await screen.findByRole("button", { name: "Xem đợt Đợt sáng" }));
     return onAction;
 }
@@ -156,6 +156,31 @@ describe("warehouse handover by volunteer", () => {
         fireEvent.click(open);
         expect(handover.queryByRole("region", { name: "Tổng món cần bàn giao" })).not.toBeInTheDocument();
         expect(open).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("excludes delivered orders from the ordinary handover and exposes reconciliation for the courier", async () => {
+        const delivered: WarehouseOrder = {
+            ...firstOrder, id: "early-order", code: "EARLY-001", phase: "DELIVERED", deliveryStatus: "DELIVERED",
+            reconcileHandoverVolunteerId: "staff-2", reconcileHandoverVolunteerName: "Bảo Ngân",
+        };
+        const onAction = await openBatch({
+            ...batch, totalOrders: 5, delivered: 1, orders: [...batch.orders, delivered],
+        });
+        const handover = within(await screen.findByRole("region", { name: "Bàn giao theo TNV" }));
+        fireEvent.click(handover.getByRole("button", { name: "Bàn giao 1 đơn cho Bảo Ngân" }));
+        expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ orders: [batch.orders[2]] }));
+
+        const filter = screen.getByRole("combobox", { name: "Lọc đơn trong đợt" });
+        fireEvent.change(filter, { target: { value: "RECONCILE_HANDOVER" } });
+        const row = screen.getByText("EARLY-001").closest("tr")!;
+        expect(within(row).getByText("Chờ đối soát bàn giao")).toBeVisible();
+        expect(within(row).getByText("Bảo Ngân")).toBeVisible();
+        expect(screen.queryByText("ORD-001")).not.toBeInTheDocument();
+        fireEvent.click(within(row).getByRole("button", { name: "Bàn giao sau giao khách EARLY-001" }));
+        expect(onAction).toHaveBeenLastCalledWith({
+            kind: "handover", batchId: batch.id, batchName: batch.name, orders: [delivered],
+            reconcileDelivery: true, lockRecipient: true, suggestedVolunteer: "staff-2",
+        });
     });
 
     it("shows the held and required counts together beside an item photograph in confirmation", () => {

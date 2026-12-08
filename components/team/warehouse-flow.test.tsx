@@ -65,6 +65,7 @@ beforeEach(() => {
         if (method === "POST") return Promise.resolve({ ok: true });
         if (url.endsWith("/access")) return Promise.resolve(access);
         if (url.endsWith("/mine")) return Promise.resolve({ data: [mine], total: 1 });
+        if (url.endsWith("/volunteer-holdings")) return Promise.resolve({ items: [], heldQuantity: 0, deficitQuantity: 0 });
         if (url.endsWith("/members")) return Promise.resolve({ data: [{ id: "staff-1", name: "Minh An" }] });
         if (url.endsWith("/stock")) return Promise.resolve({ data: [] });
         if (url.endsWith("/orders")) return Promise.resolve({ data: [{ ...mine, phase: "CANCELLED" }], total: 1 });
@@ -268,8 +269,9 @@ describe("team custody workspace", () => {
             : respond(config));
         renderWorkspace(<TeamWarehouse />);
         await openTracking();
-        await screen.findByRole("option", { name: "Minh An" });
-        fireEvent.change(await screen.findByRole("combobox", { name: "Lọc theo TNV" }), { target: { value: "staff-1" } });
+        const volunteerFilter = await screen.findByRole("combobox", { name: "Lọc theo TNV" });
+        await within(volunteerFilter).findByRole("option", { name: "Minh An" });
+        fireEvent.change(volunteerFilter, { target: { value: "staff-1" } });
         fireEvent.change(screen.getByRole("combobox", { name: "Lọc theo bàn giao hàng" }), { target: { value: "AT_VOLUNTEER" } });
         fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ORD" } });
         fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
@@ -331,9 +333,31 @@ describe("team custody workspace", () => {
         expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
     });
 
+    it("lets the lead open after-delivery handover from the order detail", async () => {
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/orders")
+            ? Promise.resolve({ data: [{
+                ...mine, batchId: "batch-1", phase: "DELIVERED", deliveryStatus: "DELIVERED",
+                volunteerId: null, volunteerName: null, reconcileHandoverVolunteerId: "staff-1", reconcileHandoverVolunteerName: "Minh An",
+                items: [{ ...item, leaderHeld: item.quantity, volunteerHeld: 0 }],
+            }], total: 1 })
+            : respond(config));
+        renderWorkspace(<TeamWarehouse />);
+        await openTracking();
+        fireEvent.click(await screen.findByRole("button", { name: "Chi tiết đơn ORD-001" }));
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Đã giao khách")).toBeVisible();
+        expect(detail.getByText("Chờ đối soát bàn giao")).toBeVisible();
+        fireEvent.click(detail.getByRole("button", { name: "Bàn giao sau giao khách" }));
+        expect(screen.getByRole("dialog", { name: "Bàn giao sau giao khách" })).toBeVisible();
+        expect(network.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+    });
+
     it("keeps the cash label without asking for remittance on a cancelled warehouse order", async () => {
-        network.mockImplementationOnce(() => Promise.resolve(access));
-        network.mockImplementationOnce(() => Promise.resolve({ data: [{ ...mine, phase: "CANCELLED", canDeliver: false, canConfirmPayment: false }], total: 1 }));
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? Promise.resolve({ data: [{ ...mine, phase: "CANCELLED", canDeliver: false, canConfirmPayment: false }], total: 1 })
+            : respond(config));
         renderWorkspace(<TeamMyWarehouseOrders />);
         fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));
@@ -342,8 +366,10 @@ describe("team custody workspace", () => {
     });
 
     it("keeps cash and QR in warehouse order details without initiating a payment", async () => {
-        network.mockImplementationOnce(() => Promise.resolve(access));
-        network.mockImplementationOnce(() => Promise.resolve({ data: [{ ...mine, paymentMethod: "CASH", phase: "DELIVERED", paymentStatus: "SUCCESS", canDeliver: false, canConfirmPayment: false }], total: 1 }));
+        const respond = network.getMockImplementation()!;
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? Promise.resolve({ data: [{ ...mine, paymentMethod: "CASH", phase: "DELIVERED", paymentStatus: "SUCCESS", canDeliver: false, canConfirmPayment: false }], total: 1 })
+            : respond(config));
         renderWorkspace(<TeamMyWarehouseOrders />);
         fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         const dialog = within(screen.getByRole("dialog", { name: "ORD-001" }));

@@ -29,9 +29,14 @@ const order = {
 };
 
 const clients: QueryClient[] = [];
-let current: typeof order & { deliveryFailedReason?: string };
+let current: typeof order & {
+    deliveryFailedReason?: string;
+    canRecordDeliveryBeforeHandover?: boolean;
+    deliveryHandoverPending?: boolean;
+};
 let deliveryError: unknown;
 let canEditPayment: boolean;
+let balance: number;
 
 function renderOrders() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -51,10 +56,18 @@ beforeEach(() => {
     current = { ...order };
     deliveryError = undefined;
     canEditPayment = true;
+    balance = 0;
     showToast.mockClear();
     request.mockReset().mockImplementation(async ({ url, method, data }) => {
         if (url.endsWith("/access")) return { teams: [{ id: "team-1", name: "Đội A", canManage: false }] };
         if (url.endsWith("/mine")) return { data: [current], total: 1, totalAmountVnd: 90000 };
+        if (url.endsWith("/volunteer-holdings")) return {
+            items: balance ? [{
+                key: "item-1", variantId: "item-1", name: "Bánh mì", balance,
+                pendingOrders: [{ code: "ORD-001", quantity: 2 }],
+            }] : [],
+            heldQuantity: Math.max(balance, 0), deficitQuantity: Math.max(-balance, 0),
+        };
         if (url.endsWith("/payment-method")) {
             if (method === "PATCH") current = { ...current, paymentMethod: data.payment_method };
             return { payment_method: current.paymentMethod, can_edit: canEditPayment };
@@ -76,7 +89,11 @@ beforeEach(() => {
             return { ok: true };
         }
         if (url.endsWith("/delivered")) {
-            current = { ...current, phase: "DELIVERED", deliveryStatus: "DELIVERED", canDeliver: false, canReportDeliveryFailure: false };
+            if (data.allowUnrecordedHandover) balance -= 2;
+            current = {
+                ...current, phase: "DELIVERED", deliveryStatus: "DELIVERED", canRecordDeliveryBeforeHandover: false,
+                deliveryHandoverPending: Boolean(data.allowUnrecordedHandover), canDeliver: false, canReportDeliveryFailure: false,
+            };
             return { ok: true };
         }
         if (url.endsWith("/confirm-payment")) {
@@ -120,6 +137,35 @@ describe("TNV warehouse delivery", () => {
         expect(screen.queryByRole("button", { name: /Xác nhận giao đơn ORD-001|Báo giao thất bại|Giao lại/ })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         expect(within(screen.getByRole("dialog", { name: "ORD-001" })).getByText("Nhận đủ hàng từ trưởng nhóm trước khi giao cho khách.")).toBeVisible();
+    });
+
+    it("acknowledges an unrecorded handover before delivering and refreshes the signed balance", async () => {
+        current = {
+            ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
+            canDeliver: false, canRecordDeliveryBeforeHandover: true, canReportDeliveryFailure: false,
+        };
+        renderOrders();
+        expect(await screen.findByText("Chờ trưởng nhóm bàn giao")).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: "Xác nhận giao đơn ORD-001" }));
+        const delivery = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
+        expect(delivery.getByText(/số dư có thể âm/i)).toBeVisible();
+        expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(false);
+
+        fireEvent.click(delivery.getByRole("button", { name: "Xác nhận đã giao" }));
+        expect(await screen.findByText("Đã giao khách")).toBeVisible();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/orders/order-1/delivered", method: "POST", params: { teamId: "team-1" },
+            data: { expectedDeliveryAttempts: 2, allowUnrecordedHandover: true },
+        }));
+        const holdings = within(screen.getByRole("region", { name: "Hàng tôi đang giữ" }));
+        expect(await holdings.findByText("Chờ đối soát 2 món")).toBeVisible();
+        expect(screen.getByText("Chưa ghi nhận bàn giao")).toBeVisible();
+        expect(screen.queryByText("Đã bàn giao cho TNV")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Đã giao khách")).toBeVisible();
+        expect(detail.getByText("Chưa ghi nhận bàn giao")).toBeVisible();
     });
 
     it("shows a success toast once after confirming receipt of payment", async () => {

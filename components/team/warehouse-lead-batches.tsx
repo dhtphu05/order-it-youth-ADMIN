@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { WarehouseBatchDetail, WarehouseBatchSummary, WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { formatDateTime } from "@/src/lib/utils/team-operations";
 import { useTeamWarehouseQuery } from "./warehouse-data";
-import { canHandoverOrder, type LeadAction } from "./warehouse-lead-actions";
+import { canHandoverOrder, canReconcileHandoverOrder, type LeadAction } from "./warehouse-lead-actions";
 import { LeadOrderRows } from "./warehouse-lead-orders";
 import { WarehouseHandoverItems } from "./warehouse-handover-items";
 import {
@@ -115,6 +115,7 @@ function WarehouseBatchDetails({ teamId, batch, onBack, onOpenOrder, onAction }:
     const heading = useRef<HTMLHeadingElement>(null);
     const summary = detail.data?.id === batch.id && detail.data.teamId === teamId ? detail.data : null;
     const progress = summary ?? batch;
+    const pendingReconciliation = summary ? ordersInBatch(summary).filter(canReconcileHandoverOrder).length : 0;
     const statuses = [
         { count: progress.atLeader, label: "chờ bàn giao", tone: "bg-amber-100 text-amber-900" },
         { count: progress.atVolunteer, label: "TNV đang giữ", tone: "bg-sky-100 text-sky-900" },
@@ -169,6 +170,9 @@ function WarehouseBatchDetails({ teamId, batch, onBack, onOpenOrder, onAction }:
                                 <option value="AT_VOLUNTEER">TNV đang giữ</option>
                                 <option value="FAILED">Giao thất bại</option>
                                 <option value="DELIVERED">Đã giao khách</option>
+                                {(pendingReconciliation > 0 || filter === "RECONCILE_HANDOVER") && (
+                                    <option value="RECONCILE_HANDOVER">Chờ đối soát bàn giao ({number.format(pendingReconciliation)})</option>
+                                )}
                                 <option value="CANCELLED">Đã hủy</option>
                             </select>
                         </label>
@@ -219,7 +223,12 @@ function BatchOrders({ detail, filter, onOpenOrder, onAction }: {
     onOpenOrder: (order: WarehouseOrder) => void;
     onAction: (action: LeadAction) => void;
 }) {
-    const rows = ordersInBatch(detail).filter(order => filter === "ALL" || (filter === "FAILED" ? order.deliveryStatus === "FAILED" : order.phase === filter));
+    const rows = ordersInBatch(detail).filter(order => {
+        if (filter === "ALL") return true;
+        if (filter === "FAILED") return order.deliveryStatus === "FAILED";
+        if (filter === "RECONCILE_HANDOVER") return canReconcileHandoverOrder(order);
+        return order.phase === filter;
+    });
 
     return rows.length
         ? <LeadOrderRows orders={rows} batchId={detail.id} batchName={detail.name} onOpen={onOpenOrder} onAction={onAction} />

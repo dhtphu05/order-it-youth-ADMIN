@@ -49,6 +49,10 @@ export type WarehouseOrder = {
   canRecover?: boolean;
   canConfirmPayment?: boolean;
   canDeliver?: boolean;
+  canRecordDeliveryBeforeHandover?: boolean;
+  deliveryHandoverPending?: boolean;
+  reconcileHandoverVolunteerId?: string | null;
+  reconcileHandoverVolunteerName?: string | null;
   items: {
     variantId: string;
     name: string;

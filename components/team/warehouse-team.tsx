@@ -14,6 +14,7 @@ import { WarehouseLeadActions, type LeadAction, type WarehouseMember } from "./w
 import { WarehouseBatchWorkspace } from "./warehouse-lead-batches";
 import { LeadOrderDetails, LeadOrderRows } from "./warehouse-lead-orders";
 import { OrderPreparation } from "./order-preparation";
+import { VolunteerHoldingsPanel } from "./warehouse-volunteer-holdings";
 import { StockOrdersDetails, TeamStockOverview, TeamStockTable } from "./warehouse-lead-stock";
 import {
     useCheckWarehousePage, useWarehouseTrigger, warehouseField, WarehouseMessage,
@@ -120,6 +121,7 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
                             <Button type="button" size="sm" variant={scope === "recovery" ? "secondary" : "ghost"} aria-pressed={scope === "recovery"} onClick={() => setScope("recovery")}>Chờ thu hồi</Button>
                         </div>
                     </div>
+                    {scope === "all" && <VolunteerHoldingsPanel teamId={teamId} manager />}
                     <LeadOrdersQueue key={scope} teamId={teamId} recovery={scope === "recovery"} onOpen={selectOrder} onAction={selectAction} />
                 </Tabs.Content>
             </Tabs.Root>

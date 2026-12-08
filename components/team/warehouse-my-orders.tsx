@@ -8,6 +8,7 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { toast } from "@/components/ui/use-toast";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderPaymentMethodControl } from "@/components/orders/order-payment-method-control";
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { formatCurrency } from "@/src/lib/utils/team-operations";
 import { useSelectedWarehouseTeam, useTeamWarehouseQuery, useWarehouseTeamAction } from "./warehouse-data";
+import { VolunteerHoldingsPanel } from "./warehouse-volunteer-holdings";
 import {
     useCheckWarehousePage, useWarehouseTrigger, WarehouseDialog, warehouseErrorMessage,
     warehouseField, WarehouseItemList, WarehouseMessage, warehousePanel, WarehousePager,
@@ -43,11 +45,17 @@ const paymentOptions = [
 ];
 const pageSize = 16;
 const orderGrid = "lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,.92fr)_minmax(5.75rem,.57fr)_16.5rem] lg:items-center lg:gap-x-4 lg:px-5 xl:gap-x-6";
+const pendingHandoverLabel = "Chưa ghi nhận bàn giao";
 
 function deliveryStatusOf(order: WarehouseOrder) {
     if (order.deliveryStatus) return order.deliveryStatus;
     if (order.phase === "DELIVERED" || order.phase === "CANCELLED") return order.phase;
+    if (order.canRecordDeliveryBeforeHandover) return "WAITING_HANDOVER";
     return order.canDeliver ? "READY" : "WAITING_HANDOVER";
+}
+
+function isDeliveredAwaitingHandover(order: WarehouseOrder) {
+    return deliveryStatusOf(order) === "DELIVERED" && order.deliveryHandoverPending;
 }
 
 function OrderFact({ label, children, compact }: { label: string; children: ReactNode; compact?: boolean }) {
@@ -86,7 +94,12 @@ export function TeamMyWarehouseOrders({ initialSearch = "", initialTeamId = "" }
             {access.isPending && <WarehouseMessage busy>Đang tải đội bán hàng…</WarehouseMessage>}
             {access.isError && <WarehouseMessage onRetry={() => void access.refetch()}>Chưa tải được quyền truy cập.</WarehouseMessage>}
             {access.isSuccess && !selected && <WarehouseMessage>Bạn chưa tham gia đội bán hàng nào.</WarehouseMessage>}
-            {selected && <TeamMyOrderList key={`${selected.id}:${initialSearch}`} teamId={selected.id} initialSearch={initialSearch} />}
+            {selected && (
+                <>
+                    <VolunteerHoldingsPanel key={selected.id} teamId={selected.id} />
+                    <TeamMyOrderList key={`${selected.id}:${initialSearch}`} teamId={selected.id} initialSearch={initialSearch} />
+                </>
+            )}
         </div>
     );
 }
@@ -195,7 +208,8 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
 }
 
 function MyOrderRow({ order, onOpen }: { order: WarehouseOrder; onOpen: OpenOrderAction }) {
-    const handoff = getOrderWarehouseLabel(order.phase);
+    const awaitingHandover = isDeliveredAwaitingHandover(order);
+    const handoff = awaitingHandover ? pendingHandoverLabel : getOrderWarehouseLabel(order.phase);
 
     return (
         <li
@@ -224,7 +238,9 @@ function MyOrderRow({ order, onOpen }: { order: WarehouseOrder; onOpen: OpenOrde
                 <OrderFact label="Giao khách" compact>
                     <div className="space-y-1">
                         <OrderDelivery order={order} />
-                        {handoff && order.phase !== "CANCELLED" && <p className="text-xs leading-5 text-muted-foreground">{handoff}</p>}
+                        {handoff && order.phase !== "CANCELLED" && (
+                            <p className={cn("text-xs leading-5", awaitingHandover ? "font-medium text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{handoff}</p>
+                        )}
                     </div>
                 </OrderFact>
             </div>
@@ -254,8 +270,9 @@ const primaryOrderActions = {
 
 function MyOrderRowActions({ order, onOpen }: { order: WarehouseOrder; onOpen: OpenOrderAction }) {
     const status = deliveryStatusOf(order);
-    const canDeliver = order.canDeliver && (status === "READY" || status === "IN_TRANSIT");
-    const canReport = order.canReportDeliveryFailure && canDeliver;
+    const readyToDeliver = order.canDeliver && (status === "READY" || status === "IN_TRANSIT");
+    const canDeliver = readyToDeliver || order.canRecordDeliveryBeforeHandover;
+    const canReport = order.canReportDeliveryFailure && readyToDeliver;
     const canRetry = order.canRetryDelivery && status === "FAILED";
     const primary = canDeliver ? "deliver" : canRetry ? "retry" : order.canConfirmPayment ? "pay" : null;
     const canPayFromMenu = order.canConfirmPayment && primary !== "pay";
@@ -349,6 +366,7 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
     const deliveryConfirm = useRef<HTMLButtonElement>(null);
     const mutation = useWarehouseTeamAction();
     const paying = kind === "pay";
+    const recordingBeforeHandover = kind === "deliver" && order.canRecordDeliveryBeforeHandover;
     const isUnpaid = order.paymentStatus === "PENDING";
     const transferPending = isUnpaid && (preference === "VIETQR" || preference === "MANUAL_TRANSFER");
     useEffect(() => {
@@ -359,13 +377,21 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
         return (
             <WarehouseDialog title={order.code} description={order.customerName} onClose={onClose} returnFocus={returnFocus}>
                 <div className="grid min-w-0 grid-cols-2 gap-3 rounded-xl bg-muted/40 p-3">
-                    <OrderFact label="Bàn giao hàng"><OrderWarehouseBadge phase={order.phase} /></OrderFact>
+                    <OrderFact label="Bàn giao hàng">
+                        {isDeliveredAwaitingHandover(order)
+                            ? <StatusBadge status="PENDING" label={pendingHandoverLabel} />
+                            : <OrderWarehouseBadge phase={order.phase} />}
+                    </OrderFact>
                     <OrderFact label="Giao khách"><OrderDelivery order={order} /></OrderFact>
                     <OrderFact label="Phương thức thanh toán"><OrderPaymentMethodBadge method={order.paymentMethod} /></OrderFact>
                     <OrderFact label="Trạng thái thanh toán"><WarehousePayment order={{ ...order, paymentMethod: null }} /></OrderFact>
                 </div>
                 {deliveryStatusOf(order) === "WAITING_HANDOVER" && (
-                    <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">Nhận đủ hàng từ trưởng nhóm trước khi giao cho khách.</p>
+                    <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+                        {order.canRecordDeliveryBeforeHandover
+                            ? "Chưa có xác nhận bàn giao. Chỉ ghi nhận giao xong khi khách đã nhận đủ hàng."
+                            : "Nhận đủ hàng từ trưởng nhóm trước khi giao cho khách."}
+                    </p>
                 )}
                 <WarehouseItemList items={order.items} />
                 {order.batchId && <WarehouseDeliveryHistory orderId={order.id} teamId={teamId} />}
@@ -395,7 +421,11 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
                 });
             } else {
                 const action = kind === "fail" ? "delivery-failed" : kind === "retry" ? "retry-delivery" : "delivered";
-                const data = { expectedDeliveryAttempts: order.deliveryAttempts ?? 0, ...(kind === "fail" && { reason: reason.trim() }) };
+                const data = {
+                    expectedDeliveryAttempts: order.deliveryAttempts ?? 0,
+                    ...(kind === "fail" && { reason: reason.trim() }),
+                    ...(recordingBeforeHandover && { allowUnrecordedHandover: true }),
+                };
                 await mutation.mutateAsync({ path: `orders/${encodeURIComponent(order.id)}/${action}`, teamId, data });
             }
             onSuccess(copy.success);
@@ -459,6 +489,11 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
                         <p className="rounded-xl bg-muted/45 p-3 text-sm">
                             {isUnpaid ? "Đơn sẽ chuyển sang Đã giao khách · Chờ thanh toán." : "Xác nhận khách đã nhận đủ hàng của đơn này."}
                         </p>
+                        {recordingBeforeHandover && (
+                            <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+                                Chỉ xác nhận khi khách đã nhận đủ hàng. Trưởng nhóm chưa xác nhận bàn giao, nên số dư có thể âm và sẽ hiện trong Hàng tôi đang giữ để đối soát.
+                            </p>
+                        )}
                         {transferPending && (
                             <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">
                                 <p>Đơn chuyển khoản đang chờ thanh toán. Kiểm tra giao dịch hoặc thu tiền khi khách nhận.</p>

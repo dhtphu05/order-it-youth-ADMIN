@@ -36,7 +36,7 @@ const group = {
 
 const handovers = () => request.mock.calls.filter(([input]) => input.method === "POST");
 
-function openAction(active: LeadAction) {
+function openAction(active: LeadAction, dialogName = "Bàn giao cho TNV") {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const onSuccess = vi.fn();
     render(
@@ -45,7 +45,7 @@ function openAction(active: LeadAction) {
                 onSuccess={onSuccess} returnFocus={{ current: null }} />
         </QueryClientProvider>,
     );
-    return { dialog: within(screen.getByRole("dialog", { name: "Bàn giao cho TNV" })), onSuccess };
+    return { dialog: within(screen.getByRole("dialog", { name: dialogName })), onSuccess };
 }
 
 beforeEach(() => {
@@ -59,6 +59,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("warehouse confirmation handover", () => {
+    it("locks the TNV who recorded delivery and explicitly reconciles the delivered order", async () => {
+        const delivered = { ...order, phase: "DELIVERED", reconcileHandoverVolunteerId: "staff-2" } satisfies WarehouseOrder;
+        const { dialog, onSuccess } = openAction({ ...group, reconcileDelivery: true, orders: [delivered] }, "Bàn giao sau giao khách");
+        const confirm = dialog.getByRole("button", { name: "Xác nhận bàn giao sau giao khách" });
+        await waitFor(() => expect(confirm).toBeEnabled());
+        expect(dialog.getByText("Bảo Ngân")).toBeVisible();
+        expect(dialog.queryByRole("combobox")).not.toBeInTheDocument();
+        fireEvent.click(confirm);
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("Đã ghi nhận bàn giao sau giao khách cho Bảo Ngân."));
+        expect(handovers().map(([input]) => input.data)).toEqual([
+            { orderIds: ["order-1"], volunteerId: "staff-2", reconcileDeliveredOrderIds: ["order-1"] },
+        ]);
+    });
+
     it("shows the locked recipient and commits exactly the displayed eligible orders once", async () => {
         const { dialog, onSuccess } = openAction(group);
         const confirm = dialog.getByRole("button", { name: "Xác nhận bàn giao đủ hàng" });

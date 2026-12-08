@@ -10,7 +10,7 @@ import { OrderPaymentMethodControl } from "@/components/orders/order-payment-met
 import { WarehouseDeliveryHistory } from "@/components/orders/warehouse-delivery-history";
 import { cn } from "@/lib/utils";
 import type { WarehouseOrder } from "@/src/lib/hooks/useWarehouseTeamFlow";
-import { canHandoverOrder, type LeadAction } from "./warehouse-lead-actions";
+import { canHandoverOrder, canReconcileHandoverOrder, type LeadAction } from "./warehouse-lead-actions";
 import { useWarehouseTrigger, WarehouseDialog, WarehouseItemList } from "./warehouse-shared";
 import { formatCurrency, formatDateTime } from "@/src/lib/utils/team-operations";
 
@@ -22,13 +22,16 @@ const leadColumns = [
     { label: "Tổng tiền", width: "12%", numeric: true },
     { label: "Thao tác", width: "20%" },
 ];
+const reconcileHandoverLabel = "Bàn giao sau giao khách";
 
 function LeadOrderProgress({ order }: { order: WarehouseOrder }) {
     return (
         <dl className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2.5 text-sm">
             <div className="min-w-0 space-y-1">
                 <dt className="text-xs text-muted-foreground">Bàn giao hàng</dt>
-                <dd><OrderWarehouseBadge phase={order.phase} /></dd>
+                <dd>{order.reconcileHandoverVolunteerId
+                    ? <StatusBadge status="PENDING" label="Chờ đối soát bàn giao" />
+                    : <OrderWarehouseBadge phase={order.phase} />}</dd>
                 {order.bombedAt && <dd className="text-xs font-semibold text-rose-800">Khách bom</dd>}
             </div>
             <div className="min-w-0 space-y-1">
@@ -50,6 +53,11 @@ function LeadOrderProgress({ order }: { order: WarehouseOrder }) {
 }
 
 function recipientName(order: WarehouseOrder) {
+    if (order.reconcileHandoverVolunteerId) {
+        return order.reconcileHandoverVolunteerName ??
+            (order.reconcileHandoverVolunteerId === order.suggestedVolunteerId ? order.suggestedVolunteerName : null) ??
+            "TNV đã giao khách";
+    }
     return order.volunteerName ?? order.suggestedVolunteerName ?? "Chưa chọn TNV";
 }
 
@@ -65,14 +73,26 @@ function canCancel(order: WarehouseOrder) {
     return order.canCancelBomb ?? (order.paymentStatus === "PENDING" && order.phase === "AT_VOLUNTEER");
 }
 
+function orderHandoverAction(order: WarehouseOrder, batchId = order.batchId, batchName?: string): Extract<LeadAction, { kind: "handover" }> | undefined {
+    const reconcileDelivery = canReconcileHandoverOrder(order);
+    if (!batchId || !(canHandoverOrder(order) || reconcileDelivery)) return undefined;
+
+    return {
+        kind: "handover", batchId, batchName, orders: [order],
+        ...(reconcileDelivery
+            ? { reconcileDelivery: true, lockRecipient: true, suggestedVolunteer: order.reconcileHandoverVolunteerId ?? undefined }
+            : { suggestedVolunteer: order.suggestedVolunteerId ?? order.volunteerId ?? undefined }),
+    };
+}
+
 function LeadDeliveryStatus({ order, canHandover }: { order: WarehouseOrder; canHandover: boolean }) {
-    const custody = getOrderWarehouseLabel(order.phase);
+    const custody = order.reconcileHandoverVolunteerId ? "Chờ đối soát bàn giao" : getOrderWarehouseLabel(order.phase);
 
     return (
         <div className="min-w-0 space-y-1">
             <OrderDeliveryBadge status={order.deliveryStatus} label={order.deliveryStatus === "WAITING_HANDOVER" ? "Chờ bàn giao" : undefined} />
             {custody && !(order.phase === "CANCELLED" && order.deliveryStatus === "CANCELLED") && (
-                <p className="text-xs leading-5 text-muted-foreground">{custody}</p>
+                <p className={cn("text-xs leading-5", order.reconcileHandoverVolunteerId ? "font-medium text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{custody}</p>
             )}
             {order.phase === "AT_LEADER" && !canHandover && <p className="text-xs text-amber-800">Chưa đủ hàng để bàn giao</p>}
             {order.bombedAt && <p className="text-xs font-semibold text-rose-800">Khách bom</p>}
@@ -92,6 +112,7 @@ function LeadRowActions({ order, handover, onOpen, onAction }: {
 }) {
     const recover = canRecover(order);
     const pendingPayment = order.paymentStatus === "PENDING" && order.phase !== "CANCELLED";
+    const handoverLabel = handover?.reconcileDelivery ? reconcileHandoverLabel : "Bàn giao";
 
     return (
         <div className="min-w-0 space-y-1 @min-[54rem]:w-fit">
@@ -112,7 +133,12 @@ function LeadRowActions({ order, handover, onOpen, onAction }: {
             </div>
             {(handover || recover) && (
                 <div className="flex flex-wrap gap-1.5">
-                    {handover && <Button type="button" variant="outline" size="sm" aria-label={`Bàn giao ${order.code}`} onClick={() => onAction(handover)}><PackageCheck aria-hidden="true" />Bàn giao</Button>}
+                    {handover && (
+                        <Button type="button" variant="outline" size="sm" className={handover.reconcileDelivery ? "h-auto min-h-9 max-w-full whitespace-normal text-left" : undefined}
+                            aria-label={`${handoverLabel} ${order.code}`} onClick={() => onAction(handover)}>
+                            <PackageCheck aria-hidden="true" />{handoverLabel}
+                        </Button>
+                    )}
                     {recover && <Button type="button" variant="secondary" size="sm" aria-label={`Thu hồi ${order.code}`} onClick={() => onAction({ kind: "recover", order })}><Undo2 aria-hidden="true" />Thu hồi</Button>}
                 </div>
             )}
@@ -129,15 +155,8 @@ type LeadOrderRowsProps = {
 };
 
 function LeadOrderRow({ order, batchId, batchName, onOpen, onAction }: Omit<LeadOrderRowsProps, "orders"> & { order: WarehouseOrder }) {
-    const orderBatchId = batchId ?? order.batchId;
     const stillHolding = stockStillWithVolunteer(order);
-    const handover = orderBatchId && canHandoverOrder(order) ? {
-        kind: "handover" as const,
-        batchId: orderBatchId,
-        batchName,
-        orders: [order],
-        suggestedVolunteer: order.suggestedVolunteerId ?? order.volunteerId ?? undefined,
-    } : undefined;
+    const handover = orderHandoverAction(order, batchId, batchName);
 
     return (
         <tr role="row" data-payment-method={order.paymentMethod} className="cash-order-row grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-border bg-card p-3 focus-within:bg-muted/25 @min-[54rem]:table-row @min-[54rem]:rounded-none @min-[54rem]:border-0 @min-[54rem]:border-b @min-[54rem]:border-border/75 @min-[54rem]:last:border-b-0 @min-[54rem]:hover:bg-muted/25">
@@ -207,9 +226,11 @@ export function LeadOrderDetails({ order, teamId, onClose, returnFocus, onAction
         { at: order.volunteerHandedOverAt, label: `Đã giao TNV · ${recipientName(order)}` },
         { at: order.customerHandedOverAt, label: "TNV xác nhận đã giao khách" },
         { at: order.bombedAt, label: "Trưởng nhóm đã hủy do khách bom" },
-    ].filter(event => !!event.at);
+    ].filter(event => !!event.at).sort((left, right) => Date.parse(left.at ?? "") - Date.parse(right.at ?? ""));
     const stillHolding = stockStillWithVolunteer(order);
     const canReport = order.canReportPaidRefusal ?? (order.paymentStatus === "SUCCESS" && order.phase === "AT_VOLUNTEER" && stillHolding > 0 && !order.refusalReason);
+    const handover = orderHandoverAction(order);
+    const lateHandover = handover?.reconcileDelivery ? handover : undefined;
 
     return (
         <WarehouseDialog title={order.code} description={order.customerName} onClose={onClose} returnFocus={returnFocus}>
@@ -241,8 +262,9 @@ export function LeadOrderDetails({ order, teamId, onClose, returnFocus, onAction
                 </ol>
             )}
             {order.batchId && <WarehouseDeliveryHistory orderId={order.id} teamId={teamId} />}
-            {(canCancel(order) || canRecover(order) || canReport) && (
+            {(lateHandover || canCancel(order) || canRecover(order) || canReport) && (
                 <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                    {lateHandover && <Button onClick={() => onAction(lateHandover)}><PackageCheck aria-hidden="true" />{reconcileHandoverLabel}</Button>}
                     {canCancel(order) && <Button variant="outline" className="text-destructive" onClick={() => onAction({ kind: "cancel", order })}><HandCoins aria-hidden="true" />Hủy do khách bom</Button>}
                     {canReport && <Button variant="outline" onClick={() => onAction({ kind: "report", order })}>Báo admin khách từ chối</Button>}
                     {canRecover(order) && <Button onClick={() => onAction({ kind: "recover", order })}><Undo2 aria-hidden="true" />Kiểm đếm hàng trả</Button>}
