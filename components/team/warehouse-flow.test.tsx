@@ -231,6 +231,36 @@ describe("team custody workspace", () => {
         expect(screen.getByRole("button", { name: "Cần giao" })).toHaveAttribute("aria-pressed", "true");
     });
 
+    it("loads completed orders from page one and keeps the search and payment method", async () => {
+        const respond = network.getMockImplementation()!;
+        const delivered = { ...mine, id: "completed", code: "ORD-002", phase: "DELIVERED", canDeliver: false };
+        network.mockImplementation(config => config.url.endsWith("/mine")
+            ? config.params.focus === "COMPLETED"
+                ? Promise.resolve({ data: [delivered], total: 1, totalAmountVnd: 25000 })
+                : Promise.resolve({ data: [mine], total: 40, totalAmountVnd: 900000 })
+            : respond(config));
+        renderWorkspace(<TeamMyWarehouseOrders initialSearch="ORD" />);
+        await filterMyOrdersByPayment("Thanh toán khi nhận hàng");
+        fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/mine", params: expect.objectContaining({ page: 2, paymentMethod: "CASH" }),
+        })));
+
+        const completed = screen.getByRole("button", { name: "Đã hoàn tất" });
+        fireEvent.click(completed);
+        expect(completed).toHaveAttribute("aria-pressed", "true");
+        await waitFor(() => expect(network).toHaveBeenCalledWith(expect.objectContaining({
+            url: "/api/team/warehouse/mine",
+            params: expect.objectContaining({ page: 1, teamId: "team-1", q: "ORD", focus: "COMPLETED", paymentMethod: "CASH" }),
+        })));
+        expect(await screen.findByRole("button", { name: "Xem chi tiết đơn ORD-002" })).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Xem chi tiết đơn ORD-001" })).not.toBeInTheDocument();
+        expect(screen.getByText("Đã giao khách")).toBeVisible();
+        const totals = within(screen.getByRole("region", { name: "Tổng quan danh sách đơn" }));
+        expect(totals.getByText("1 đơn")).toBeVisible();
+        expect(totals.getByText(/25\.000\s*đ/)).toBeVisible();
+    });
+
     it("combines the lead payment filter with volunteer, phase and search and resets pagination", async () => {
         const respond = network.getMockImplementation()!;
         network.mockImplementation(config => config.url.endsWith("/orders")

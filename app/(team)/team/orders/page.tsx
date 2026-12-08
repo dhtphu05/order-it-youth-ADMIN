@@ -21,9 +21,18 @@ export default function TeamOrdersPage() {
     const [q, setQ] = useState('');
     const [paymentStatus, setPaymentStatus] = useState('');
     const [paymentMethod, setPaymentMethod] = useState<'' | 'CASH' | 'TRANSFER'>('');
+    const [completedOnly, setCompletedOnly] = useState(false);
     const [fulfillmentType, setFulfillmentType] = useState('');
     const [range, setRange] = useState<StatsRange>('7d');
-    const listQuery = useTeamOrdersList({ page, limit: PAGE_SIZE, q: q || undefined, paymentStatus: paymentStatus || undefined, paymentMethod: paymentMethod || undefined, fulfillmentType: fulfillmentType || undefined });
+    const listQuery = useTeamOrdersList({
+        page,
+        limit: PAGE_SIZE,
+        q: q || undefined,
+        paymentStatus: paymentStatus || undefined,
+        paymentMethod: paymentMethod || undefined,
+        deliveryStatus: completedOnly ? 'DELIVERED' : undefined,
+        fulfillmentType: fulfillmentType || undefined,
+    });
     const rangeWindow = useMemo(() => getStatsRangeDates(range), [range]);
     const stats = useTeamStats(rangeWindow);
     const orders = listQuery.data?.data ?? [];
@@ -33,9 +42,9 @@ export default function TeamOrdersPage() {
     useEffect(() => {
         if (listQuery.data && !listQuery.isFetching && !listQuery.isError && page > pages) setPage(pages);
     }, [listQuery.data, listQuery.isFetching, listQuery.isError, page, pages]);
-    const activeFilterCount = [paymentStatus, paymentMethod, fulfillmentType].filter(Boolean).length;
+    const activeFilterCount = [paymentStatus, paymentMethod, completedOnly, fulfillmentType].filter(Boolean).length;
     const hasFilters = Boolean(q || activeFilterCount);
-    const clearFilters = () => { setSearch(''); setQ(''); setPaymentStatus(''); setPaymentMethod(''); setFulfillmentType(''); setPage(1); };
+    const clearFilters = () => { setSearch(''); setQ(''); setPaymentStatus(''); setPaymentMethod(''); setCompletedOnly(false); setFulfillmentType(''); setPage(1); };
     const statsCards = [
         ['Tổng số đơn', stats.overview.totalOrders.toLocaleString('vi-VN')],
         ['Doanh thu đã thanh toán', formatCurrency(stats.overview.totalRevenue)],
@@ -83,7 +92,7 @@ export default function TeamOrdersPage() {
                                     {activeFilterCount > 0 && <span className="rounded-full bg-card px-1.5 text-xs tabular-nums" aria-hidden="true">{activeFilterCount}</span>}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-2xl p-4">
+                            <PopoverContent align="end" className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto rounded-2xl p-4">
                                 <div>
                                     <label htmlFor="team-payment" className="mb-1 block text-sm font-medium">Thanh toán</label>
                                     <select id="team-payment" value={paymentStatus} onChange={(event) => { setPaymentStatus(event.target.value); setPage(1); }} className={warehouseField}>
@@ -100,6 +109,13 @@ export default function TeamOrdersPage() {
                                         <option value="">Tất cả phương thức</option>
                                         <option value="CASH">Thanh toán khi nhận hàng</option>
                                         <option value="TRANSFER">Chuyển khoản</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="team-delivery-status" className="mb-1 block text-sm font-medium">Tiến độ giao</label>
+                                    <select id="team-delivery-status" value={completedOnly ? 'DELIVERED' : ''} onChange={(event) => { setCompletedOnly(event.target.value === 'DELIVERED'); setPage(1); }} className={warehouseField}>
+                                        <option value="">Tất cả tiến độ giao</option>
+                                        <option value="DELIVERED">Đã hoàn tất</option>
                                     </select>
                                 </div>
                                 <div>

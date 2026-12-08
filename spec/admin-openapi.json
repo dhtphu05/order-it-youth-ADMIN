@@ -1248,7 +1248,7 @@
     },
     "/api/admin/orders": {
       "get": {
-        "description": "Get a paginated list of orders with filters for payment status, fulfillment type, search keyword and date range.",
+        "description": "Get a paginated list of orders with filters for payment, completed deliveries, fulfillment type, search keyword and date range.",
         "operationId": "AdminOrdersController_list",
         "parameters": [
           {
@@ -1288,6 +1288,17 @@
               "enum": [
                 "CASH",
                 "TRANSFER"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "deliveryStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "DELIVERED"
               ],
               "type": "string"
             }
@@ -3043,6 +3054,7 @@
               "enum": [
                 "DELIVERY",
                 "PAYMENT",
+                "COMPLETED",
                 "ALL"
               ]
             }
@@ -4309,6 +4321,17 @@
                 "CASH",
                 "TRANSFER"
               ]
+            }
+          },
+          {
+            "name": "deliveryStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "DELIVERED"
+              ],
+              "type": "string"
             }
           }
         ],

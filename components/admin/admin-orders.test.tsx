@@ -270,6 +270,24 @@ describe("admin order lifecycle", () => {
     expect(screen.getByRole("button", { name: "Bỏ lọc phương thức thanh toán" })).toHaveTextContent(label);
   });
 
+  it("combines completed orders with search and payment filters on the first page", () => {
+    render(<AdminOrders />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm đơn theo mã, tên khách hoặc số điện thoại" }), { target: { value: "090" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc trạng thái thanh toán" }), { target: { value: "PENDING" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Lọc phương thức thanh toán" }), { target: { value: "CASH" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+
+    const completed = screen.getByRole("button", { name: "Đã hoàn tất" });
+    fireEvent.click(completed);
+    expect(completed).toHaveAttribute("aria-pressed", "true");
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1, q: "090", deliveryStatus: "DELIVERED", paymentStatus: "PENDING", paymentMethod: "CASH",
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Đã xóa" }));
+    expect(screen.queryByRole("button", { name: "Đã hoàn tất" })).not.toBeInTheDocument();
+    expect(mocks.listParams).toHaveBeenLastCalledWith(expect.objectContaining({ visibility: "deleted", deliveryStatus: undefined }));
+  });
+
   it("clears the active payment method without clearing search or payment status", () => {
     render(<AdminOrders />);
     fireEvent.change(screen.getByRole("searchbox", { name: "Tìm đơn theo mã, tên khách hoặc số điện thoại" }), { target: { value: "Khách" } });

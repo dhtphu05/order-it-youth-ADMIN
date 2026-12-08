@@ -26,7 +26,7 @@ import {
     WarehousePayment, WarehouseSearch, WarehouseTeamPicker,
 } from "./warehouse-shared";
 
-type Focus = "DELIVERY" | "PAYMENT" | "ALL";
+type Focus = "DELIVERY" | "PAYMENT" | "COMPLETED" | "ALL";
 type OrderAction = { order: WarehouseOrder; kind: "detail" | "deliver" | "pay" | "fail" | "retry" };
 type OpenOrderAction = (kind: OrderAction["kind"], control: HTMLButtonElement | null) => void;
 
@@ -34,6 +34,7 @@ const filters: { id: Focus; name: string }[] = [
     { id: "ALL", name: "Tất cả" },
     { id: "DELIVERY", name: "Cần giao" },
     { id: "PAYMENT", name: "Chờ thanh toán" },
+    { id: "COMPLETED", name: "Đã hoàn tất" },
 ];
 const paymentOptions = [
     { value: "", label: "Tất cả phương thức" },
@@ -110,7 +111,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
     return (
         <section aria-label="Danh sách đơn của tôi" className="space-y-4">
             <div className="flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-                <div role="group" aria-label="Lọc đơn của tôi" className="grid min-w-0 grid-cols-[.75fr_1fr_1.45fr] rounded-xl border border-border bg-card p-0.5 lg:flex">
+                <div role="group" aria-label="Lọc đơn của tôi" className="grid min-w-0 grid-cols-4 rounded-xl border border-border bg-card p-0.5 lg:flex">
                     {filters.map(filter => (
                         <Button
                             key={filter.id}

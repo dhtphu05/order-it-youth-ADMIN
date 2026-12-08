@@ -54,6 +54,25 @@ describe('team order payment preference filter', () => {
         expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: '0901234567', paymentStatus: 'SUCCESS', fulfillmentType: 'DELIVERY', paymentMethod: method }));
     });
 
+    it('combines completed orders with existing team list filters and can clear them', () => {
+        mockOrder(responsibilityOrder(null), 45);
+        render(<TeamOrdersPage />);
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm đơn hàng' }), { target: { value: '0901234567' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Tìm đơn hàng' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));
+        fireEvent.change(screen.getByLabelText('Thanh toán'), { target: { value: 'PENDING' } });
+        const progress = screen.getByLabelText('Tiến độ giao');
+        expect(within(progress).getByRole('option', { name: 'Đã hoàn tất' })).toHaveValue('DELIVERED');
+        fireEvent.change(progress, { target: { value: 'DELIVERED' } });
+        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({
+            page: 1, q: '0901234567', paymentStatus: 'PENDING', deliveryStatus: 'DELIVERED',
+        }));
+        fireEvent.keyDown(progress, { key: 'Escape' });
+        fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+        expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ deliveryStatus: undefined }));
+    });
+
     it('shows an active preference for an empty result and clears it', () => {
         render(<TeamOrdersPage />);
         fireEvent.click(screen.getByRole('button', { name: 'Lọc đơn hàng' }));

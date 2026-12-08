@@ -76,6 +76,7 @@ export function AdminOrders() {
   );
   const [visibility, setVisibility] = useState<"active" | "deleted">(urlVisibility);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodFilter>(urlPaymentMethod);
+  const [completedOnly, setCompletedOnly] = useState(false);
   const viewingDeleted = visibility === "deleted";
   const [page, setPage] = useState(1);
   const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(null);
@@ -109,6 +110,7 @@ export function AdminOrders() {
     setStatusFilter(urlPaymentStatus);
     setVisibility(urlVisibility);
     setPaymentMethod(urlPaymentMethod);
+    setCompletedOnly(false);
     setPage(1);
     setAppliedNavigationKey(navigationKey);
   }, [urlSearchQuery, urlPaymentStatus, urlPaymentMethod, urlVisibility, navigationKey]);
@@ -120,9 +122,10 @@ export function AdminOrders() {
       q: searchQuery || undefined,
       paymentStatus: viewingDeleted || statusFilter === "all" ? undefined : statusFilter,
       paymentMethod: paymentMethod === "all" ? undefined : paymentMethod,
+      deliveryStatus: !viewingDeleted && completedOnly ? "DELIVERED" : undefined,
       ...(viewingDeleted && { visibility }),
     }),
-    [page, searchQuery, statusFilter, paymentMethod, viewingDeleted, visibility],
+    [page, searchQuery, statusFilter, paymentMethod, completedOnly, viewingDeleted, visibility],
   );
 
   const {
@@ -479,6 +482,16 @@ export function AdminOrders() {
           >
             {PAYMENT_METHOD_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+          {!viewingDeleted && (
+            <Button
+              type="button"
+              variant={completedOnly ? "secondary" : "outline"}
+              aria-pressed={completedOnly}
+              onClick={() => { setCompletedOnly(value => !value); setPage(1); }}
+            >
+              Đã hoàn tất
+            </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
