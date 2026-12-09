@@ -22,6 +22,14 @@ type VolunteerHoldings = {
 
 const number = new Intl.NumberFormat("vi-VN");
 
+export function useVolunteerHoldings(teamId: string, volunteerId?: string, enabled = true) {
+    return useTeamWarehouseQuery<VolunteerHoldings>(
+        "volunteer-holdings",
+        { teamId, ...(volunteerId && { volunteerId }) },
+        enabled,
+    );
+}
+
 function HoldingLines({ items }: { items: Holding[] }) {
     return (
         <ul className="divide-y divide-border/75" aria-label="Số dư theo mặt hàng">
@@ -56,11 +64,7 @@ export function VolunteerHoldingsPanel({ teamId, manager = false }: { teamId: st
     const volunteers = members.data?.data ?? [];
     const volunteerId = manager ? volunteers.find(volunteer => volunteer.id === selectedId)?.id : undefined;
     const shouldReadHoldings = !manager || !!volunteerId;
-    const holdings = useTeamWarehouseQuery<VolunteerHoldings>(
-        "volunteer-holdings",
-        { teamId, ...(volunteerId && { volunteerId }) },
-        shouldReadHoldings,
-    );
+    const holdings = useVolunteerHoldings(teamId, volunteerId, shouldReadHoldings);
     const title = manager ? "Đối soát hàng TNV" : "Hàng tôi đang giữ";
     const items = holdings.data?.items;
 

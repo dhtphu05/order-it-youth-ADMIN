@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import type { WarehouseOrder, WarehousePage } from "@/src/lib/hooks/useWarehouseTeamFlow";
 import { formatCurrency } from "@/src/lib/utils/team-operations";
 import { useSelectedWarehouseTeam, useTeamWarehouseQuery, useWarehouseTeamAction } from "./warehouse-data";
-import { VolunteerHoldingsPanel } from "./warehouse-volunteer-holdings";
+import { useVolunteerHoldings, VolunteerHoldingsPanel } from "./warehouse-volunteer-holdings";
 import {
     useCheckWarehousePage, useWarehouseTrigger, WarehouseDialog, warehouseErrorMessage,
     warehouseField, WarehouseItemList, WarehouseMessage, warehousePanel, WarehousePager,
@@ -31,6 +31,7 @@ import {
 type Focus = "DELIVERY" | "PAYMENT" | "COMPLETED" | "ALL";
 type OrderAction = { order: WarehouseOrder; kind: "detail" | "deliver" | "pay" | "fail" | "retry" };
 type OpenOrderAction = (kind: OrderAction["kind"], control: HTMLButtonElement | null) => void;
+type StockShortage = { variantId: string; name: string; missing: number };
 
 const filters: { id: Focus; name: string }[] = [
     { id: "ALL", name: "Tất cả" },
@@ -58,6 +59,25 @@ function isDeliveredAwaitingHandover(order: WarehouseOrder) {
     return deliveryStatusOf(order) === "DELIVERED" && order.deliveryHandoverPending;
 }
 
+function orderStockShortages(order: WarehouseOrder, balances?: ReadonlyMap<string, number>): StockShortage[] | undefined {
+    // Older item and combo snapshots can have fallback keys instead of variant IDs.
+    if (!balances || !(order.canDeliver || order.canRecordDeliveryBeforeHandover) ||
+        !order.items.length || order.items.some(item => !item.variantId || item.variantId.includes(":"))) return;
+
+    return order.items.flatMap(({ variantId, name, quantity }) => {
+        const available = Math.max(0, balances.get(variantId) ?? 0);
+        return available < quantity ? [{ variantId, name, missing: quantity - available }] : [];
+    });
+}
+
+function StockShortages({ items }: { items: StockShortage[] }) {
+    return (
+        <ul aria-label="Món còn thiếu theo số dư" className="space-y-1 text-sm text-amber-900 dark:text-amber-300">
+            {items.map(({ variantId, name, missing }) => <li key={variantId}>{name} · thiếu {missing}</li>)}
+        </ul>
+    );
+}
+
 function OrderFact({ label, children, compact }: { label: string; children: ReactNode; compact?: boolean }) {
     return (
         <dl className="min-w-0 space-y-1.5">
@@ -67,11 +87,21 @@ function OrderFact({ label, children, compact }: { label: string; children: Reac
     );
 }
 
-function OrderDelivery({ order }: { order: WarehouseOrder }) {
+function OrderDelivery({ order, shortages }: { order: WarehouseOrder; shortages?: StockShortage[] }) {
     const status = deliveryStatusOf(order);
+    const missing = shortages?.reduce((total, item) => total + item.missing, 0) ?? 0;
+    const inventoryBadge = missing > 0
+        ? <StatusBadge status="PENDING" label={`Thiếu ${missing} món`} />
+        : shortages && order.canRecordDeliveryBeforeHandover
+            ? <StatusBadge status="IN_STOCK" label="Đủ món đang giữ" />
+            : null;
+    const unknownStock = status === "READY" && shortages === undefined;
     return (
         <div className="space-y-1.5">
-            <OrderDeliveryBadge status={status} />
+            {(!inventoryBadge || status === "IN_TRANSIT") && (
+                unknownStock ? <StatusBadge label="Chưa đối chiếu được hàng" /> : <OrderDeliveryBadge status={status} />
+            )}
+            {inventoryBadge}
             {status === "FAILED" && (
                 <div className="space-y-0.5 text-xs text-muted-foreground">
                     {order.deliveryFailedReason && <p className="break-words">{order.deliveryFailedReason}</p>}
@@ -114,6 +144,8 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
     const paymentFilterLabel = paymentOptions.find(option => option.value === paymentMethod)?.label;
     const trigger = useWarehouseTrigger();
     const orders = useTeamWarehouseQuery<WarehousePage<WarehouseOrder>>("mine", { teamId, page, limit: pageSize, focus, q: q || undefined, paymentMethod: paymentMethod || undefined }, true);
+    const holdings = useVolunteerHoldings(teamId);
+    const balances = holdings.data && new Map(holdings.data.items.flatMap(item => item.variantId ? [[item.variantId, item.balance] as const] : []));
     useCheckWarehousePage(page, orders.data?.total, pageSize, setPage);
 
     const open = (order: WarehouseOrder, kind: OrderAction["kind"], control: HTMLButtonElement | null) => {
@@ -171,6 +203,9 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                     </DropdownMenu>
                 </div>
             </div>
+            {focus === "DELIVERY" && (
+                <p className="text-sm text-muted-foreground">Chọn đơn theo số món đang giữ. Số dư dùng chung cho các đơn và cập nhật sau mỗi lần xác nhận đã giao.</p>
+            )}
             <OrderListSummary variant="compact" data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
             {orders.isPending && <WarehouseMessage busy>Đang tải đơn hàng…</WarehouseMessage>}
             {orders.isError && <WarehouseMessage onRetry={() => void orders.refetch()}>Chưa tải được danh sách đơn.</WarehouseMessage>}
@@ -186,7 +221,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                     </div>
                     <ul className="grid min-w-0 gap-3 lg:gap-0">
                         {orders.data.data.map(order => (
-                            <MyOrderRow key={order.id} order={order} onOpen={(kind, control) => open(order, kind, control)} />
+                            <MyOrderRow key={order.id} order={order} shortages={orderStockShortages(order, balances)} onOpen={(kind, control) => open(order, kind, control)} />
                         ))}
                     </ul>
                 </div>
@@ -194,6 +229,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
             {orders.data && <WarehousePager numbered page={page} total={orders.data.total} limit={pageSize} onChange={setPage} />}
             {active && <MyOrderAction
                 active={active}
+                shortages={orderStockShortages(active.order, balances)}
                 teamId={teamId}
                 returnFocus={trigger.returnFocus}
                 refetchOrderList={() => orders.refetch()}
@@ -207,7 +243,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
     );
 }
 
-function MyOrderRow({ order, onOpen }: { order: WarehouseOrder; onOpen: OpenOrderAction }) {
+function MyOrderRow({ order, shortages, onOpen }: { order: WarehouseOrder; shortages?: StockShortage[]; onOpen: OpenOrderAction }) {
     const awaitingHandover = isDeliveredAwaitingHandover(order);
     const handoff = awaitingHandover ? pendingHandoverLabel : getOrderWarehouseLabel(order.phase);
 
@@ -237,7 +273,7 @@ function MyOrderRow({ order, onOpen }: { order: WarehouseOrder; onOpen: OpenOrde
             <div className="min-w-0 [grid-area:delivery]">
                 <OrderFact label="Giao khách" compact>
                     <div className="space-y-1">
-                        <OrderDelivery order={order} />
+                        <OrderDelivery order={order} shortages={shortages} />
                         {handoff && order.phase !== "CANCELLED" && (
                             <p className={cn("text-xs leading-5", awaitingHandover ? "font-medium text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{handoff}</p>
                         )}
@@ -346,8 +382,9 @@ const actionText = {
     retry: { title: "Giao lại", submit: "Xác nhận giao lại", success: "Đơn đã sẵn sàng giao lại" },
 };
 
-function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose, onSuccess }: {
+function MyOrderAction({ active, shortages, teamId, returnFocus, refetchOrderList, onClose, onSuccess }: {
     active: OrderAction;
+    shortages?: StockShortage[];
     teamId: string;
     returnFocus: ReturnType<typeof useWarehouseTrigger>["returnFocus"];
     refetchOrderList: () => Promise<unknown>;
@@ -382,11 +419,12 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
                             ? <StatusBadge status="PENDING" label={pendingHandoverLabel} />
                             : <OrderWarehouseBadge phase={order.phase} />}
                     </OrderFact>
-                    <OrderFact label="Giao khách"><OrderDelivery order={order} /></OrderFact>
+                    <OrderFact label="Giao khách"><OrderDelivery order={order} shortages={shortages} /></OrderFact>
                     <OrderFact label="Phương thức thanh toán"><OrderPaymentMethodBadge method={order.paymentMethod} /></OrderFact>
                     <OrderFact label="Trạng thái thanh toán"><WarehousePayment order={{ ...order, paymentMethod: null }} /></OrderFact>
                 </div>
-                {deliveryStatusOf(order) === "WAITING_HANDOVER" && (
+                {!!shortages?.length && <StockShortages items={shortages} />}
+                {shortages === undefined && deliveryStatusOf(order) === "WAITING_HANDOVER" && (
                     <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">
                         {order.canRecordDeliveryBeforeHandover
                             ? "Chưa có xác nhận bàn giao. Chỉ ghi nhận giao xong khi khách đã nhận đủ hàng."
@@ -489,10 +527,12 @@ function MyOrderAction({ active, teamId, returnFocus, refetchOrderList, onClose,
                         <p className="rounded-xl bg-muted/45 p-3 text-sm">
                             {isUnpaid ? "Đơn sẽ chuyển sang Đã giao khách · Chờ thanh toán." : "Xác nhận khách đã nhận đủ hàng của đơn này."}
                         </p>
-                        {recordingBeforeHandover && (
-                            <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">
-                                Chỉ xác nhận khi khách đã nhận đủ hàng. Trưởng nhóm chưa xác nhận bàn giao, nên số dư có thể âm và sẽ hiện trong Hàng tôi đang giữ để đối soát.
-                            </p>
+                        <p className="text-sm text-muted-foreground">Hệ thống sẽ trừ các món của đơn khỏi hàng bạn đang giữ.</p>
+                        {(!!shortages?.length || (recordingBeforeHandover && shortages === undefined)) && (
+                            <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950 dark:bg-amber-950/35 dark:text-amber-200">
+                                {!!shortages?.length && <StockShortages items={shortages} />}
+                                <p>Chỉ xác nhận khi khách đã nhận đủ hàng. Số dư có thể âm và sẽ hiện trong Hàng tôi đang giữ để trưởng nhóm đối soát.</p>
+                            </div>
                         )}
                         {transferPending && (
                             <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">

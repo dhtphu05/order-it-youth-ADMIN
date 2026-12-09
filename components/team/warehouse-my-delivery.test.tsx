@@ -56,7 +56,7 @@ beforeEach(() => {
     current = { ...order };
     deliveryError = undefined;
     canEditPayment = true;
-    balance = 0;
+    balance = 2;
     showToast.mockClear();
     request.mockReset().mockImplementation(async ({ url, method, data }) => {
         if (url.endsWith("/access")) return { teams: [{ id: "team-1", name: "Đội A", canManage: false }] };
@@ -64,7 +64,7 @@ beforeEach(() => {
         if (url.endsWith("/volunteer-holdings")) return {
             items: balance ? [{
                 key: "item-1", variantId: "item-1", name: "Bánh mì", balance,
-                pendingOrders: [{ code: "ORD-001", quantity: 2 }],
+                pendingOrders: balance < 0 ? [{ code: "ORD-001", quantity: -balance }] : [],
             }] : [],
             heldQuantity: Math.max(balance, 0), deficitQuantity: Math.max(-balance, 0),
         };
@@ -89,7 +89,7 @@ beforeEach(() => {
             return { ok: true };
         }
         if (url.endsWith("/delivered")) {
-            if (data.allowUnrecordedHandover) balance -= 2;
+            balance -= current.items.reduce((total, item) => total + item.quantity, 0);
             current = {
                 ...current, phase: "DELIVERED", deliveryStatus: "DELIVERED", canRecordDeliveryBeforeHandover: false,
                 deliveryHandoverPending: Boolean(data.allowUnrecordedHandover), canDeliver: false, canReportDeliveryFailure: false,
@@ -126,9 +126,10 @@ describe("TNV warehouse delivery", () => {
         expect(detail.getByText("Bánh mì")).toBeVisible();
     });
 
-    it("shows why warehouse delivery is waiting and offers no delivery action", async () => {
+    it("preserves the warehouse delivery gate for orders still at central", async () => {
+        balance = 5;
         current = {
-            ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
+            ...current, phase: "AT_CENTRAL", deliveryStatus: "WAITING_HANDOVER",
             canDeliver: false, canReportDeliveryFailure: false,
         };
         renderOrders();
@@ -140,12 +141,13 @@ describe("TNV warehouse delivery", () => {
     });
 
     it("acknowledges an unrecorded handover before delivering and refreshes the signed balance", async () => {
+        balance = 0;
         current = {
             ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
             canDeliver: false, canRecordDeliveryBeforeHandover: true, canReportDeliveryFailure: false,
         };
         renderOrders();
-        expect(await screen.findByText("Chờ trưởng nhóm bàn giao")).toBeVisible();
+        expect(await screen.findByText("Thiếu 2 món")).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Xác nhận giao đơn ORD-001" }));
         const delivery = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
         expect(delivery.getByText(/số dư có thể âm/i)).toBeVisible();
@@ -166,6 +168,42 @@ describe("TNV warehouse delivery", () => {
         const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(detail.getByText("Đã giao khách")).toBeVisible();
         expect(detail.getByText("Chưa ghi nhận bàn giao")).toBeVisible();
+    });
+
+    it("can use stock from another batch to deliver an assigned unbatched order", async () => {
+        balance = 5;
+        current = {
+            ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
+            canDeliver: false, canRecordDeliveryBeforeHandover: true, canReportDeliveryFailure: false,
+            items: [{ ...order.items[0], quantity: 3, teamSupply: 0, volunteerHeld: 0 }],
+        };
+        renderOrders();
+        fireEvent.click(await screen.findByRole("button", { name: "Cần giao" }));
+        expect(await screen.findByText("Đủ món đang giữ")).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: "Xác nhận giao đơn ORD-001" }));
+        const delivery = within(screen.getByRole("dialog", { name: "Xác nhận đã giao khách" }));
+        expect(delivery.getByText(/trừ các món của đơn khỏi hàng bạn đang giữ/i)).toBeVisible();
+        fireEvent.click(delivery.getByRole("button", { name: "Xác nhận đã giao" }));
+        const holdings = within(screen.getByRole("region", { name: "Hàng tôi đang giữ" }));
+        expect(await holdings.findByText("2 món đang giữ")).toBeVisible();
+    });
+
+    it("shows a shortage from the current balance even when the original handover covered the order", async () => {
+        balance = 1;
+        renderOrders();
+        expect(await screen.findByText("Thiếu 1 món")).toBeVisible();
+        expect(screen.queryByText("Sẵn sàng giao")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Xác nhận giao đơn ORD-001" })).toBeEnabled();
+        fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
+        const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
+        expect(detail.getByText("Bánh mì · thiếu 1")).toBeVisible();
+    });
+
+    it("shows that an old item without a stable variant cannot be checked against holdings", async () => {
+        current = { ...current, items: [{ ...order.items[0], variantId: "combo:old" }] };
+        renderOrders();
+        expect(await screen.findByText("Chưa đối chiếu được hàng")).toBeVisible();
+        expect(screen.queryByText("Sẵn sàng giao")).not.toBeInTheDocument();
     });
 
     it("shows a success toast once after confirming receipt of payment", async () => {
