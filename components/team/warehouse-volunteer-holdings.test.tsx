@@ -37,7 +37,7 @@ describe("volunteer stock holdings", () => {
         fireEvent.click(panel.getByText("Hàng tôi đang giữ"));
         expect(panel.getByRole("list", { name: "Số dư theo mặt hàng" })).toBeVisible();
         expect(panel.getByText("-2 món")).toBeVisible();
-        expect(within(panel.getByRole("list", { name: "Đơn đã giao thiếu ghi nhận bàn giao của Bánh mì" })).getByText("ORD-001 · 2 món")).toBeVisible();
+        expect(within(panel.getByRole("list", { name: "Đơn đã trừ vào số dư của Bánh mì" })).getByText("ORD-001 · 2 món")).toBeVisible();
         expect(request).toHaveBeenCalledWith(expect.objectContaining({
             url: "/api/team/warehouse/volunteer-holdings", params: { teamId: "team-1" },
         }));

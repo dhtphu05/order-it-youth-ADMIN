@@ -15,6 +15,7 @@ import { WarehouseBatchWorkspace } from "./warehouse-lead-batches";
 import { LeadOrderDetails, LeadOrderRows } from "./warehouse-lead-orders";
 import { OrderPreparation } from "./order-preparation";
 import { VolunteerHoldingsPanel } from "./warehouse-volunteer-holdings";
+import { WarehouseSupply } from "./warehouse-supply";
 import { StockOrdersDetails, TeamStockOverview, TeamStockTable } from "./warehouse-lead-stock";
 import {
     useCheckWarehousePage, useWarehouseTrigger, warehouseField, WarehouseMessage,
@@ -52,6 +53,7 @@ export function TeamWarehouse() {
 function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: string }) {
     const [tab, setTab] = useState("batches");
     const [scope, setScope] = useState("all");
+    const [showSupply, setShowSupply] = useState(false);
     const trackingTab = useRef<HTMLButtonElement>(null);
     const [variantId, setVariantId] = useState<string | null>(null);
     const [order, setOrder] = useState<WarehouseOrder | null>(null);
@@ -59,7 +61,7 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
     const openDetail = useWarehouseTrigger();
     const openOrder = useWarehouseTrigger();
     const openAction = useWarehouseTrigger();
-    const stock = useTeamWarehouseQuery<{ data: WarehouseStockLine[] }>("stock", { teamId }, tab === "batches");
+    const stock = useTeamWarehouseQuery<{ data: WarehouseStockLine[] }>("stock", { teamId }, tab === "batches" && !showSupply);
     const stockLine = stock.data?.data.find(line => line.variantId === variantId);
 
     const selectOrder = (value: WarehouseOrder) => { openOrder.remember(); setOrder(value); };
@@ -92,26 +94,34 @@ function TeamWarehouseContent({ teamId, teamName }: { teamId: string; teamName: 
                     <OrderPreparation key={teamId} teamId={teamId} teamName={teamName} />
                 </Tabs.Content>
                 <Tabs.Content value="batches" className="min-w-0 space-y-4 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:space-y-5">
-                    <section aria-labelledby="warehouse-stock-heading" className="grid min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-5 lg:px-5">
-                        <h2 id="warehouse-stock-heading" className="text-base font-semibold">Tồn kho đội</h2>
-                        {stock.isPending && <WarehouseMessage busy>Đang tải tồn kho đội…</WarehouseMessage>}
-                        {stock.isError && <WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage>}
-                        {stock.data && (
-                            <>
-                                <TeamStockOverview lines={stock.data.data} onOpenRecovery={openRecovery} />
-                                <a href="#stock-table-heading" className="inline-flex min-h-11 w-fit items-center gap-1 rounded-lg text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-                                    Tồn theo món <ChevronRight className="size-4" aria-hidden="true" />
-                                </a>
-                            </>
-                        )}
-                    </section>
-                    <WarehouseBatchWorkspace teamId={teamId} onOpenOrder={selectOrder} onAction={selectAction} />
-                    {stock.data && (
-                        <section aria-labelledby="stock-table-heading" className="min-w-0 space-y-3 border-t border-border pt-5">
-                            <h2 id="stock-table-heading" className="scroll-mt-24 text-base font-semibold">Tồn theo món</h2>
-                            <TeamStockTable lines={stock.data.data} onOpen={selectStock} />
+                    <div className="flex justify-start">
+                        <Button type="button" variant="outline" className="min-h-11" aria-expanded={showSupply} onClick={() => setShowSupply(value => !value)}>
+                            <Package aria-hidden="true" />
+                            {showSupply ? "Xem đợt bàn giao theo đơn" : "Nhận và chia hàng theo món"}
+                        </Button>
+                    </div>
+                    {showSupply ? <WarehouseSupply teamId={teamId} /> : <>
+                        <section aria-labelledby="warehouse-stock-heading" className="grid min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-5 lg:px-5">
+                            <h2 id="warehouse-stock-heading" className="text-base font-semibold">Tồn kho đội</h2>
+                            {stock.isPending && <WarehouseMessage busy>Đang tải tồn kho đội…</WarehouseMessage>}
+                            {stock.isError && <WarehouseMessage onRetry={() => void stock.refetch()}>Chưa tải được tồn kho đội.</WarehouseMessage>}
+                            {stock.data && (
+                                <>
+                                    <TeamStockOverview lines={stock.data.data} onOpenRecovery={openRecovery} />
+                                    <a href="#stock-table-heading" className="inline-flex min-h-11 w-fit items-center gap-1 rounded-lg text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                                        Tồn theo món <ChevronRight className="size-4" aria-hidden="true" />
+                                    </a>
+                                </>
+                            )}
                         </section>
-                    )}
+                        <WarehouseBatchWorkspace teamId={teamId} onOpenOrder={selectOrder} onAction={selectAction} />
+                        {stock.data && (
+                            <section aria-labelledby="stock-table-heading" className="min-w-0 space-y-3 border-t border-border pt-5">
+                                <h2 id="stock-table-heading" className="scroll-mt-24 text-base font-semibold">Tồn theo món</h2>
+                                <TeamStockTable lines={stock.data.data} onOpen={selectStock} />
+                            </section>
+                        )}
+                    </>}
                 </Tabs.Content>
                 <Tabs.Content value="tracking" className="min-w-0 space-y-4 pt-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                     <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

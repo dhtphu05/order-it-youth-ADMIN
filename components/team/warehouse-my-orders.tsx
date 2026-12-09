@@ -46,7 +46,7 @@ const paymentOptions = [
 ];
 const pageSize = 16;
 const orderGrid = "lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,.92fr)_minmax(5.75rem,.57fr)_16.5rem] lg:items-center lg:gap-x-4 lg:px-5 xl:gap-x-6";
-const pendingHandoverLabel = "Chưa ghi nhận bàn giao";
+const pooledDeliveryLabel = "Đã tính vào số dư hàng";
 
 function deliveryStatusOf(order: WarehouseOrder) {
     if (order.deliveryStatus) return order.deliveryStatus;
@@ -244,8 +244,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
 }
 
 function MyOrderRow({ order, shortages, onOpen }: { order: WarehouseOrder; shortages?: StockShortage[]; onOpen: OpenOrderAction }) {
-    const awaitingHandover = isDeliveredAwaitingHandover(order);
-    const handoff = awaitingHandover ? pendingHandoverLabel : getOrderWarehouseLabel(order.phase);
+    const handoff = isDeliveredAwaitingHandover(order) ? pooledDeliveryLabel : getOrderWarehouseLabel(order.phase);
 
     return (
         <li
@@ -275,7 +274,7 @@ function MyOrderRow({ order, shortages, onOpen }: { order: WarehouseOrder; short
                     <div className="space-y-1">
                         <OrderDelivery order={order} shortages={shortages} />
                         {handoff && order.phase !== "CANCELLED" && (
-                            <p className={cn("text-xs leading-5", awaitingHandover ? "font-medium text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{handoff}</p>
+                            <p className="text-xs leading-5 text-muted-foreground">{handoff}</p>
                         )}
                     </div>
                 </OrderFact>
@@ -308,7 +307,7 @@ function MyOrderRowActions({ order, onOpen }: { order: WarehouseOrder; onOpen: O
     const status = deliveryStatusOf(order);
     const readyToDeliver = order.canDeliver && (status === "READY" || status === "IN_TRANSIT");
     const canDeliver = readyToDeliver || order.canRecordDeliveryBeforeHandover;
-    const canReport = order.canReportDeliveryFailure && readyToDeliver;
+    const canReport = order.canReportDeliveryFailure && canDeliver;
     const canRetry = order.canRetryDelivery && status === "FAILED";
     const primary = canDeliver ? "deliver" : canRetry ? "retry" : order.canConfirmPayment ? "pay" : null;
     const canPayFromMenu = order.canConfirmPayment && primary !== "pay";
@@ -416,7 +415,7 @@ function MyOrderAction({ active, shortages, teamId, returnFocus, refetchOrderLis
                 <div className="grid min-w-0 grid-cols-2 gap-3 rounded-xl bg-muted/40 p-3">
                     <OrderFact label="Bàn giao hàng">
                         {isDeliveredAwaitingHandover(order)
-                            ? <StatusBadge status="PENDING" label={pendingHandoverLabel} />
+                            ? <StatusBadge status="SUCCESS" label={pooledDeliveryLabel} />
                             : <OrderWarehouseBadge phase={order.phase} />}
                     </OrderFact>
                     <OrderFact label="Giao khách"><OrderDelivery order={order} shortages={shortages} /></OrderFact>
@@ -432,7 +431,7 @@ function MyOrderAction({ active, shortages, teamId, returnFocus, refetchOrderLis
                     </p>
                 )}
                 <WarehouseItemList items={order.items} />
-                {order.batchId && <WarehouseDeliveryHistory orderId={order.id} teamId={teamId} />}
+                {(order.batchId || !!order.deliveryAttempts) && <WarehouseDeliveryHistory orderId={order.id} teamId={teamId} />}
                 {shouldShowCashReminder(order.paymentMethod, order.paymentStatus, order.phase) && <p className="rounded-2xl bg-amber-50 p-3 text-sm leading-6 text-amber-950">{CASH_ORDER_REMINDER}</p>}
                 <OrderPaymentMethodControl code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />
                 <OrderPaymentQr code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} />

@@ -80,7 +80,7 @@ beforeEach(() => {
             current = {
                 ...current, deliveryStatus: "FAILED", deliveryFailedReason: data.reason,
                 deliveryAttempts: current.deliveryAttempts + 1, canReportDeliveryFailure: false,
-                canDeliver: false, canRetryDelivery: true,
+                canDeliver: false, canRecordDeliveryBeforeHandover: false, canRetryDelivery: true,
             };
             return { ok: true };
         }
@@ -161,13 +161,13 @@ describe("TNV warehouse delivery", () => {
         }));
         const holdings = within(screen.getByRole("region", { name: "Hàng tôi đang giữ" }));
         expect(await holdings.findByText("Chờ đối soát 2 món")).toBeVisible();
-        expect(screen.getByText("Chưa ghi nhận bàn giao")).toBeVisible();
+        expect(screen.getByText("Đã tính vào số dư hàng")).toBeVisible();
         expect(screen.queryByText("Đã bàn giao cho TNV")).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn ORD-001" }));
         const detail = within(screen.getByRole("dialog", { name: "ORD-001" }));
         expect(detail.getByText("Đã giao khách")).toBeVisible();
-        expect(detail.getByText("Chưa ghi nhận bàn giao")).toBeVisible();
+        expect(detail.getByText("Đã tính vào số dư hàng")).toBeVisible();
     });
 
     it("can use stock from another batch to deliver an assigned unbatched order", async () => {
@@ -186,6 +186,20 @@ describe("TNV warehouse delivery", () => {
         fireEvent.click(delivery.getByRole("button", { name: "Xác nhận đã giao" }));
         const holdings = within(screen.getByRole("region", { name: "Hàng tôi đang giữ" }));
         expect(await holdings.findByText("2 món đang giữ")).toBeVisible();
+    });
+
+    it("lets an assigned TNV report a failed unbatched delivery without deducting stock", async () => {
+        current = {
+            ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
+            canDeliver: false, canRecordDeliveryBeforeHandover: true, canReportDeliveryFailure: true,
+        };
+        renderOrders();
+        await openOrderAction("Báo giao thất bại");
+        const report = within(screen.getByRole("dialog", { name: "Báo giao thất bại" }));
+        fireEvent.change(report.getByRole("textbox", { name: "Lý do giao thất bại" }), { target: { value: "Khách hẹn lại" } });
+        fireEvent.click(report.getByRole("button", { name: "Xác nhận giao thất bại" }));
+        expect(await screen.findByText("Giao thất bại")).toBeVisible();
+        expect(within(screen.getByRole("region", { name: "Hàng tôi đang giữ" })).getByText("2 món đang giữ")).toBeVisible();
     });
 
     it("shows a shortage from the current balance even when the original handover covered the order", async () => {

@@ -41,8 +41,8 @@ function HoldingLines({ items }: { items: Holding[] }) {
                     </p>
                     {item.pendingOrders.length > 0 && (
                         <div className="col-span-2 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                            <span>Đã giao, chưa ghi nhận bàn giao</span>
-                            <ul className="flex flex-wrap gap-1" aria-label={`Đơn đã giao thiếu ghi nhận bàn giao của ${item.name}`}>
+                            <span>Đơn đã trừ vào số dư</span>
+                            <ul className="flex flex-wrap gap-1" aria-label={`Đơn đã trừ vào số dư của ${item.name}`}>
                                 {item.pendingOrders.map(order => (
                                     <li key={order.code} className="rounded-md bg-muted px-1.5 py-0.5 font-medium">
                                         {order.code} · {number.format(order.quantity)} món

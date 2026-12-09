@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Boxes, ChevronRight, ClipboardList, History, PackageSearch } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, ClipboardList, Clock3, History, PackageSearch } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   warehouseRequest, type WarehouseBatchSummary, type WarehousePage,
@@ -16,8 +16,10 @@ import {
 import { AdminWarehouseStock } from "./admin-warehouse-stock";
 import { AdminWarehousePreview } from "./admin-warehouse-preview";
 import { AdminWarehouseSales } from "./admin-warehouse-sales";
+import { AdminWarehouseSupply } from "./admin-warehouse-supply";
 
 const tabOptions = [
+  { id: "supply", label: "Lấy hàng theo mốc giờ", icon: Clock3 },
   { id: "preview", label: "Xem trước gom đơn", icon: PackageSearch },
   { id: "batches", label: "Đợt bàn giao", icon: ClipboardList },
   { id: "sales", label: "Số lượng bán", icon: BarChart3 },
@@ -147,7 +149,7 @@ export function AdminWarehouse() {
       <PageHeader
         title="Gom đơn & bàn giao kho"
         description="Soạn theo món, giao cho trưởng nhóm và theo dõi hàng đang ở từng đội."
-        actions={options.data && <WarehouseOrderPicker teams={teams} initialTeamId={teamId} initialLeaderId={pickerLeaderId}
+        actions={tab !== "supply" && options.data && <WarehouseOrderPicker teams={teams} initialTeamId={teamId} initialLeaderId={pickerLeaderId}
           initialDates={isComparisonTab ? dateRange : undefined} onCreated={(id, trigger) => {
           setTab("batches");
           setPage(1);
@@ -183,6 +185,11 @@ export function AdminWarehouse() {
         </div>
       )}
 
+      {tab === "supply" && options.isPending && <p role="status" className="text-sm text-muted-foreground">Đang tải danh sách đội…</p>}
+      {tab === "supply" && options.isError && (
+        <WarehouseLoadError onRetry={() => void options.refetch()}>Không tải được danh sách đội và trưởng nhóm.</WarehouseLoadError>
+      )}
+      {tab === "supply" && options.data && <AdminWarehouseSupply teams={teams} />}
       {tab === "batches" && <BatchList teamId={teamId} leaderId={leaderId} page={page} onPage={setPage} onOpen={(id, button) => {
         batchTrigger.current = button;
         setSelectedBatch(id);
