@@ -23,6 +23,7 @@ export type WarehouseOrder = {
   paymentSource?: string | null;
   phase: WarehouseOrderPhase;
   deliveryStatus?: string | null;
+  dispatchStatus?: "WAITING" | "NEEDS_STOCK" | null;
   deliveryAttempts?: number;
   deliveryFailedAt?: string | null;
   deliveryFailedReason?: string | null;

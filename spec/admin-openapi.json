@@ -7171,6 +7171,14 @@
               "CANCELLED"
             ]
           },
+          "dispatchStatus": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "NEEDS_STOCK"
+            ],
+            "nullable": true
+          },
           "volunteerId": {
             "type": "string",
             "format": "uuid",

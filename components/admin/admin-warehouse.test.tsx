@@ -90,7 +90,7 @@ beforeEach(() => {
     if (url?.endsWith("/candidates/volunteers")) return { volunteers: [{ id: "volunteer-1", name: "Nguyễn Bình" }] };
     if (url?.endsWith("/candidates")) {
       const index = params.page === 1 ? 1 : 2;
-      return { data: [{ id: `candidate-${index}`, code: `ORD-00${index}`, customerName: "Khách đặt", paymentStatus: "PENDING", legacy: index === 1 }], total: 16 };
+      return { data: [{ id: `candidate-${index}`, code: `ORD-00${index}`, customerName: "Khách đặt", paymentStatus: "PENDING", legacy: index === 1, delivered: index === 1 }], total: 16 };
     }
     if (url?.endsWith("/batches") && method === "POST") return { id: summary.id };
     if (url?.endsWith("/batches")) return { data: [summary], total: 1 };
@@ -117,7 +117,7 @@ describe("warehouse preparation and item sales", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Xem trước gom đơn" }));
     const table = await screen.findByRole("table", { name: "Số lượng cần chuẩn bị" });
-    expect(screen.getByText(/Đơn đang giao và đã giao được tính ở Số lượng bán/)).toBeVisible();
+    expect(screen.getByText(/Đơn đã giao khách vẫn nằm trong tổng của đợt/)).toBeVisible();
     const tea = within(table).getByRole("row", { name: /Trà đào/ });
     expect(within(tea).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Trà đàoTRA-01", "9", "2", "7"]);
     fireEvent.click(screen.getByRole("button", { name: "Sao chép danh sách đặt hàng" }));
@@ -370,6 +370,7 @@ describe("warehouse team workflow for admins", () => {
     fireEvent.change(dialog.getByLabelText("Trưởng nhóm nhận"), { target: { value: team.leaders[0].id } });
     fireEvent.click(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-001" }));
     expect(dialog.getByText("Từ đợt cũ")).toBeInTheDocument();
+    expect(dialog.getByText("Đã giao khách")).toBeInTheDocument();
     fireEvent.click(dialog.getByRole("button", { name: "Sau" }));
     fireEvent.click(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-002" }));
     fireEvent.change(dialog.getByRole("searchbox"), { target: { value: "ORD-001" } });
@@ -396,6 +397,8 @@ describe("warehouse team workflow for admins", () => {
     expect(dialog.getByText("Đã chọn 1 đơn")).toBeVisible();
     fireEvent.click(dialog.getByRole("button", { name: "Trước" }));
     expect(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-001" })).toBeChecked();
+    fireEvent.change(dialog.getByLabelText("Ngày tạo từ"), { target: { value: "2026-12-07" } });
+    expect(await dialog.findByRole("checkbox", { name: "Chọn đơn ORD-001" })).not.toBeChecked();
   });
 
   it("submits all filtered orders across pages with per-order exceptions, including more than 200", async () => {
@@ -465,18 +468,33 @@ describe("warehouse team workflow for admins", () => {
     expect(dialog.queryByRole("button", { name: "Chọn tất cả đơn phù hợp" })).not.toBeInTheDocument();
   });
 
-  it("opens details only on click and excludes shortages from dispatching ready orders", async () => {
+  it("dispatches warehouse-ready orders including completed deliveries and excludes shortages", async () => {
+    const fetch = request.getMockImplementation()!;
+    request.mockImplementation(async (config: AxiosRequestConfig) => {
+      if (!config.url?.endsWith("/batches/batch-1")) return fetch(config);
+      return {
+        ...detail,
+        orders: [...detail.orders, {
+          ...detail.orders[0], id: "delivered", code: "ORD-004",
+          phase: "DELIVERED", deliveryStatus: "DELIVERED", dispatchStatus: "WAITING",
+        }],
+      };
+    });
     setup();
     const batch = await screen.findAllByRole("button", { name: /Mở đợt Đợt sáng/ });
     expect(request.mock.calls.some(([config]) => config.url.endsWith("/batches/batch-1"))).toBe(false);
     fireEvent.click(batch[0]);
     const dialog = within(await screen.findByRole("dialog", { name: "Đợt sáng" }));
     expect(await dialog.findByRole("table", { name: "Số lượng cần soạn" })).toBeInTheDocument();
+    const orderTable = within(dialog.getByRole("table", { name: "Đơn trong đợt" }));
+    const delivered = within(orderTable.getByRole("row", { name: /ORD-004/ }));
+    expect(delivered.getByText("Đã giao khách")).toBeVisible();
+    expect(delivered.getByRole("button", { name: "Bàn giao ORD-004" })).toBeVisible();
     fireEvent.click(dialog.getByRole("button", { name: "Bàn giao các đơn đủ hàng" }));
     const confirm = within(screen.getByRole("alertdialog", { name: "Xác nhận bàn giao cho trưởng nhóm" }));
     fireEvent.click(confirm.getByRole("button", { name: "Xác nhận bàn giao" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ data: {
-      orderIds: ["ready"], action: "DISPATCH",
+      orderIds: ["ready", "delivered"], action: "DISPATCH",
     } })));
     fireEvent.click(dialog.getAllByRole("button", { name: "Đã bổ sung ORD-002" })[0]);
     await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({ data: {

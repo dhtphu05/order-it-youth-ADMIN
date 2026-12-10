@@ -133,11 +133,19 @@ type OrderControls = {
   onStatus: (data: DispatchInput) => void;
 };
 
+function warehouseActionPhase(order: WarehouseOrder): WarehouseOrderPhase {
+  if (order.dispatchStatus === "WAITING") return "AT_CENTRAL";
+  if (order.dispatchStatus === "NEEDS_STOCK") return "NEEDS_STOCK";
+  if (order.phase === "DELIVERED" && order.reconcileHandoverVolunteerId) return "AT_LEADER";
+  return order.phase;
+}
+
 function OrderActions({ order, controls }: { order: WarehouseOrder; controls: OrderControls }) {
-  if (order.phase === "NEEDS_STOCK") {
+  const phase = warehouseActionPhase(order);
+  if (phase === "NEEDS_STOCK") {
     return <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={controls.disabled} aria-label={`Đã bổ sung ${order.code}`} onClick={() => controls.onStatus({ orderIds: [order.id], action: "READY" })}>Đã bổ sung</Button>;
   }
-  if (order.phase !== "AT_CENTRAL") return null;
+  if (phase !== "AT_CENTRAL") return null;
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="button" size="sm" className="min-h-11" disabled={controls.disabled} aria-label={`Bàn giao ${order.code}`} onClick={(event) => controls.onDispatch([order.id], event.currentTarget)}>Bàn giao</Button>
@@ -201,7 +209,8 @@ function OrderVolunteer({ order }: { order: WarehouseOrder }) {
 }
 
 function needsWarehouseAction(order: WarehouseOrder) {
-  return order.phase === "AT_CENTRAL" || order.phase === "NEEDS_STOCK";
+  const phase = warehouseActionPhase(order);
+  return phase === "AT_CENTRAL" || phase === "NEEDS_STOCK";
 }
 
 function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: OrderControls }) {
@@ -244,7 +253,7 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
                   <td><div className="flex items-center justify-between gap-2">{orderButton(order)}<OrderPaymentQr compact code={order.code} method={order.paymentMethod} paymentStatus={order.paymentStatus} orderStatus={order.phase === "CANCELLED" ? "CANCELLED" : undefined} /></div><p className="break-words text-xs text-muted-foreground">{order.customerName}</p></td>
                   <td><OrderVolunteer order={order} /></td>
                   <td><div className="flex flex-col items-start gap-1.5"><StatusBadge status={order.paymentStatus} kind="payment" /><OrderPaymentMethodBadge method={order.paymentMethod} /></div></td>
-                  <td><AdminWarehousePhase phase={order.phase} /></td>
+                  <td><AdminWarehousePhase phase={warehouseActionPhase(order)} /></td>
                   <td><OrderDeliveryBadge status={order.deliveryStatus} /></td>
                   {hasActions && <td><OrderActions order={order} controls={controls} /></td>}
                 </tr>
@@ -272,7 +281,7 @@ function OrderList({ orders, controls }: { orders: WarehouseOrder[]; controls: O
               </div>
               <div className="min-w-0">
                 <dt className="mb-1 text-xs text-muted-foreground">Bàn giao hàng</dt>
-                <dd><AdminWarehousePhase phase={order.phase} /></dd>
+                <dd><AdminWarehousePhase phase={warehouseActionPhase(order)} /></dd>
               </div>
               <div className="min-w-0">
                 <dt className="mb-1 text-xs text-muted-foreground">Giao khách</dt>
@@ -307,8 +316,8 @@ function BatchBody({ batch }: { batch: WarehouseBatchDetail }) {
       }
     },
   });
-  const readyIds = batch.orders.filter((order) => order.phase === "AT_CENTRAL").map((order) => order.id);
-  const shortCount = batch.orders.filter((order) => order.phase === "NEEDS_STOCK").length;
+  const readyIds = batch.orders.filter((order) => warehouseActionPhase(order) === "AT_CENTRAL").map((order) => order.id);
+  const shortCount = batch.orders.filter((order) => warehouseActionPhase(order) === "NEEDS_STOCK").length;
   const controls: OrderControls = {
     disabled: dispatch.isPending,
     onDispatch: (orderIds, trigger) => { dispatch.reset(); confirmTrigger.current = trigger; setPendingIds(orderIds); },

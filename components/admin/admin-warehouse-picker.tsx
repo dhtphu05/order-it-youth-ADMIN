@@ -27,6 +27,7 @@ type Candidate = {
   customerName: string;
   volunteerName: string | null;
   paymentStatus: string;
+  delivered?: boolean;
   legacy: boolean;
 };
 
@@ -147,7 +148,7 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, in
   function changeFilters(next: typeof filters) {
     setFilters(next);
     setPage(1);
-    if (selection.mode === "ALL") clearSelection();
+    if (selection.mode === "ALL" || next.dateRange !== filters.dateRange) clearSelection();
   }
 
   function toggleOrders(orderIds: string[], checked: boolean) {
@@ -197,7 +198,7 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, in
       <DialogContent showCloseButton={!create.isPending} className="flex max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:p-0">
         <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-14 sm:px-6 sm:pr-16">
           <DialogTitle>Chốt đợt gom đơn</DialogTitle>
-          <DialogDescription>Chọn đội, trưởng nhóm nhận hàng và đơn cần soạn.</DialogDescription>
+          <DialogDescription>Chọn đội và khung giờ tạo đơn cho đợt nhập hàng. Đơn đã giao khách vẫn có thể gom vào đợt.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex min-h-0 min-w-0 flex-col">
           <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
@@ -226,6 +227,8 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, in
               {teamId && (
                 <>
                   <section aria-label="Bộ lọc đơn" className="space-y-3 rounded-xl border border-border bg-muted/35 p-3">
+                    <WarehouseDateRangeFields value={filters.dateRange} invalid={Boolean(dateError)}
+                      onChange={(dateRange) => changeFilters({ ...filters, dateRange })} />
                     <div className="relative">
                       <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                       <Input type="search" aria-label="Tìm đơn để gom" value={filters.search} maxLength={120}
@@ -252,8 +255,6 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, in
                         </select>
                       </label>
                     </div>
-                    <WarehouseDateRangeFields value={filters.dateRange} invalid={Boolean(dateError)}
-                      onChange={(dateRange) => changeFilters({ ...filters, dateRange })} />
                     {(dateError || volunteers.isError || hasFilters) && (
                       <div className="flex flex-wrap items-center gap-x-3">
                         {dateError && <p role="alert" className="text-sm text-destructive">{dateError}</p>}
@@ -303,7 +304,10 @@ export function WarehouseOrderPicker({ teams, initialTeamId, initialLeaderId, in
                                       {order.volunteerName && <p className="text-muted-foreground">{order.volunteerName}</p>}
                                       {order.legacy && <p className="text-xs font-medium text-amber-900">Từ đợt cũ</p>}
                                     </div>
-                                    <StatusBadge status={order.paymentStatus} kind="payment" />
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <StatusBadge status={order.paymentStatus} kind="payment" />
+                                      {order.delivered && <StatusBadge status="DELIVERED" label="Đã giao khách" />}
+                                    </div>
                                   </div>
                                 </label>
                               </li>
