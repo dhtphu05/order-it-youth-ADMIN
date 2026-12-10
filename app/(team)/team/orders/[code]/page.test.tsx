@@ -95,6 +95,16 @@ describe('team order assignment', () => {
         expect(assign).not.toHaveBeenCalled();
     });
 
+    it('links an assigned volunteer to My Orders before the order joins a batch', () => {
+        orderHook.mockReturnValue({ data: {
+            ...order, warehouse_phase: 'NOT_BATCHED', legacy_delivery_blocked: true,
+            shipment: { status: 'ASSIGNED', assigned_user_id: 'current-user' },
+        } });
+        render(<TeamOrderDetailPage />);
+        expect(screen.getByText('Kho chưa ghi nhận bàn giao đơn này.')).toBeVisible();
+        expect(screen.getByRole('link', { name: 'Mở trong Đơn của tôi' })).toHaveAttribute('href', '/team/my-orders?q=OIY-001&teamId=team-1');
+    });
+
     it('keeps the cash label and QR access for a fulfilled paid team order', () => {
         orderHook.mockReturnValue({ data: { ...order, payment_status: 'SUCCESS', order_status: 'FULFILLED' }, refetch: refetchOrder });
         render(<TeamOrderDetailPage />);

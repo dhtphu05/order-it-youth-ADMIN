@@ -95,8 +95,30 @@ describe("warehouse confirmation handover", () => {
         })]]);
     });
 
+    it("confirms a mixed handover and reconciles only the orders already delivered by its recipient", async () => {
+        const delivered = {
+            ...order, id: "delivered-order", phase: "DELIVERED",
+            suggestedVolunteerId: "staff-2", reconcileHandoverVolunteerId: "staff-1",
+        } satisfies WarehouseOrder;
+        const { dialog, onSuccess } = openAction({ ...group, orders: [order, delivered] });
+        const confirm = dialog.getByRole("button", { name: "Xác nhận bàn giao đủ hàng" });
+        await waitFor(() => expect(confirm).toBeEnabled());
+        expect(dialog.getByText(/1 đơn đã giao khách/)).toBeVisible();
+        expect(dialog.queryByRole("combobox")).not.toBeInTheDocument();
+        fireEvent.click(confirm);
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(
+            "Đã bàn giao đủ hàng cho Minh An · 1 đơn cần giao · 1 đơn đã giao khách.",
+        ));
+        expect(handovers().map(([input]) => input.data)).toEqual([{
+            orderIds: ["order-1", "delivered-order"],
+            volunteerId: "staff-1",
+            reconcileDeliveredOrderIds: ["delivered-order"],
+        }]);
+    });
+
     it.each([
         [{ ...order, suggestedVolunteerId: "staff-2" }, "Danh sách đơn không khớp với đợt hoặc TNV nhận hàng."],
+        [{ ...order, phase: "DELIVERED" as const, reconcileHandoverVolunteerId: "staff-2" }, "Danh sách đơn không khớp với đợt hoặc TNV nhận hàng."],
         [{ ...order, batchId: "batch-2" }, "Danh sách đơn không khớp với đợt hoặc TNV nhận hàng."],
         [{ ...order, items: [{ ...order.items[0], leaderHeld: 1 }] }, "Chưa đủ hàng để bàn giao."],
     ])("rejects an invalid group order without writing any changes", async (invalid, error) => {

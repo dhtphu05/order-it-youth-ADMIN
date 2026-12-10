@@ -158,17 +158,25 @@ describe("warehouse handover by volunteer", () => {
         expect(open).toHaveAttribute("aria-expanded", "false");
     });
 
-    it("excludes delivered orders from the ordinary handover and exposes reconciliation for the courier", async () => {
+    it("groups eligible delivered orders with the courier and keeps individual reconciliation available", async () => {
         const delivered: WarehouseOrder = {
             ...firstOrder, id: "early-order", code: "EARLY-001", phase: "DELIVERED", deliveryStatus: "DELIVERED",
             reconcileHandoverVolunteerId: "staff-2", reconcileHandoverVolunteerName: "Bảo Ngân",
         };
         const onAction = await openBatch({
-            ...batch, totalOrders: 5, delivered: 1, orders: [...batch.orders, delivered],
+            ...batch, totalOrders: 6, delivered: 2, orders: [
+                ...batch.orders,
+                delivered,
+                { ...delivered, id: "waiting-stock", code: "EARLY-002", items: [{ ...tea, leaderHeld: 1 }] },
+            ],
         });
         const handover = within(await screen.findByRole("region", { name: "Bàn giao theo TNV" }));
-        fireEvent.click(handover.getByRole("button", { name: "Bàn giao 1 đơn cho Bảo Ngân" }));
-        expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ orders: [batch.orders[2]] }));
+        fireEvent.click(handover.getByRole("button", { name: "Xem chi tiết Bảo Ngân" }));
+        expect(handover.getByRole("region", { name: "Tổng món cần bàn giao" })).toHaveTextContent(/11\s*món/);
+        fireEvent.click(handover.getByRole("button", { name: "Bàn giao 2 đơn cho Bảo Ngân" }));
+        expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({
+            suggestedVolunteer: "staff-2", orders: [batch.orders[2], delivered],
+        }));
 
         const filter = screen.getByRole("combobox", { name: "Lọc đơn trong đợt" });
         fireEvent.change(filter, { target: { value: "RECONCILE_HANDOVER" } });

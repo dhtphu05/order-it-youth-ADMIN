@@ -96,10 +96,12 @@ function OrderDelivery({ order, shortages }: { order: WarehouseOrder; shortages?
             ? <StatusBadge status="IN_STOCK" label="Đủ món đang giữ" />
             : null;
     const unknownStock = status === "READY" && shortages === undefined;
+    const earlyDelivery = status === "WAITING_HANDOVER" && order.canRecordDeliveryBeforeHandover;
     return (
         <div className="space-y-1.5">
             {(!inventoryBadge || status === "IN_TRANSIT") && (
-                unknownStock ? <StatusBadge label="Chưa đối chiếu được hàng" /> : <OrderDeliveryBadge status={status} />
+                unknownStock ? <StatusBadge label="Chưa đối chiếu được hàng" />
+                    : earlyDelivery ? <StatusBadge label="Có thể ghi nhận giao" /> : <OrderDeliveryBadge status={status} />
             )}
             {inventoryBadge}
             {status === "FAILED" && (
@@ -204,7 +206,7 @@ function TeamMyOrderList({ teamId, initialSearch }: { teamId: string; initialSea
                 </div>
             </div>
             {focus === "DELIVERY" && (
-                <p className="text-sm text-muted-foreground">Chọn đơn theo số món đang giữ. Số dư dùng chung cho các đơn và cập nhật sau mỗi lần xác nhận đã giao.</p>
+                <p className="text-sm text-muted-foreground">Bạn có thể giao các đơn được phân công theo thứ tự thuận tiện. Đơn giao thất bại vẫn ở đây để hẹn giao lại.</p>
             )}
             <OrderListSummary variant="compact" data={orders.data} loading={orders.isPending} refreshing={orders.isFetching} error={orders.isError} />
             {orders.isPending && <WarehouseMessage busy>Đang tải đơn hàng…</WarehouseMessage>}
@@ -513,7 +515,7 @@ function MyOrderAction({ active, shortages, teamId, returnFocus, refetchOrderLis
                     </>
                 ) : kind === "fail" ? (
                     <>
-                        <p className="rounded-xl bg-muted/45 p-3 text-sm">Đơn sẽ hiển thị Giao thất bại. Hàng vẫn do bạn giữ và trạng thái thanh toán giữ nguyên.</p>
+                        <p className="rounded-xl bg-muted/45 p-3 text-sm">Đơn sẽ hiển thị Giao thất bại và vẫn nằm trong Cần giao để bạn hẹn lại với khách.</p>
                         <label className="grid gap-1.5 text-sm font-medium">
                             Lý do giao thất bại
                             <textarea autoFocus className={warehouseField} rows={3} value={reason} maxLength={500} required disabled={mutation.isPending} onChange={event => setReason(event.target.value)} />

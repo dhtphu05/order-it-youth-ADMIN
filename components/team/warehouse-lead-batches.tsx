@@ -240,10 +240,14 @@ function BatchHandover({ detail, onAction }: { detail: WarehouseBatchDetail; onA
     const [expandedVolunteer, setExpandedVolunteer] = useState<string | null>(null);
     const groups = new Map<string, { name: string; orders: WarehouseOrder[]; quantity: number }>();
     for (const order of ordersInBatch(detail)) {
-        if (!canHandoverOrder(order) || !order.suggestedVolunteerId) continue;
-        const current = groups.get(order.suggestedVolunteerId);
-        groups.set(order.suggestedVolunteerId, {
-            name: current?.name ?? order.suggestedVolunteerName ?? order.volunteerName ?? "TNV",
+        const afterDelivery = canReconcileHandoverOrder(order);
+        if (!afterDelivery && !canHandoverOrder(order)) continue;
+        const volunteerId = afterDelivery ? order.reconcileHandoverVolunteerId : order.suggestedVolunteerId;
+        if (!volunteerId) continue;
+        const volunteerName = afterDelivery ? order.reconcileHandoverVolunteerName : order.suggestedVolunteerName;
+        const current = groups.get(volunteerId);
+        groups.set(volunteerId, {
+            name: current?.name ?? volunteerName ?? order.volunteerName ?? "TNV",
             orders: [...(current?.orders ?? []), order],
             quantity: (current?.quantity ?? 0) + order.items.reduce((total, item) => total + item.quantity, 0),
         });

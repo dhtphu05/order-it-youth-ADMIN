@@ -77,6 +77,7 @@ export default function TeamOrderDetailPage() {
     const deliveryAddress = getDeliveryAddress(order.address);
     const teamWarehouse = order.warehouse_workflow_version === 2;
     const waitingForWarehouse = order.legacy_delivery_blocked && !teamWarehouse;
+    const unbatchedVolunteerOrder = !order.warehouse_workflow_version && order.warehouse_phase === 'NOT_BATCHED';
     const canAssign = !teamWarehouse && !['FULFILLED', 'CANCELLED'].includes(order.order_status) && shipment?.status !== 'DELIVERED';
     const currentName = shipment?.assigned_name || currentMember?.fullName || 'Đã phân công người phụ trách';
     const currentPhone = shipment?.assigned_phone || currentMember?.phone;
@@ -104,8 +105,8 @@ export default function TeamOrderDetailPage() {
             </div>
             <h1 className="text-[26px] font-bold tracking-tight text-slate-950 sm:text-3xl">Chi tiết đơn hàng</h1>
 
-            {waitingForWarehouse && <p className="surface bg-amber-50 px-4 py-3 text-sm text-amber-950">Chờ trưởng nhóm xác nhận bàn giao đủ hàng trước khi giao khách.</p>}
-            {teamWarehouse && (order.created_by_user_id === user?.id || shipment?.assigned_user_id === user?.id) && (
+            {waitingForWarehouse && <p className="surface bg-amber-50 px-4 py-3 text-sm text-amber-950">Kho chưa ghi nhận bàn giao đơn này.</p>}
+            {(teamWarehouse || unbatchedVolunteerOrder) && user && (order.created_by_user_id === user.id || shipment?.assigned_user_id === user.id) && (
                 <Link href={`/team/my-orders?q=${encodeURIComponent(order.code)}${order.team?.id ? `&teamId=${encodeURIComponent(order.team.id)}` : ''}`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary hover:underline">
                     <Package aria-hidden="true" className="size-4" /> Mở trong Đơn của tôi
                 </Link>

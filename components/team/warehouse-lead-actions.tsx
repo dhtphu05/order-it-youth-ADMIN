@@ -49,14 +49,14 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
     const mutation = useWarehouseTeamAction();
     const members = useTeamWarehouseQuery<{ data: WarehouseMember[] }>("members", { teamId }, !!handover);
     const reconciling = handover?.reconcileDelivery === true;
-    const lockedRecipient = reconciling || handover?.lockRecipient;
+    const deliveredOrders = handover?.orders.filter(order => order.phase === "DELIVERED") ?? [];
+    const lockedRecipient = reconciling || handover?.lockRecipient || deliveredOrders.length > 0;
     const recipientId = reconciling
         ? handover?.orders[0]?.reconcileHandoverVolunteerId
         : lockedRecipient ? handover?.suggestedVolunteer : memberId;
     const recipient = members.data?.data.find(member => member.id === recipientId);
-    const fallbackRecipientName = reconciling
-        ? handover?.orders[0]?.reconcileHandoverVolunteerName
-        : handover?.orders.find(order => order.suggestedVolunteerId === recipientId)?.suggestedVolunteerName;
+    const fallbackRecipientName = deliveredOrders.find(order => order.reconcileHandoverVolunteerId === recipientId)?.reconcileHandoverVolunteerName
+        ?? handover?.orders.find(order => order.suggestedVolunteerId === recipientId)?.suggestedVolunteerName;
     const eligibleItems = active.kind === "recover" ? active.order.items.filter(item => !!item.variantId && recoverable(item) > 0) : [];
     const recovery = eligibleItems.map(item => {
         const values = amounts[item.variantId] ?? { good: "", damaged: "" };
@@ -73,11 +73,13 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
     const description = active.kind === "handover"
         ? handoverDescription(active)
         : `${active.order.code} · ${active.order.customerName}`;
-    const hasFullHandover = !!handover?.orders.length && handover.orders.every(reconciling ? canReconcileHandoverOrder : canHandoverOrder);
+    const hasFullHandover = !!handover?.orders.length && handover.orders.every(order =>
+        canReconcileHandoverOrder(order) || (!reconciling && canHandoverOrder(order)),
+    );
     const wrongScope = handover?.orders.some(order =>
         (order.batchId && order.batchId !== handover.batchId) ||
         (order.teamId && order.teamId !== teamId) ||
-        (lockedRecipient && (reconciling ? order.reconcileHandoverVolunteerId : order.suggestedVolunteerId) !== recipientId),
+        (lockedRecipient && (order.phase === "DELIVERED" ? order.reconcileHandoverVolunteerId : order.suggestedVolunteerId) !== recipientId),
     );
     const ready = active.kind === "handover"
         ? !!recipient && hasFullHandover && !wrongScope
@@ -95,18 +97,24 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
         try {
             if (active.kind === "handover" && recipient) {
                 const orderIds = active.orders.map(order => order.id);
+                const reconcileDeliveredOrderIds = deliveredOrders.map(order => order.id);
                 await mutation.mutateAsync({
                     path: `batches/${encodeURIComponent(active.batchId)}/handover`,
                     teamId,
                     data: {
                         orderIds,
                         volunteerId: recipient.id,
-                        ...(reconciling ? { reconcileDeliveredOrderIds: orderIds } : {}),
+                        ...(reconcileDeliveredOrderIds.length ? { reconcileDeliveredOrderIds } : {}),
                     },
                 });
+                const remaining = orderIds.length - reconcileDeliveredOrderIds.length;
+                const outcome = [
+                    remaining ? `${number.format(remaining)} đơn cần giao` : "",
+                    reconcileDeliveredOrderIds.length ? `${number.format(reconcileDeliveredOrderIds.length)} đơn đã giao khách` : "",
+                ].filter(Boolean).join(" · ");
                 onSuccess(reconciling
                     ? `Đã ghi nhận bàn giao sau giao khách cho ${recipient.name}.`
-                    : `Đã bàn giao đủ hàng cho ${recipient.name} · ${active.orders.length} đơn sẵn sàng giao.`);
+                    : `Đã bàn giao đủ hàng cho ${recipient.name} · ${outcome}.`);
             } else if (active.kind === "cancel" || active.kind === "report") {
                 const cancelling = active.kind === "cancel";
                 await mutation.mutateAsync({
@@ -170,6 +178,11 @@ export function WarehouseLeadActions({ active, teamId, returnFocus, onClose, onS
                                     ? "Xác nhận đúng số hàng đã trao cho TNV. Đơn vẫn ở trạng thái đã giao khách."
                                     : "Kiểm đủ từng món và trao hàng cho TNV trước khi xác nhận."}
                             </p>
+                            {!reconciling && deliveredOrders.length > 0 && (
+                                <p className="text-sm leading-6 text-muted-foreground">
+                                    {number.format(deliveredOrders.length)} đơn đã giao khách. Xác nhận sẽ đối soát số món TNV đã dùng cho các đơn này.
+                                </p>
+                            )}
                             {wrongScope ? (
                                 <p role="alert" className="text-sm text-destructive">Danh sách đơn không khớp với đợt hoặc TNV nhận hàng.</p>
                             ) : !hasFullHandover && <p role="alert" className="text-sm text-destructive">Chưa đủ hàng để bàn giao.</p>}

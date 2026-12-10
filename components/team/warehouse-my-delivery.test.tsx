@@ -126,7 +126,7 @@ describe("TNV warehouse delivery", () => {
         expect(detail.getByText("Bánh mì")).toBeVisible();
     });
 
-    it("preserves the warehouse delivery gate for orders still at central", async () => {
+    it("shows handover progress when the account has no delivery action", async () => {
         balance = 5;
         current = {
             ...current, phase: "AT_CENTRAL", deliveryStatus: "WAITING_HANDOVER",
@@ -140,11 +140,11 @@ describe("TNV warehouse delivery", () => {
         expect(within(screen.getByRole("dialog", { name: "ORD-001" })).getByText("Nhận đủ hàng từ trưởng nhóm trước khi giao cho khách.")).toBeVisible();
     });
 
-    it("acknowledges an unrecorded handover before delivering and refreshes the signed balance", async () => {
+    it("records an assigned order before its batch reaches the team and refreshes the signed balance", async () => {
         balance = 0;
         current = {
-            ...current, batchId: "", phase: "NOT_BATCHED", deliveryStatus: "WAITING_HANDOVER",
-            canDeliver: false, canRecordDeliveryBeforeHandover: true, canReportDeliveryFailure: false,
+            ...current, batchId: "batch-1", phase: "AT_CENTRAL", deliveryStatus: "WAITING_HANDOVER",
+            canDeliver: false, canRecordDeliveryBeforeHandover: true, canReportDeliveryFailure: true,
         };
         renderOrders();
         expect(await screen.findByText("Thiếu 2 món")).toBeVisible();
