@@ -16,6 +16,7 @@ export interface Campaign2027Donation {
   fullName: string | null;
   studentId: string | null;
   studentClass: string | null;
+  studentEmail?: string | null;
   createdAt: string;
   confirmedAt: string | null;
   bankTransactionRef: string | null;

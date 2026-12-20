@@ -44,6 +44,17 @@ const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+function StudentEmail({ donation }: { donation: Campaign2027Donation }) {
+  if (donation.donorType !== "student" || !donation.studentEmail) return null;
+
+  return (
+    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+      <span className="font-medium">Email </span>
+      <span className="select-all break-all">{donation.studentEmail}</span>
+    </p>
+  );
+}
+
 const pageSize = 20;
 const initialFilters = { search: "", status: "" } as const;
 type Filters = { search: string; status: "" | Campaign2027DonationStatus };
@@ -425,6 +436,7 @@ export function AdminCampaign2027Donations() {
                                 .join(" · ")
                             : "Khách ủng hộ"}
                         </p>
+                        <StudentEmail donation={donation} />
                       </TableCell>
                       <TableCell className="table-money text-right text-base font-bold">
                         {donationCurrency.format(donation.amount)}
@@ -500,6 +512,7 @@ export function AdminCampaign2027Donations() {
                           .join(" · ")
                       : "Khách ủng hộ"}
                   </p>
+                  <StudentEmail donation={donation} />
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge
                       status={donation.status}

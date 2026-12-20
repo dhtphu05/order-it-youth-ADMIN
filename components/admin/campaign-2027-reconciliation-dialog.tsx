@@ -84,6 +84,14 @@ export function Campaign2027ReconciliationDialog({
               {donationCurrency.format(donation.amount)}
             </dd>
           </div>
+          {donation.donorType === "student" && donation.studentEmail && (
+            <div className="min-w-0 sm:col-span-2">
+              <dt className="text-xs text-muted-foreground">Email sinh viên</dt>
+              <dd className="mt-1 select-all break-all text-sm font-semibold">
+                {donation.studentEmail}
+              </dd>
+            </div>
+          )}
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-xs text-muted-foreground">Mã ủng hộ</dt>
             <dd className="mt-1 select-all break-all font-mono text-sm font-semibold">

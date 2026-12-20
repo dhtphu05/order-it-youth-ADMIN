@@ -44,6 +44,51 @@ async function findReconciliationAction() {
   return within(table).getByRole("button", { name: "Xác nhận XTN27TEST" });
 }
 
+it("shows student emails on desktop, mobile, and in the reconciliation dialog", async () => {
+  const studentEmail = "sv.certificate@example.test";
+  const confirmedEmail = "confirmed.student@example.test";
+  const guestEmail = "guest@example.test";
+  request.mockResolvedValue({
+    data: [
+      { ...donation, studentEmail },
+      {
+        ...donation,
+        id: "confirmed-student",
+        transferCode: "XTN27CONFIRMED",
+        status: "CONFIRMED",
+        studentEmail: confirmedEmail,
+      },
+      { ...donation, id: "legacy", transferCode: "XTN27LEGACY" },
+      {
+        ...donation,
+        id: "guest",
+        donorType: "guest",
+        transferCode: "XTN27GUEST",
+        studentEmail: guestEmail,
+      },
+    ],
+    meta: { page: 1, limit: 20, total: 4, pages: 1 },
+  });
+
+  renderScreen();
+  const desktop = await screen.findByRole("table", {
+    name: "Danh sách đối soát 2027",
+  });
+  const mobile = screen.getByRole("list", {
+    name: "Danh sách khoản ủng hộ 2027",
+  });
+  for (const list of [desktop, mobile]) {
+    expect(within(list).getByText(studentEmail)).toBeVisible();
+    expect(within(list).getByText(confirmedEmail)).toBeVisible();
+    expect(within(list).queryByText(guestEmail)).not.toBeInTheDocument();
+  }
+
+  fireEvent.click(await findReconciliationAction());
+  const dialog = screen.getByRole("dialog", { name: "Xác nhận khoản ủng hộ" });
+  expect(within(dialog).getByText("Email sinh viên")).toBeVisible();
+  expect(within(dialog).getByText(studentEmail)).toBeVisible();
+});
+
 it("confirms the selected donation without statement inputs and refreshes the 2027 list", async () => {
   let record = donation;
   request.mockImplementation(async ({ method }) => {
