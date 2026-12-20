@@ -41,22 +41,10 @@ async function findReconciliationAction() {
   const table = await screen.findByRole("table", {
     name: "Danh sách đối soát 2027",
   });
-  return within(table).getByRole("button", { name: "Đối soát XTN27TEST" });
+  return within(table).getByRole("button", { name: "Xác nhận XTN27TEST" });
 }
 
-function fillBankStatement(dialog: HTMLElement, amount: string) {
-  fireEvent.change(within(dialog).getByLabelText("Số tiền trên sao kê (₫)"), {
-    target: { value: amount },
-  });
-  fireEvent.change(within(dialog).getByLabelText("Nội dung chuyển khoản"), {
-    target: { value: " XTN27TEST " },
-  });
-  fireEvent.change(within(dialog).getByLabelText("Mã giao dịch ngân hàng"), {
-    target: { value: " REF-TEST-2027 " },
-  });
-}
-
-it("reconciles only matching statement details, then updates the 2027 list", async () => {
+it("confirms the selected donation without statement inputs and refreshes the 2027 list", async () => {
   let record = donation;
   request.mockImplementation(async ({ method }) => {
     if (method === "POST") {
@@ -72,52 +60,36 @@ it("reconciles only matching statement details, then updates the 2027 list", asy
   fireEvent.click(action);
 
   const dialog = screen.getByRole("dialog", { name: "Xác nhận khoản ủng hộ" });
-  expect(within(dialog).getByLabelText("Số tiền trên sao kê (₫)")).toHaveValue(
-    "",
-  );
-  expect(within(dialog).getByLabelText("Nội dung chuyển khoản")).toHaveValue(
-    "",
-  );
-  expect(within(dialog).getByLabelText("Mã giao dịch ngân hàng")).toHaveValue(
-    "",
-  );
-  fillBankStatement(dialog, "49000");
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: "Xác nhận đã nhận" }),
-  );
-  expect(within(dialog).getByRole("alert")).toHaveTextContent(
-    "Số tiền trên sao kê chưa khớp",
-  );
   expect(request.mock.calls.some(([config]) => config.method === "POST")).toBe(
     false,
   );
+  expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+  expect(within(dialog).getByText(donation.fullName)).toBeInTheDocument();
+  expect(within(dialog).getByText(/102270001/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/^50\.000\s₫$/)).toBeInTheDocument();
 
-  fillBankStatement(dialog, "50000");
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Xác nhận đã nhận" }),
   );
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
-  expect(request).toHaveBeenCalledWith({
+  const [[confirm]] = request.mock.calls.filter(([config]) => config.method === "POST");
+  expect(confirm).toMatchObject({
     url: "/api/admin/campaigns/2027/donations/fixture-2027/confirm",
     method: "POST",
-    data: {
-      amount: 50_000,
-      transferCode: "XTN27TEST",
-      bankTransactionRef: "REF-TEST-2027",
-    },
   });
+  expect(confirm).not.toHaveProperty("data");
   const list = screen.getByRole("list", {
     name: "Danh sách khoản ủng hộ 2027",
   });
   expect(await within(list).findByText("Đã xác nhận")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Đối soát XTN27TEST" }),
+    screen.queryByRole("button", { name: "Xác nhận XTN27TEST" }),
   ).not.toBeInTheDocument();
 });
 
-it("keeps a rejected bank transaction open and preserves the entered details", async () => {
+it("keeps a rejected confirmation open and can be cancelled without retrying", async () => {
   request.mockImplementation(async ({ method }) => {
     if (method === "POST") {
       throw { isAxiosError: true, response: { status: 409 } };
@@ -131,20 +103,41 @@ it("keeps a rejected bank transaction open and preserves the entered details", a
   renderScreen();
   fireEvent.click(await findReconciliationAction());
   const dialog = screen.getByRole("dialog", { name: "Xác nhận khoản ủng hộ" });
-  fillBankStatement(dialog, "50000");
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Xác nhận đã nhận" }),
   );
 
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-    "Mã giao dịch có thể đã được dùng",
+    "Khoản ủng hộ đã thay đổi",
   );
-  expect(within(dialog).getByLabelText("Mã giao dịch ngân hàng")).toHaveValue(
-    " REF-TEST-2027 ",
-  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(request.mock.calls.filter(([config]) => config.method === "POST")).toHaveLength(1);
 });
 
-it("filters by code and status and uses only the campaign-scoped list endpoint", async () => {
+it("keeps the student transfer content and unique donation code visible", async () => {
+  const transferContent = "102270001_27T1_NguyenTranThanhTung_UngHoXTN2027";
+  request.mockResolvedValue({
+    data: [{ ...donation, transferContent }],
+    meta: { page: 1, limit: 20, total: 1, pages: 1 },
+  });
+
+  renderScreen();
+  const action = await findReconciliationAction();
+  const row = within(action.closest("tr")!);
+  expect(row.getByText("XTN27TEST")).toBeInTheDocument();
+  expect(row.getByText(transferContent)).toBeInTheDocument();
+  const mobile = screen.getByRole("list", {
+    name: "Danh sách khoản ủng hộ 2027",
+  });
+  expect(within(mobile).getByText(transferContent)).toBeInTheDocument();
+  fireEvent.click(action);
+
+  const dialog = screen.getByRole("dialog", { name: "Xác nhận khoản ủng hộ" });
+  expect(within(dialog).getByText(transferContent)).toBeInTheDocument();
+});
+
+it.each(["XTN27TEST", "Sinh viên Mẫu", "102270001"])("searches for %s with the selected status and resets the page", async (search) => {
   request.mockImplementation(async ({ params }) => ({
     data: params.search ? [] : [donation],
     meta: {
@@ -166,7 +159,7 @@ it("filters by code and status and uses only the campaign-scoped list endpoint",
     ),
   );
   fireEvent.change(screen.getByLabelText("Tìm khoản ủng hộ"), {
-    target: { value: " XTN27TEST " },
+    target: { value: ` ${search} ` },
   });
   fireEvent.change(screen.getByLabelText("Trạng thái"), {
     target: { value: "PENDING" },
@@ -179,7 +172,7 @@ it("filters by code and status and uses only the campaign-scoped list endpoint",
   expect(request).toHaveBeenLastCalledWith(
     expect.objectContaining({
       url: "/api/admin/campaigns/2027/donations",
-      params: { page: 1, limit: 20, search: "XTN27TEST", status: "PENDING" },
+      params: { page: 1, limit: 20, search, status: "PENDING" },
     }),
   );
 });
@@ -234,7 +227,7 @@ it("keeps finance summaries scoped to the visible page and provides both table a
   expect(within(mobile).getByText("XTN27TEST")).toBeVisible();
   expect(within(mobile).getByText(/REF-DONE/)).toBeVisible();
   expect(
-    within(mobile).queryByRole("button", { name: "Đối soát XTN27DONE" }),
+    within(mobile).queryByRole("button", { name: "Xác nhận XTN27DONE" }),
   ).not.toBeInTheDocument();
   expect(
     screen.getByRole("table", { name: "Danh sách đối soát 2027" }),
@@ -255,22 +248,18 @@ it("uses the same manual reconciliation from a mobile record and preserves permi
     name: "Danh sách khoản ủng hộ 2027",
   });
   fireEvent.click(
-    within(mobile).getByRole("button", { name: "Đối soát XTN27TEST" }),
+    within(mobile).getByRole("button", { name: "Xác nhận XTN27TEST" }),
   );
   const dialog = screen.getByRole("dialog", { name: "Xác nhận khoản ủng hộ" });
-  fillBankStatement(dialog, "50000");
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Xác nhận đã nhận" }),
   );
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
     "Bạn không có quyền đối soát khoản ủng hộ.",
   );
-  expect(within(dialog).getByLabelText("Mã giao dịch ngân hàng")).toHaveValue(
-    " REF-TEST-2027 ",
-  );
 });
 
-it("keeps the statement form open and prevents duplicate requests while confirmation is pending", async () => {
+it("keeps the dialog open and prevents duplicate requests while confirmation is pending", async () => {
   request.mockImplementation(({ method }) =>
     method === "POST"
       ? new Promise(() => {})
@@ -282,7 +271,6 @@ it("keeps the statement form open and prevents duplicate requests while confirma
   renderScreen();
   fireEvent.click(await findReconciliationAction());
   const dialog = screen.getByRole("dialog", { name: "Xác nhận khoản ủng hộ" });
-  fillBankStatement(dialog, "50000");
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Xác nhận đã nhận" }),
   );
@@ -290,17 +278,67 @@ it("keeps the statement form open and prevents duplicate requests while confirma
     await within(dialog).findByRole("button", { name: "Đang xác nhận…" }),
   ).toBeDisabled();
   expect(within(dialog).getByRole("button", { name: "Hủy" })).toBeDisabled();
-  expect(
-    within(dialog).getByLabelText("Số tiền trên sao kê (₫)"),
-  ).toBeDisabled();
   fireEvent.keyDown(dialog, { key: "Escape" });
-  fireEvent.submit(
-    within(dialog).getByLabelText("Số tiền trên sao kê (₫)").closest("form")!,
-  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đang xác nhận…" }));
   expect(
     screen.getByRole("dialog", { name: "Xác nhận khoản ủng hộ" }),
   ).toBeInTheDocument();
   expect(
     request.mock.calls.filter(([config]) => config.method === "POST"),
   ).toHaveLength(1);
+});
+
+it("can cancel a confirmed donation deletion, then removes it and returns to a valid page", async () => {
+  const confirmed = { ...donation, status: "CONFIRMED" };
+  let deleted = false;
+  request.mockImplementation(async ({ method, params }) => {
+    if (method === "DELETE") {
+      deleted = true;
+      return;
+    }
+    return {
+      data: params.page === 2
+        ? deleted ? [] : [confirmed]
+        : [{ ...donation, id: "another", transferCode: "XTN27OTHER" }],
+      meta: { page: params.page, limit: 20, total: deleted ? 20 : 21, pages: deleted ? 1 : 2 },
+    };
+  });
+  renderScreen();
+  fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
+  const table = await screen.findByRole("table", { name: "Danh sách đối soát 2027" });
+  const desktopAction = within(table).getByRole("button", { name: "Xóa khoản ủng hộ XTN27TEST" });
+  fireEvent.click(desktopAction);
+  const dialog = screen.getByRole("alertdialog", { name: "Xóa khoản ủng hộ" });
+  expect(within(dialog).getByText(/sao kê công khai/)).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+  expect(request.mock.calls.some(([config]) => config.method === "DELETE")).toBe(false);
+
+  const mobile = screen.getByRole("list", { name: "Danh sách khoản ủng hộ 2027" });
+  fireEvent.click(within(mobile).getByRole("button", { name: "Xóa khoản ủng hộ XTN27TEST" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xóa khoản ủng hộ" }));
+
+  await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+    url: "/api/admin/campaigns/2027/donations/fixture-2027",
+    method: "DELETE",
+  })));
+  expect(await screen.findByText("Đã xóa khoản ủng hộ XTN27TEST.")).toBeInTheDocument();
+  const refreshed = await screen.findByRole("table", { name: "Danh sách đối soát 2027" });
+  await waitFor(() => expect(within(refreshed).getByText("XTN27OTHER")).toBeInTheDocument());
+  expect(screen.queryByText("Trang 2 / 1")).not.toBeInTheDocument();
+});
+
+it("keeps the deletion dialog open when deleting a pending donation fails", async () => {
+  request.mockImplementation(async ({ method }) => {
+    if (method === "DELETE") {
+      throw { isAxiosError: true, response: { status: 403 } };
+    }
+    return { data: [donation], meta: { page: 1, limit: 20, total: 1, pages: 1 } };
+  });
+  renderScreen();
+  const table = await screen.findByRole("table", { name: "Danh sách đối soát 2027" });
+  fireEvent.click(within(table).getByRole("button", { name: "Xóa khoản ủng hộ XTN27TEST" }));
+  const dialog = screen.getByRole("alertdialog", { name: "Xóa khoản ủng hộ" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Xóa khoản ủng hộ" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Bạn không có quyền xóa khoản ủng hộ.");
+  expect(within(dialog).getByRole("button", { name: "Hủy" })).toBeEnabled();
 });

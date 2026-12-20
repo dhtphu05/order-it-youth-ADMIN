@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,10 +27,13 @@ import {
 import {
   getReconciliationError,
   useAdminCampaign2027Donations,
+  useCampaign2027DonationAction,
   type Campaign2027Donation,
+  type Campaign2027DonationAction,
   type Campaign2027DonationStatus,
 } from "@/src/lib/hooks/useAdminCampaign2027Donations";
 import {
+  Campaign2027DeleteDialog,
   Campaign2027ReconciliationDialog,
   donationCurrency,
 } from "./campaign-2027-reconciliation-dialog";
@@ -43,13 +47,19 @@ const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
 const pageSize = 20;
 const initialFilters = { search: "", status: "" } as const;
 type Filters = { search: string; status: "" | Campaign2027DonationStatus };
+type SelectedDonation = {
+  donation: Campaign2027Donation;
+  action: Campaign2027DonationAction;
+};
 
 export function AdminCampaign2027Donations() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [appliedFilters, setAppliedFilters] = useState<Filters>(initialFilters);
-  const [selected, setSelected] = useState<Campaign2027Donation | null>(null);
+  const [selected, setSelected] = useState<SelectedDonation | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [actionError, setActionError] = useState("");
+  const inFlight = useRef(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
 
@@ -63,6 +73,11 @@ export function AdminCampaign2027Donations() {
   const total = list.data?.meta.total ?? 0;
   const pages = Math.max(1, list.data?.meta.pages ?? 1);
   const currentPage = list.data?.meta.page ?? page;
+  const mutation = useCampaign2027DonationAction();
+
+  useEffect(() => {
+    if (list.isSuccess && page > pages) setPage(pages);
+  }, [list.isSuccess, page, pages]);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,6 +89,38 @@ export function AdminCampaign2027Donations() {
   function restoreDialogFocus() {
     if (trigger.current?.isConnected) trigger.current.focus();
     else listHeading.current?.focus();
+  }
+
+  function openAction(
+    action: Campaign2027DonationAction,
+    donation: Campaign2027Donation,
+    button: HTMLButtonElement,
+  ) {
+    trigger.current = button;
+    setActionError("");
+    setSelected({ action, donation });
+  }
+
+  function closeAction() {
+    if (!inFlight.current) setSelected(null);
+  }
+
+  async function submitAction() {
+    if (!selected || inFlight.current) return;
+    const { action, donation } = selected;
+    inFlight.current = true;
+    setActionError("");
+    try {
+      await mutation.mutateAsync({ action, id: donation.id });
+      const label = action === "delete" ? "Đã xóa" : "Đã ghi nhận";
+      setAnnouncement(`${label} khoản ủng hộ ${donation.transferCode}.`);
+      trigger.current = null;
+      setSelected(null);
+    } catch (error) {
+      setActionError(getReconciliationError(error, action));
+    } finally {
+      inFlight.current = false;
+    }
   }
 
   const confirmed = records.filter((record) => record.status === "CONFIRMED");
@@ -102,28 +149,42 @@ export function AdminCampaign2027Donations() {
       icon: HeartHandshake,
     },
   ];
-  const reconcileAction = (donation: Campaign2027Donation) =>
-    donation.status === "PENDING" ? (
+  const donationActions = (donation: Campaign2027Donation) => (
+    <div className="inline-flex flex-wrap gap-2">
+      {donation.status === "PENDING" && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="min-h-11"
+          disabled={list.isFetching}
+          aria-label={`Xác nhận ${donation.transferCode}`}
+          onClick={(event) =>
+            openAction("confirm", donation, event.currentTarget)
+          }
+        >
+          <CheckCircle2 className="size-4" aria-hidden="true" />
+          Xác nhận
+        </Button>
+      )}
       <Button
         type="button"
         size="sm"
-        variant="secondary"
-        className="min-h-11"
+        variant="ghost"
+        className="min-h-11 text-destructive"
         disabled={list.isFetching}
-        aria-label={`Đối soát ${donation.transferCode}`}
-        onClick={(event) => {
-          trigger.current = event.currentTarget;
-          setSelected(donation);
-        }}
+        aria-label={`Xóa khoản ủng hộ ${donation.transferCode}`}
+        onClick={(event) => openAction("delete", donation, event.currentTarget)}
       >
-        <CheckCircle2 className="size-4" aria-hidden="true" />
-        Đối soát
+        <Trash2 className="size-4" aria-hidden="true" />
+        Xóa
       </Button>
-    ) : (
-      <span className="text-xs text-muted-foreground">
-        Đã hoàn tất đối soát
-      </span>
-    );
+    </div>
+  );
+  const ActionDialog =
+    selected?.action === "delete"
+      ? Campaign2027DeleteDialog
+      : Campaign2027ReconciliationDialog;
 
   return (
     <section
@@ -203,7 +264,7 @@ export function AdminCampaign2027Donations() {
                 className="pl-10"
                 value={filters.search}
                 maxLength={120}
-                placeholder="Mã ủng hộ, họ tên hoặc MSSV"
+                placeholder="Họ tên, MSSV, mã ủng hộ hoặc nội dung CK"
                 onChange={(event) =>
                   setFilters({ ...filters, search: event.target.value })
                 }
@@ -332,13 +393,23 @@ export function AdminCampaign2027Donations() {
                     <TableRow
                       key={donation.id}
                       data-state={
-                        selected?.id === donation.id ? "selected" : undefined
+                        selected?.donation.id === donation.id
+                          ? "selected"
+                          : undefined
                       }
                     >
                       <TableCell>
                         <p className="font-mono font-semibold text-primary">
                           {donation.transferCode}
                         </p>
+                        {donation.transferContent && (
+                          <p className="mt-1 max-w-64 whitespace-normal text-xs leading-5 text-muted-foreground">
+                            Nội dung chuyển khoản
+                            <span className="block break-all font-mono">
+                              {donation.transferContent}
+                            </span>
+                          </p>
+                        )}
                         <p className="mt-1 text-xs text-muted-foreground">
                           {dateFormatter.format(new Date(donation.createdAt))}
                         </p>
@@ -386,7 +457,7 @@ export function AdminCampaign2027Donations() {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        {reconcileAction(donation)}
+                        {donationActions(donation)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -411,6 +482,14 @@ export function AdminCampaign2027Donations() {
                       {donationCurrency.format(donation.amount)}
                     </p>
                   </div>
+                  {donation.transferContent && (
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                      Nội dung chuyển khoản
+                      <span className="block break-all font-mono">
+                        {donation.transferContent}
+                      </span>
+                    </p>
+                  )}
                   <p className="mt-3 break-words font-semibold">
                     {donation.fullName || "Khách ẩn danh"}
                   </p>
@@ -436,10 +515,8 @@ export function AdminCampaign2027Donations() {
                     </p>
                   </div>
                   <div className="mt-4">
-                    {donation.status === "PENDING" ? (
-                      reconcileAction(donation)
-                    ) : (
-                      <div className="text-xs leading-5 text-muted-foreground">
+                    {donation.status === "CONFIRMED" && (
+                      <div className="mb-2 text-xs leading-5 text-muted-foreground">
                         {donation.confirmedAt && (
                           <p>
                             Đã đối soát:{" "}
@@ -455,6 +532,7 @@ export function AdminCampaign2027Donations() {
                         )}
                       </div>
                     )}
+                    {donationActions(donation)}
                   </div>
                 </li>
               ))}
@@ -493,16 +571,12 @@ export function AdminCampaign2027Donations() {
         )}
       </div>
       {selected && (
-        <Campaign2027ReconciliationDialog
-          key={selected.id}
-          donation={selected}
-          onClose={() => setSelected(null)}
-          onConfirmed={() => {
-            setAnnouncement(
-              `Đã ghi nhận khoản ủng hộ ${selected.transferCode}.`,
-            );
-            setSelected(null);
-          }}
+        <ActionDialog
+          donation={selected.donation}
+          pending={mutation.isPending}
+          error={actionError}
+          onClose={closeAction}
+          onSubmit={submitAction}
           onRestoreFocus={restoreDialogFocus}
         />
       )}

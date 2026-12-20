@@ -9,6 +9,7 @@ export type Campaign2027DonationStatus = 'PENDING' | 'CONFIRMED';
 export interface Campaign2027Donation {
   id: string;
   transferCode: string;
+  transferContent?: string | null;
   amount: number;
   status: Campaign2027DonationStatus;
   donorType: 'student' | 'guest';
@@ -32,11 +33,7 @@ interface DonationList {
   meta: { page: number; limit: number; total: number; pages: number };
 }
 
-export interface BankStatementDetails {
-  amount: number;
-  transferCode: string;
-  bankTransactionRef: string;
-}
+export type Campaign2027DonationAction = 'confirm' | 'delete';
 
 const endpoint = '/api/admin/campaigns/2027/donations';
 const queryKey = ['admin-campaign-2027-donations'];
@@ -50,40 +47,43 @@ export function useAdminCampaign2027Donations(params: DonationQuery) {
   });
 }
 
-export function useConfirmCampaign2027Donation() {
+export function useCampaign2027DonationAction() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, details }: { id: string; details: BankStatementDetails }) =>
-      customInstance<Campaign2027Donation>({
-        url: `${endpoint}/${encodeURIComponent(id)}/confirm`,
-        method: 'POST',
-        data: details,
-      }),
+    mutationFn: ({ id, action }: { id: string; action: Campaign2027DonationAction }) => {
+      const url = `${endpoint}/${encodeURIComponent(id)}`;
+      return customInstance({
+        url: action === 'confirm' ? `${url}/confirm` : url,
+        method: action === 'confirm' ? 'POST' : 'DELETE',
+        timeout: 15_000,
+      });
+    },
     gcTime: 0,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
 
-export function getReconciliationError(error: unknown, action: 'list' | 'confirm') {
+export function getReconciliationError(error: unknown, action: 'list' | Campaign2027DonationAction) {
   const status = isAxiosError(error) ? error.response?.status : undefined;
 
   if (status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.';
-  if (status === 403) return 'Bạn không có quyền đối soát khoản ủng hộ.';
+  if (status === 403) {
+    return action === 'delete'
+      ? 'Bạn không có quyền xóa khoản ủng hộ.'
+      : 'Bạn không có quyền đối soát khoản ủng hộ.';
+  }
   if (action === 'list' && (status === 404 || status === 503)) {
     return 'Hệ thống đối soát 2027 chưa sẵn sàng. Hãy thử lại sau.';
   }
-  if (action === 'confirm' && status === 409) {
-    return 'Mã giao dịch có thể đã được dùng hoặc khoản ủng hộ đã được xử lý. Kiểm tra sao kê và làm mới danh sách.';
+  if (action !== 'list' && status === 409) {
+    return 'Khoản ủng hộ đã thay đổi. Hãy làm mới danh sách.';
   }
-  if (action === 'confirm' && (status === 400 || status === 422)) {
-    return 'Thông tin sao kê chưa hợp lệ. Hãy kiểm tra lại số tiền và mã giao dịch.';
-  }
-  if (action === 'confirm' && status === 404) return 'Không tìm thấy khoản ủng hộ này. Hãy làm mới danh sách.';
+  if (action !== 'list' && status === 404) return 'Không tìm thấy khoản ủng hộ này. Hãy làm mới danh sách.';
 
-  return action === 'list'
-    ? 'Không thể tải danh sách ủng hộ 2027. Hãy thử lại.'
-    : 'Chưa nhận được kết quả xác nhận. Kiểm tra danh sách trước khi đối soát giao dịch khác.';
+  if (action === 'list') return 'Không thể tải danh sách ủng hộ 2027. Hãy thử lại.';
+  if (action === 'delete') return 'Chưa nhận được kết quả xóa. Hãy kiểm tra lại danh sách.';
+  return 'Chưa nhận được kết quả xác nhận. Hãy kiểm tra lại danh sách.';
 }
