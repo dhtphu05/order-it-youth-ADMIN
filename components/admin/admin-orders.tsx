@@ -27,6 +27,7 @@ import { AdminOrderDeliveryStatus } from "./admin-order-delivery-status";
 import { OrderWarehouseBadge } from "@/components/orders/order-delivery-badge";
 import { OrderPaymentQr } from "@/components/orders/order-payment-qr";
 import { OrderListSummary } from "@/components/orders/order-list-summary";
+import { AdminOrderExportButton } from "./admin-order-export-button";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -115,17 +116,15 @@ export function AdminOrders() {
     setAppliedNavigationKey(navigationKey);
   }, [urlSearchQuery, urlPaymentStatus, urlPaymentMethod, urlVisibility, navigationKey]);
 
-  const listParams = useMemo<AdminOrdersListParams>(
+  const filters = useMemo<Omit<AdminOrdersListParams, "page" | "limit">>(
     () => ({
-      page,
-      limit: PAGE_SIZE,
       q: searchQuery || undefined,
       paymentStatus: viewingDeleted || statusFilter === "all" ? undefined : statusFilter,
       paymentMethod: paymentMethod === "all" ? undefined : paymentMethod,
       deliveryStatus: !viewingDeleted && completedOnly ? "DELIVERED" : undefined,
       ...(viewingDeleted && { visibility }),
     }),
-    [page, searchQuery, statusFilter, paymentMethod, completedOnly, viewingDeleted, visibility],
+    [searchQuery, statusFilter, paymentMethod, completedOnly, viewingDeleted, visibility],
   );
 
   const {
@@ -136,7 +135,7 @@ export function AdminOrders() {
     isPlaceholderData,
     error: ordersError,
     refetch: refetchOrders,
-  } = useAdminOrdersList(listParams);
+  } = useAdminOrdersList({ ...filters, page, limit: PAGE_SIZE });
 
   const orders = ordersData?.data ?? [];
 
@@ -406,6 +405,10 @@ export function AdminOrders() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <AdminOrderExportButton
+              filters={filters}
+              disabled={isLoading || isFetching || isError || isPlaceholderData || !ordersData?.total}
+            />
             <Button
               variant={viewingDeleted ? "secondary" : "outline"}
               aria-pressed={viewingDeleted}
