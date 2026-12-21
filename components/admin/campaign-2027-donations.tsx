@@ -134,29 +134,24 @@ export function AdminCampaign2027Donations() {
     }
   }
 
-  const confirmed = records.filter((record) => record.status === "CONFIRMED");
-  const pending = records.filter((record) => record.status === "PENDING");
+  const summary = list.isSuccess ? list.data.summary : undefined;
   const summaries = [
     {
-      label: "Đã đối soát · trang này",
-      value: donationCurrency.format(
-        confirmed.reduce((sum, record) => sum + record.amount, 0),
-      ),
-      detail: `${confirmed.length} khoản đã xác nhận`,
+      label: "Đã đối soát",
+      value: summary && donationCurrency.format(summary.confirmedAmount),
+      detail: summary && `${summary.confirmedCount} khoản đã xác nhận`,
       icon: CheckCircle2,
     },
     {
-      label: "Chờ đối soát · trang này",
-      value: donationCurrency.format(
-        pending.reduce((sum, record) => sum + record.amount, 0),
-      ),
-      detail: `${pending.length} khoản cần kiểm tra sao kê`,
+      label: "Chờ đối soát",
+      value: summary && donationCurrency.format(summary.pendingAmount),
+      detail: summary && `${summary.pendingCount} khoản cần kiểm tra sao kê`,
       icon: Clock3,
     },
     {
-      label: "Khoản ủng hộ · trang này",
-      value: String(records.length),
-      detail: "Theo bộ lọc đang áp dụng",
+      label: "Tổng số khoản ủng hộ",
+      value: summary?.totalCount,
+      detail: "Toàn chiến dịch 2027",
       icon: HeartHandshake,
     },
   ];
@@ -224,7 +219,7 @@ export function AdminCampaign2027Donations() {
       />
 
       <section
-        aria-label="Chỉ số khoản ủng hộ trên trang hiện tại"
+        aria-label="Thống kê toàn chiến dịch 2027"
         className="grid grid-cols-2 gap-3 [&>*:last-child]:col-span-2 sm:grid-cols-3 sm:gap-4 sm:[&>*:last-child]:col-span-1"
       >
         {summaries.map(({ label, value, detail, icon: Icon }) => (
@@ -238,19 +233,15 @@ export function AdminCampaign2027Donations() {
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
               <p className="mt-2 break-words text-lg font-bold tracking-tight text-primary tabular-nums sm:text-2xl">
-                {list.isSuccess ? value : "—"}
+                {value ?? "—"}
               </p>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                {list.isSuccess ? detail : "Chưa có dữ liệu"}
+                {detail ?? "Chưa có dữ liệu"}
               </p>
             </div>
           </div>
         ))}
       </section>
-      <p className="-mt-2 text-xs leading-5 text-muted-foreground">
-        Chỉ tính các bản ghi trên trang danh sách hiện tại; không phải tổng của
-        toàn chiến dịch.
-      </p>
 
       <div className="surface overflow-hidden">
         <form

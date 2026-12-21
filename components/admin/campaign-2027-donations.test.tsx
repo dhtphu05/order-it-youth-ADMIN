@@ -26,6 +26,14 @@ const donation = {
   bankTransactionRef: null,
 };
 
+const summary = {
+  totalCount: 27,
+  confirmedCount: 19,
+  confirmedAmount: 920_000,
+  pendingCount: 8,
+  pendingAmount: 410_000,
+};
+
 function renderScreen() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -185,16 +193,20 @@ it("keeps the student transfer content and unique donation code visible", async 
 it.each(["XTN27TEST", "Sinh viên Mẫu", "102270001"])("searches for %s with the selected status and resets the page", async (search) => {
   request.mockImplementation(async ({ params }) => ({
     data: params.search ? [] : [donation],
+    summary,
     meta: {
       page: params.page,
       limit: 20,
-      total: params.search ? 0 : 21,
+      total: params.search ? 0 : summary.totalCount,
       pages: params.search ? 1 : 2,
     },
   }));
 
   renderScreen();
   fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
+  await screen.findByText("Trang 2 / 2");
+  const totals = within(screen.getByRole("region", { name: "Thống kê toàn chiến dịch 2027" }));
+  expect(totals.getByText("27")).toBeVisible();
   await waitFor(() =>
     expect(request).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -214,6 +226,10 @@ it.each(["XTN27TEST", "Sinh viên Mẫu", "102270001"])("searches for %s with th
   expect(
     await screen.findByText("Không tìm thấy khoản ủng hộ phù hợp."),
   ).toBeInTheDocument();
+  expect(screen.getByText("0 kết quả")).toBeVisible();
+  expect(totals.getByText("27")).toBeVisible();
+  expect(totals.getByText(/^920\.000\s₫$/)).toBeVisible();
+  expect(totals.getByText(/^410\.000\s₫$/)).toBeVisible();
   expect(request).toHaveBeenLastCalledWith(
     expect.objectContaining({
       url: "/api/admin/campaigns/2027/donations",
@@ -241,7 +257,7 @@ it("dismisses reconciliation with Escape and returns focus without confirming", 
   );
 });
 
-it("keeps finance summaries scoped to the visible page and provides both table and mobile card details", async () => {
+it("shows campaign totals from the API and keeps paginated table and mobile card details", async () => {
   request.mockResolvedValue({
     data: [
       donation,
@@ -255,17 +271,21 @@ it("keeps finance summaries scoped to the visible page and provides both table a
         bankTransactionRef: "REF-DONE",
       },
     ],
-    meta: { page: 1, limit: 20, total: 91, pages: 5 },
+    meta: { page: 1, limit: 20, total: summary.totalCount, pages: 2 },
+    summary,
   });
   renderScreen();
   const summaries = await screen.findByRole("region", {
-    name: "Chỉ số khoản ủng hộ trên trang hiện tại",
+    name: "Thống kê toàn chiến dịch 2027",
   });
   await waitFor(() =>
-    expect(within(summaries).getByText(/^100\.000\s₫$/)).toBeVisible(),
+    expect(within(summaries).getByText(/^920\.000\s₫$/)).toBeVisible(),
   );
-  expect(within(summaries).getByText(/^50\.000\s₫$/)).toBeVisible();
-  expect(within(summaries).getByText("2")).toBeVisible();
+  expect(within(summaries).getByText(/^410\.000\s₫$/)).toBeVisible();
+  expect(within(summaries).getByText("19 khoản đã xác nhận")).toBeVisible();
+  expect(within(summaries).getByText("8 khoản cần kiểm tra sao kê")).toBeVisible();
+  expect(within(summaries).getByText("27")).toBeVisible();
+  expect(screen.queryByText(/trang này|trang danh sách hiện tại/i)).not.toBeInTheDocument();
   const mobile = screen.getByRole("list", {
     name: "Danh sách khoản ủng hộ 2027",
   });
@@ -277,6 +297,31 @@ it("keeps finance summaries scoped to the visible page and provides both table a
   expect(
     screen.getByRole("table", { name: "Danh sách đối soát 2027" }),
   ).toBeInTheDocument();
+});
+
+it("does not present page totals as campaign totals when the API omits the summary", async () => {
+  request.mockResolvedValue({
+    data: [donation],
+    meta: { page: 1, limit: 20, total: 27, pages: 2 },
+  });
+  renderScreen();
+  await findReconciliationAction();
+  const totals = within(screen.getByRole("region", { name: "Thống kê toàn chiến dịch 2027" }));
+  expect(totals.getAllByText("—")).toHaveLength(3);
+});
+
+it("hides stale totals after a failed refresh", async () => {
+  request.mockResolvedValueOnce({
+    data: [donation],
+    meta: { page: 1, limit: 20, total: summary.totalCount, pages: 2 },
+    summary,
+  }).mockRejectedValueOnce(new Error("Offline"));
+  renderScreen();
+  const totals = within(screen.getByRole("region", { name: "Thống kê toàn chiến dịch 2027" }));
+  expect(await totals.findByText("27")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
+  await screen.findByRole("alert");
+  expect(totals.getAllByText("—")).toHaveLength(3);
 });
 
 it("uses the same manual reconciliation from a mobile record and preserves permission errors", async () => {

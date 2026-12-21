@@ -32,6 +32,13 @@ interface DonationQuery {
 interface DonationList {
   data: Campaign2027Donation[];
   meta: { page: number; limit: number; total: number; pages: number };
+  summary?: {
+    totalCount: number;
+    confirmedCount: number;
+    confirmedAmount: number;
+    pendingCount: number;
+    pendingAmount: number;
+  };
 }
 
 export type Campaign2027DonationAction = 'confirm' | 'delete';
