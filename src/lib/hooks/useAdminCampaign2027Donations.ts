@@ -29,22 +29,32 @@ interface DonationQuery {
   status?: Campaign2027DonationStatus;
 }
 
+export interface Campaign2027DonationSummary {
+  totalCount: number;
+  confirmedCount: number;
+  confirmedAmount: number;
+  pendingCount: number;
+  pendingAmount: number;
+}
+
 interface DonationList {
   data: Campaign2027Donation[];
   meta: { page: number; limit: number; total: number; pages: number };
-  summary?: {
-    totalCount: number;
-    confirmedCount: number;
-    confirmedAmount: number;
-    pendingCount: number;
-    pendingAmount: number;
-  };
+  summary?: Campaign2027DonationSummary;
 }
 
 export type Campaign2027DonationAction = 'confirm' | 'delete';
 
 const endpoint = '/api/admin/campaigns/2027/donations';
 const queryKey = ['admin-campaign-2027-donations'];
+
+export function exportCampaign2027Donations(status?: Campaign2027DonationStatus) {
+  return customInstance<Blob>({
+    url: `${endpoint}/export.xlsx`,
+    params: status ? { status } : undefined,
+    responseType: 'blob',
+  });
+}
 
 export function useAdminCampaign2027Donations(params: DonationQuery) {
   return useQuery({

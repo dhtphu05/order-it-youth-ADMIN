@@ -32,6 +32,7 @@ import {
   type Campaign2027DonationAction,
   type Campaign2027DonationStatus,
 } from "@/src/lib/hooks/useAdminCampaign2027Donations";
+import { Campaign2027ExportButton } from "./campaign-2027-export-button";
 import {
   Campaign2027DeleteDialog,
   Campaign2027ReconciliationDialog,
@@ -203,18 +204,21 @@ export function AdminCampaign2027Donations() {
         eyebrow="Dệt Nắng Miền Quế"
         description="Theo dõi khoản ủng hộ và đối soát giao dịch từ sao kê ngân hàng."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void list.refetch()}
-            disabled={list.isFetching}
-          >
-            <RefreshCw
-              className={`size-4 ${list.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
-              aria-hidden="true"
-            />
-            Làm mới
-          </Button>
+          <>
+            <Campaign2027ExportButton summary={summary} />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void list.refetch()}
+              disabled={list.isFetching}
+            >
+              <RefreshCw
+                className={`size-4 ${list.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
+                aria-hidden="true"
+              />
+              Làm mới
+            </Button>
+          </>
         }
       />
 

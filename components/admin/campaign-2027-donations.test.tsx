@@ -227,6 +227,7 @@ it.each(["XTN27TEST", "Sinh viên Mẫu", "102270001"])("searches for %s with th
     await screen.findByText("Không tìm thấy khoản ủng hộ phù hợp."),
   ).toBeInTheDocument();
   expect(screen.getByText("0 kết quả")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Xuất Excel" })).toBeEnabled();
   expect(totals.getByText("27")).toBeVisible();
   expect(totals.getByText(/^920\.000\s₫$/)).toBeVisible();
   expect(totals.getByText(/^410\.000\s₫$/)).toBeVisible();
